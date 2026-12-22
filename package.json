@@ -24,6 +24,7 @@
     "test:e2e": "tsx tests/e2e.ts",
     "db:migrate": "tsx --env-file-if-exists=.env database/cli.ts migrate",
     "db:demo": "tsx --env-file-if-exists=.env database/cli.ts demo",
+    "docs:api": "tsx documentation/generate-api.ts",
     "make-admin": "tsx --env-file-if-exists=.env database/cli.ts make-admin"
   },
   "dependencies": {

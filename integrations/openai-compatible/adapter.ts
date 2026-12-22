@@ -1,7 +1,7 @@
 import { postJson, sseJson } from '../sse';
 import { ProviderError, type ChatProvider } from '../types';
 
-type Options = { id: string; label: string; baseUrl: () => string | undefined; key: () => string | undefined; keyless?: boolean; tokenParam?: 'max_tokens' | 'max_completion_tokens' };
+type Options = { id: string; label: string; baseUrl: () => string | undefined; key: () => string | undefined; keyless?: boolean; tokenParam?: 'max_tokens' | 'max_completion_tokens'; quick?: (model: string) => object };
 
 /** Chat Completions protocol: OpenAI, xAI, OpenRouter and self-hosted servers (Ollama, vLLM, LM Studio). */
 export function openAICompatible(o: Options): ChatProvider {
@@ -17,6 +17,7 @@ export function openAICompatible(o: Options): ChatProvider {
         stream: true,
         stream_options: { include_usage: true },
         [o.tokenParam ?? 'max_tokens']: req.maxTokens,
+        ...(req.quick ? o.quick?.(req.model) : {}),
       }, req.signal);
       for await (const ev of sseJson(o.id, res)) {
         if (ev.error) throw new ProviderError(o.id, Number(ev.error.code) || 502, String(ev.error.message ?? 'stream error'));

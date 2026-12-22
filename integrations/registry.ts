@@ -9,6 +9,8 @@ export const providers: Record<string, ChatProvider> = {
   xai: openAICompatible({ id: 'xai', label: 'xAI Grok', baseUrl: () => 'https://api.x.ai/v1', key: () => env.XAI_API_KEY }),
   anthropic,
   gemini,
-  openrouter: openAICompatible({ id: 'openrouter', label: 'OpenRouter', baseUrl: () => 'https://openrouter.ai/api/v1', key: () => env.OPENROUTER_API_KEY }),
+  openrouter: openAICompatible({ id: 'openrouter', label: 'OpenRouter', baseUrl: () => 'https://openrouter.ai/api/v1', key: () => env.OPENROUTER_API_KEY,
+    // Measured: Nemotron plans in 2 s without reasoning, and spends 1500 tokens and 22 s with low effort. Other models may require reasoning.
+    quick: (m) => ({ reasoning: m.startsWith('nvidia/') ? { enabled: false } : { effort: 'low' } }) }),
   open: openAICompatible({ id: 'open', label: 'Open models (self-hosted)', baseUrl: () => env.OPEN_MODELS_BASE_URL, key: () => env.OPEN_MODELS_API_KEY, keyless: true }),
 };

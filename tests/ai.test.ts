@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { closeDb, q } from '@nexusfera/database/client';
 import { setSetting } from '@nexusfera/core/model-router/config';
 import { resetCooldowns, tuning } from '@nexusfera/core/model-router/router';
+import { planning } from '@nexusfera/core/nexusfera-core/orchestrator';
 import { agentScores, detectLang, detectTopic } from '@nexusfera/core/lexicon';
 import { parseFeed } from '@nexusfera/modules/news/news';
 import { fakeAi, minorBirthdate, person, type Client, type Reply } from './helpers';
@@ -66,6 +67,25 @@ describe('orchestrator', () => {
     script = (b) => (isPlan(b) ? { text: 'I think maybe stem?' } : { text: 'bien' });
     const r = await ask(a, { text: 'hola, ¿qué tal?' });
     expect(r.of('plan')[0].agents).toEqual(['humanities']); expect(r.text).toBe('bien');
+  });
+  it('answers by rules when the planner is down or hangs', async () => {
+    const was = planning.ms; planning.ms = 150;
+    try {
+      for (const plan of [{ status: 500 }, { hang: true }] as const) {
+        resetCooldowns();
+        script = (b) => (isPlan(b) ? plan : { text: 'sigo aquí' });
+        const r = await ask(a, { text: 'hola, ¿qué tal?' });
+        expect(r.of('plan')[0].agents).toEqual(['humanities']); expect(r.text).toBe('sigo aquí');
+      }
+    } finally { planning.ms = was; }
+  });
+  it('deletes a conversation only for its owner', async () => {
+    script = () => ({ text: 'ok' });
+    const id = (await ask(a, { text: 'borrar esto', agents: ['stem'] })).of('conversation')[0].id;
+    const b = await person();
+    expect((await b.call('DELETE', `/ai/chats/${id}`)).status).toBe(404);
+    await a.ok('DELETE', `/ai/chats/${id}`);
+    expect((await a.call('GET', `/ai/chats/${id}`)).status).toBe(404);
   });
   it('remembers the conversation, and nobody else can open it', async () => {
     script = (b) => (isPlan(b) ? { text: '{}' } : { text: 'Encantado, Ana' });

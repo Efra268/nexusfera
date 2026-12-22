@@ -5,7 +5,7 @@ import { useApp } from '@/lib/client';
 import { errorText } from '@/lib/i18n';
 import { topicColor } from '@/lib/topics';
 
-export const Mark = ({ size = 30 }: { size?: number }) => <img src="/icon.svg" width={size} height={size} alt="" />;
+export const Mark = ({ size = 30 }: { size?: number }) => <img src={size < 30 ? '/brand/orb.webp' : '/brand/mark.webp'} width={size} height={size} alt="" />;
 export const Orb = ({ color }: { color: string }) => <i className="orb" style={{ '--c': color } as any} aria-hidden="true" />;
 export const TopicOrb = ({ topic }: { topic: string }) => <Orb color={topicColor(topic)} />;
 export function Avatar({ p, size = 44, link = true }: { p: { handle?: string | null; name?: string | null; avatar_id?: string | null }; size?: number; link?: boolean }) {

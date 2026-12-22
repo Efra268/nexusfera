@@ -1,0 +1,29 @@
+# Informe de pruebas
+
+22 de diciembre de 2026.
+
+| Qué | Resultado |
+|---|---|
+| Servidor, base integrada | 38 de 38 |
+| Servidor, PostgreSQL 16 con pgvector | 38 de 38 |
+| Navegador, versión de producción sobre PostgreSQL 16 | 28 de 28 pasos, sin errores en consola ni servidor |
+| IA real por OpenRouter, modelos gratuitos | Tres especialistas: plan en 2,7 s, respuesta en 32 s |
+| Noticias reales | Titulares recibidos y comparación abierta |
+
+La prueba de navegador recorre, en ordenador y tamaño de móvil: registro, foto, vídeo, encuesta, reacciones, citas, traducción, comentarios, Nexus, ejercicios, chats, grupos, canales, comunidades privadas, noticias, ajustes, denuncia, suspensión, apelación, administración, inyección de código y borrado de cuenta. En ella las respuestas de IA están simuladas.
+
+**Sin comprobar:** claves propias de OpenAI, Anthropic, Gemini y xAI; construcción de la imagen Docker; Safari y Firefox; lectores de pantalla; muchas personas a la vez.
+
+## Repetirlas
+
+```bash
+npm test
+```
+```bash
+npm run build
+```
+```bash
+npm run test:e2e
+```
+
+La última necesita Playwright con Chromium. Con `TEST_DATABASE_URL` ambas usan un PostgreSQL vacío.

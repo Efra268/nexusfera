@@ -1,0 +1,1 @@
+{ "name": "NEXUSFERA", "short_name": "NEXUSFERA", "start_url": "/home", "display": "standalone", "background_color": "#0b0619", "theme_color": "#130c28", "icons": [{ "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }] }

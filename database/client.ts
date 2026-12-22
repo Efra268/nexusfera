@@ -16,7 +16,8 @@ export function projectRoot(): string {
   const cwd = process.cwd();
   return cwd.endsWith(path.join('apps', 'web')) ? path.resolve(/* turbopackIgnore: true */ cwd, '../..') : cwd;
 }
-const iso = (v: string) => new Date(v).toISOString();
+/** ISO text with microseconds, as PostgreSQL stores them: cutting them would make "newer than" return the same row again. */
+const iso = (v: string) => new Date(v).toISOString().slice(0, -1) + (v.match(/\.(\d+)/)?.[1] ?? '').padEnd(6, '0').slice(3, 6) + 'Z';
 
 async function openPg(url: string): Promise<Engine> {
   const { default: pg } = await import('pg');

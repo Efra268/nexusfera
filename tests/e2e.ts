@@ -30,13 +30,14 @@ const ai = await fakeAi((b) => {
   return { text: 'Respuesta de prueba con **negrita** y la fórmula \\(x^2\\).' };
 });
 // The administrator exists before the server starts, as `npm run make-admin` would leave it.
+assert.equal((await q('SELECT count(*)::int AS n FROM users'))[0].n, 0, 'This test needs an empty database');
 const boss = await signup({ email: `boss${run}@example.test`, password: PASSWORD, name: 'Olga Admin', handle: `olga${run}`, birthdate: '1980-01-01', locale: 'es', interests: [] }, 'e2e', '');
 await q(`UPDATE users SET role='admin' WHERE id=$1`, [(await userByToken(boss))!.id]);
 await closeDb();
 const server = spawn(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'start'], { cwd: path.join(root, 'apps/web'), env: { ...process.env, PORT: String(PORT), OPEN_MODELS_BASE_URL: `${ai.url}/v1`, OPEN_MODELS_MODEL: 'scripted' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; server.stdout.on('data', (d) => (log += d)); server.stderr.on('data', (d) => (log += d));
 const browser = await chromium.launch();
-const problems: string[] = [], expected = /status of (400|403|404|409|503)/;
+const problems: string[] = [], expected = /status of (400|401|403|404|409|503)/;
 let passed = 0;
 const open = async (name: string, opts = {}) => {
   const c = await browser.newContext({ locale: 'es-ES', viewport: { width: 1380, height: 860 }, permissions: ['clipboard-write', 'clipboard-read'], ...opts }), p = await c.newPage();
@@ -101,7 +102,7 @@ try {
   await step('staff screens do not exist for others', async () => { assert.equal((await ada.goto(`${U}/admin`)).status(), 404); assert.equal((await ada.goto(`${U}/moderation`)).status(), 404); });
   await step('no horizontal scroll on a phone, on any screen', async () => { for (const s of ['home', 'nexus', 'learn', 'videos', 'messages', 'communities', 'news', 'search', 'notifications', 'saved', 'settings', `u/${H.ada}`]) { await sam.goto(`${U}/${s}`); await sam.waitForTimeout(250); const o = await sam.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(o <= 0, `${s} overflows by ${o}px`); } });
   await step('injected scripts are inert', async () => { const c = ada.getByLabel('¿Qué quieres compartir?'); await ada.goto(`${U}/home`); await c.fill('<img src=x onerror="window.pwned=1"><script>window.pwned=1</script> javascript:alert(1)'); await btn(ada, 'Publicar').click(); await post(ada, 'onerror').waitFor(); assert.equal(await ada.evaluate(() => (window as any).pwned), undefined); const csp = (await ada.reload()).headers()['content-security-policy']; assert.match(csp, /script-src 'self' 'nonce-/); assert.doesNotMatch(csp, /script-src[^;]*unsafe/); });
-  await step('download data, delete the account, and it is gone', async () => { await kid.goto(`${U}/settings`); const [dl] = await Promise.all([kid.waitForEvent('download'), kid.getByRole('link', { name: 'Download my data' }).click()]); assert.equal(dl.suggestedFilename(), 'nexusfera-data.json'); await btn(kid, 'Delete my account').click(); const d = kid.getByRole('dialog'); await d.getByLabel('Password').fill(PASSWORD); await d.getByRole('button', { name: 'Delete my account' }).click(); await kid.waitForURL(`${U}/`); await login(kid, `${H.kid}@example.test`).catch(() => {}); });
+  await step('download data, delete the account, and it is gone', async () => { await kid.goto(`${U}/settings`); const [dl] = await Promise.all([kid.waitForEvent('download'), kid.getByRole('link', { name: 'Download my data' }).click()]); assert.equal(dl.suggestedFilename(), 'nexusfera-data.json'); await btn(kid, 'Delete my account').click(); const d = kid.getByRole('dialog'); await d.getByLabel('Password').fill(PASSWORD); await d.getByRole('button', { name: 'Delete my account' }).click(); await kid.waitForURL(`${U}/`); await login(kid, `${H.kid}@example.test`); await see(kid, 'Correo o contraseña incorrectos.'); });
   await step('sign out closes the session', async () => { await ada.goto(`${U}/home`); await btn(ada, 'Cerrar sesión').click(); await ada.waitForURL(`${U}/`); await ada.goto(`${U}/home`); await ada.waitForURL(`${U}/`); });
   assert.deepEqual(problems, [], 'browser console must stay clean');
   assert.doesNotMatch(log, /\[api\]|\[chat\]|Unhandled/, `server errors:\n${log}`);

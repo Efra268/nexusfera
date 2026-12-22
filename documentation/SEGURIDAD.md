@@ -1,0 +1,31 @@
+# Seguridad
+
+Revisión hecha durante el desarrollo. **No sustituye a una auditoría externa** y no permite afirmar que la plataforma sea segura en producción.
+
+| Riesgo | Medida | Comprobado con |
+|---|---|---|
+| Acceso a datos ajenos | Permisos en cada consulta, incluidos archivos y chats de IA | Pruebas |
+| Contraseñas | scrypt con coste alto; el tiempo de respuesta no revela qué correos existen | Pruebas |
+| Sesiones | Cookie HttpOnly, SameSite, Secure con HTTPS; solo se guarda su huella | Pruebas |
+| Inyección SQL | Valores siempre como parámetros | Revisión |
+| Código inyectado (XSS) | El texto nunca se interpreta como HTML; CSP con clave por página | Prueba en navegador |
+| Peticiones desde otros sitios (CSRF) | Toda escritura exige el origen propio | Pruebas |
+| Abuso | Límites por cuenta, correo e IP | Pruebas |
+| Archivos | Tipo según el contenido; tamaño máximo; las fotos JPG, PNG y WebP se recomprimen en el navegador, lo que quita la ubicación | Pruebas |
+| Instrucciones ocultas para la IA | Contenido ajeno delimitado; la IA no puede ejecutar acciones | Mitiga, no elimina |
+
+## Menores
+
+Edad mínima de 13 años. Adultos y menores no pueden abrir chats privados ni grupos juntos. Los menores no envían fotos por mensaje ni abren canales. Unas reglas detectan señales de captación y amenazas y abren un caso para una persona; no clasifican opiniones políticas, religiosas ni científicas.
+
+Límites: la edad es la declarada; las reglas son sencillas y dejarán escapar casos; en un grupo la edad se comprueba al crearlo, no cuando alguien cumple 18.
+
+## Lo que falta
+
+1. Verificar el correo y recuperar la contraseña.
+2. Doble factor, sobre todo para administración.
+3. Análisis de virus y de imágenes ilegales.
+4. Cifrado de extremo a extremo (la aplicación avisa de que no lo hay).
+5. Recomprimir en el servidor las fotos enviadas sin pasar por la interfaz.
+6. Fallando a propósito se puede bloquear 15 minutos el acceso a un correo ajeno.
+7. Prueba de intrusión, prueba de carga y revisión legal.

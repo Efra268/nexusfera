@@ -8,7 +8,7 @@ import { Markdown } from './Markdown';
 import { Sphere } from './Sphere';
 import { Mark, Orb } from './ui';
 
-export const AGENTS = [['stem', 'var(--cyan)'], ['humanities', '#7a4df0'], ['debate', 'var(--magenta)'], ['news', '#3d7bff'], ['creative', '#c04be0'], ['translation', '#12a5c9']] as const;
+export const AGENTS = [['stem', 'var(--cyan)'], ['humanities', '#8a4df5'], ['debate', 'var(--magenta)'], ['news', '#f59a23'], ['creative', '#ff4668'], ['translation', '#2f7dff']] as const;
 type AgentState = 'working' | 'done' | 'failed';
 type Turn = { role: 'user' | 'assistant'; content: string; agents?: Record<string, AgentState>; busy?: boolean; model?: string; warn?: 'partial' | 'truncated' | 'stopped'; error?: string };
 export type About = { kind: 'post' | 'article'; id: string };
@@ -70,7 +70,7 @@ export function Chat({ conversationId, about, prompt, onConversation }: { conver
   useEffect(() => { if (prompt && ai && !asked.current) { asked.current = true; send(prompt); } }, [prompt, ai, send]);
 
   const working = turns.at(-1)?.busy ? turns.at(-1)!.agents ?? {} : null;
-  const nodes = useMemo(() => AGENTS.map(([id, color]) => ({ label: '', color, active: working ? working[id] === 'working' : undefined })), [working]);
+  const nodes = useMemo(() => AGENTS.map(([id, color]) => ({ color, active: working ? working[id] === 'working' : undefined })), [working]);
   const presets: Key[] = about?.kind === 'post' ? ['p_explain', 'p_debate', 'p_summary'] : about?.kind === 'article' ? ['p_context', 'p_compare', 'p_debate'] : ['s1', 's2', 's3', 's4'];
   return (
     <div className="chat">

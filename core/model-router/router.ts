@@ -35,14 +35,14 @@ export async function* streamAi(call: AiCall): AsyncGenerator<string, { model: s
       const usage = { input: 0, output: 0 };
       let started = false, truncated = false, finished = false, error: any = null;
       try {
-        for await (const c of providers[route.provider].stream({ model: route.model, system: call.system, messages: call.messages, maxTokens: call.maxTokens ?? 8000, signal: abort.signal })) {
+        for await (const c of providers[route.provider].stream({ model: route.model, system: call.system, messages: call.messages, maxTokens: call.maxTokens ?? 8000, quick: call.tier === 'fast', signal: abort.signal })) {
           clearTimeout(timer);
           timer = setTimeout(() => abort.abort(new Error('timeout')), tuning.idleMs);
           if (c.usage) Object.assign(usage, c.usage);
           if (c.truncated) truncated = true;
           if (c.text) { started = true; yield c.text; }
         }
-        if (!started) throw new ProviderError(route.provider, 502, 'empty answer');
+        if (!started) throw truncated ? new ProviderError(route.provider, 422, 'used every token before writing') : new ProviderError(route.provider, 502, 'empty answer');
         finished = true;
         return { model: id(route), truncated };
       } catch (e) {

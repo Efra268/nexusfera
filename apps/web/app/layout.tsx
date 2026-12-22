@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { visitorLocale } from '@/lib/session';
-export const metadata: Metadata = { title: 'NEXUSFERA', description: 'Conecta. Aprende. Crea. Descubre.' };
+export const metadata: Metadata = { title: 'NEXUSFERA', description: 'Conecta. Aprende. Crea. Descubre.', manifest: '/manifest.webmanifest' };
 export const viewport: Viewport = { themeColor: [{ media: '(prefers-color-scheme: dark)', color: '#130c28' }, { media: '(prefers-color-scheme: light)', color: '#ffffff' }] };
 export default async function Root({ children }: { children: ReactNode }) {
   const theme = (await cookies()).get('nx_theme')?.value, nonce = (await headers()).get('x-nonce') ?? undefined;

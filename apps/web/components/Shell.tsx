@@ -23,9 +23,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const tab = (h: string, k: Key, I: any, n?: number) => <Link href={h} aria-current={at(h)}><I size={22} aria-hidden />{t(k)}{!!n && <span className="badge">{n}</span>}</Link>;
   return <>
     <a className="skip" href="#content">{t('skip')}</a>
-    <header className="topbar"><Link className="brand" href="/home"><Mark size={28} />NEXUSFERA</Link><span className="row" style={{ gap: 0 }}><Link className="icon" href="/search" aria-label={t('search')}><Search size={21} /></Link><Link className="icon" href="/notifications" aria-label={t('notifications')} style={{ position: 'relative' }}><Bell size={21} />{!!badges.notifications && <span className="badge" style={{ position: 'absolute', top: 0, right: 0 }}>{badges.notifications}</span>}</Link></span></header>
+    <header className="topbar"><Link className="brand" href="/home"><Mark size={38} /><span>NEXUSFERA</span></Link><span className="row" style={{ gap: 0 }}><Link className="icon" href="/search" aria-label={t('search')}><Search size={21} /></Link><Link className="icon" href="/notifications" aria-label={t('notifications')} style={{ position: 'relative' }}><Bell size={21} />{!!badges.notifications && <span className="badge" style={{ position: 'absolute', top: 0, right: 0 }}>{badges.notifications}</span>}</Link></span></header>
     <div className={`frame${wide ? ' wide' : ''}`}>
-      <div className="rail"><Link className="brand" href="/home"><Mark size={34} />NEXUSFERA</Link><nav aria-label="NEXUSFERA">{nav}</nav><span className="grow" />{out}</div>
+      <div className="rail"><Link className="brand" href="/home"><Mark size={46} /><span>NEXUSFERA</span></Link><nav aria-label="NEXUSFERA">{nav}</nav><span className="grow" />{out}</div>
       <main className="column" id="content" tabIndex={-1}>{children}</main>
       {!wide && <Aside />}
     </div>
