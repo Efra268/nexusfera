@@ -29,7 +29,11 @@ async function takeCollected() {
   if (Date.now() - looked < 60_000) return;
   looked = Date.now();
   const { getStore } = await import('@netlify/blobs');
-  const b = await getStore('news').getWithMetadata('latest', { type: 'json', etag });
+  // Strong reads skip the edge cache, whose failures the library retries for 25 seconds. Headlines are never worth that wait.
+  const b = await Promise.race([
+    getStore({ name: 'news', consistency: 'strong' }).getWithMetadata('latest', { type: 'json', etag }),
+    new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), 4_000)),
+  ]);
   if (!b?.data) return;
   await storeArticles(b.data.articles);
   await q(`INSERT INTO settings(key,value,updated_at) VALUES ('news.refreshed','true',$1) ON CONFLICT (key) DO UPDATE SET updated_at=GREATEST(settings.updated_at,$1::timestamptz)`, [b.data.at]);

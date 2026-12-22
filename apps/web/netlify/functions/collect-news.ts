@@ -3,7 +3,7 @@ import { collect, type Collected } from '../../../../modules/news/collect';
 
 /** Every half hour, with nobody connected: gathers the headlines into a blob. The database is not touched, so it can sleep. */
 export default async () => {
-  const store = getStore('news');
+  const store = getStore({ name: 'news', consistency: 'strong' });
   const before = ((await store.get('latest', { type: 'json' }))?.articles ?? []) as Collected[];
   const { articles, failed } = await collect();
   if (!articles.length) { console.error('no feed answered'); return; }
