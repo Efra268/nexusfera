@@ -1,0 +1,85 @@
+import { XMLParser } from 'fast-xml-parser';
+
+/** Reads the publishers' feeds. It knows nothing about the database, so a scheduled job can run it on its own. */
+export const CATEGORIES = ['world', 'science', 'technology', 'economy', 'culture', 'sports'] as const;
+type Source = { name: string; url: string; lang: 'es' | 'en' | 'fr'; category: (typeof CATEGORIES)[number] };
+// Public RSS feeds. We store headline, short summary and link, and always send the reader to the publisher.
+export const SOURCES: Source[] = [
+  { name: 'Noticias ONU', url: 'https://news.un.org/feed/subscribe/es/news/all/rss.xml', lang: 'es', category: 'world' },
+  { name: 'France 24', url: 'https://www.france24.com/es/rss', lang: 'es', category: 'world' },
+  { name: 'DW', url: 'https://rss.dw.com/xml/rss-es-all', lang: 'es', category: 'world' },
+  { name: 'BBC Mundo', url: 'https://feeds.bbci.co.uk/mundo/rss.xml', lang: 'es', category: 'world' },
+  { name: 'BBC News', url: 'https://feeds.bbci.co.uk/news/world/rss.xml', lang: 'en', category: 'world' },
+  { name: 'The Guardian', url: 'https://www.theguardian.com/world/rss', lang: 'en', category: 'world' },
+  { name: 'BBC News', url: 'https://feeds.bbci.co.uk/news/business/rss.xml', lang: 'en', category: 'economy' },
+  { name: 'BBC News', url: 'https://feeds.bbci.co.uk/news/technology/rss.xml', lang: 'en', category: 'technology' },
+  { name: 'BBC Sport', url: 'https://feeds.bbci.co.uk/sport/rss.xml', lang: 'en', category: 'sports' },
+  { name: 'NASA', url: 'https://www.nasa.gov/feed/', lang: 'en', category: 'science' },
+  { name: 'Nature', url: 'https://www.nature.com/nature.rss', lang: 'en', category: 'science' },
+  { name: 'The Guardian', url: 'https://www.theguardian.com/culture/rss', lang: 'en', category: 'culture' },
+  { name: 'France 24', url: 'https://www.france24.com/fr/rss', lang: 'fr', category: 'world' },
+  { name: 'ONU Info', url: 'https://news.un.org/feed/subscribe/fr/news/all/rss.xml', lang: 'fr', category: 'world' },
+  { name: 'El País', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/internacional/portada', lang: 'es', category: 'world' },
+  { name: 'France 24', url: 'https://www.france24.com/es/am%C3%A9rica-latina/rss', lang: 'es', category: 'world' },
+  { name: 'El País', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/ciencia/portada', lang: 'es', category: 'science' },
+  { name: 'DW', url: 'https://rss.dw.com/xml/rss-sp-cyt', lang: 'es', category: 'science' },
+  { name: 'RFI', url: 'https://www.rfi.fr/es/ciencia/rss', lang: 'es', category: 'science' },
+  { name: 'NASA Ciencia', url: 'https://ciencia.nasa.gov/feed/', lang: 'es', category: 'science' },
+  { name: 'El País', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/tecnologia/portada', lang: 'es', category: 'technology' },
+  { name: 'Xataka', url: 'https://www.xataka.com/feedburner.xml', lang: 'es', category: 'technology' },
+  { name: 'El País', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada', lang: 'es', category: 'economy' },
+  { name: 'DW', url: 'https://rss.dw.com/xml/rss-sp-eco', lang: 'es', category: 'economy' },
+  { name: 'El País', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/cultura/portada', lang: 'es', category: 'culture' },
+  { name: 'DW', url: 'https://rss.dw.com/xml/rss-sp-cul', lang: 'es', category: 'culture' },
+  { name: 'France 24', url: 'https://www.france24.com/es/cultura/rss', lang: 'es', category: 'culture' },
+  { name: 'El País', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/deportes/portada', lang: 'es', category: 'sports' },
+  { name: 'Marca', url: 'https://e00-marca.uecdn.es/rss/portada.xml', lang: 'es', category: 'sports' },
+  { name: 'France 24', url: 'https://www.france24.com/es/deportes/rss', lang: 'es', category: 'sports' },
+  { name: 'BBC News', url: 'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml', lang: 'en', category: 'science' },
+  { name: 'The Guardian', url: 'https://www.theguardian.com/science/rss', lang: 'en', category: 'science' },
+  { name: 'The Guardian', url: 'https://www.theguardian.com/technology/rss', lang: 'en', category: 'technology' },
+  { name: 'The Guardian', url: 'https://www.theguardian.com/business/rss', lang: 'en', category: 'economy' },
+  { name: 'BBC News', url: 'https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml', lang: 'en', category: 'culture' },
+  { name: 'The Guardian', url: 'https://www.theguardian.com/sport/rss', lang: 'en', category: 'sports' },
+  { name: 'Le Monde', url: 'https://www.lemonde.fr/sciences/rss_full.xml', lang: 'fr', category: 'science' },
+  { name: 'Le Monde', url: 'https://www.lemonde.fr/pixels/rss_full.xml', lang: 'fr', category: 'technology' },
+  { name: 'Le Monde', url: 'https://www.lemonde.fr/economie/rss_full.xml', lang: 'fr', category: 'economy' },
+  { name: 'France 24', url: 'https://www.france24.com/fr/%C3%A9co-tech/rss', lang: 'fr', category: 'economy' },
+  { name: 'Le Monde', url: 'https://www.lemonde.fr/culture/rss_full.xml', lang: 'fr', category: 'culture' },
+  { name: 'France 24', url: 'https://www.france24.com/fr/culture/rss', lang: 'fr', category: 'culture' },
+  { name: 'Le Monde', url: 'https://www.lemonde.fr/sport/rss_full.xml', lang: 'fr', category: 'sports' },
+];
+const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const decode = (s: string) => s.replace(/&(#x?[\da-f]+|\w+);/gi, (m, e: string) => {
+  if (e[0] !== '#') return ENT[e.toLowerCase()] ?? m;
+  const n = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1);
+  return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '';
+});
+const textOf = (v: any): string => decode(decode(String(v && typeof v === 'object' ? v['#text'] ?? '' : v ?? ''))).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+const parser = new XMLParser({ ignoreAttributes: false, processEntities: false });
+export type Article = { url: string; title: string; summary: string; published: string; opinion: boolean };
+
+export function parseFeed(xml: string): Article[] {
+  const d = parser.parse(xml);
+  const raw = d.rss?.channel?.item ?? d['rdf:RDF']?.item ?? d.feed?.entry ?? [];
+  return (Array.isArray(raw) ? raw : [raw]).flatMap((i: any) => {
+    const url = textOf(i.link?.['@_href'] ?? i.link ?? i.guid);
+    const date = new Date(textOf(i.pubDate ?? i['dc:date'] ?? i.published ?? i.updated));
+    const title = textOf(i.title);
+    if (!/^https?:\/\//.test(url) || !title || isNaN(+date)) return []; // no link or no date = cannot be attributed
+    return [{ url, title: title.slice(0, 300), summary: textOf(i.description ?? i.summary).slice(0, 500), published: new Date(Math.min(+date, Date.now())).toISOString(), opinion: /\/(opinion|commentisfree|opinions|tribune|editorial)/i.test(url) }];
+  });
+}
+export type Collected = Article & Pick<Source, 'lang' | 'category'> & { source: string };
+const OLDEST = 14 * 86400_000;
+export async function collect(sources = SOURCES): Promise<{ articles: Collected[]; failed: number }> {
+  const results = await Promise.allSettled(sources.map(async (s) => {
+    const r = await fetch(s.url, { signal: AbortSignal.timeout(12_000), headers: { 'user-agent': 'NexusferaNews/1.0' } });
+    if (!r.ok) throw new Error(String(r.status));
+    return parseFeed((await r.text()).slice(0, 5_000_000)).slice(0, 30).map((a) => ({ ...a, source: s.name, lang: s.lang, category: s.category }));
+  }));
+  results.forEach((r, i) => { if (r.status === 'rejected') console.warn('[news]', sources[i].url, r.reason?.message); });
+  // Section feeds come after the general ones: the same story keeps its more precise category.
+  const byUrl = new Map(results.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).filter((a) => Date.now() - Date.parse(a.published) < OLDEST).map((a) => [a.url, a]));
+  return { articles: [...byUrl.values()].sort((a, b) => b.published.localeCompare(a.published)), failed: results.filter((r) => r.status === 'rejected').length };
+}

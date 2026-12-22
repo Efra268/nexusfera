@@ -5,7 +5,9 @@ import { aiAvailable } from '@nexusfera/core/model-router/config';
 import { AiUnavailable } from '@nexusfera/core/model-router/router';
 import { one } from '@nexusfera/database/client';
 import { AppError, rateLimit } from '@nexusfera/security/guard';
+import { background } from '@nexusfera/core/event-system/bus';
 import * as admin from '../admin/admin';
+import { maintainSometimes } from '../autopilot/autopilot';
 import * as ai from '../ai/assistant';
 import * as auth from '../auth/auth';
 import * as com from '../communities/communities';
@@ -45,7 +47,7 @@ const ua = (r: Request) => r.headers.get('user-agent') ?? '';
 route('POST /auth/signup', 'public', 'Create an account and sign in', z.object({ email: z.email().max(200), password, name: line(60, 1), handle, birthdate: z.iso.date(), locale, interests: z.array(topic).max(15), terms: z.literal(true) }), async (c) => withCookie(await auth.signup(c.body, ua(c.req), c.ip)));
 route('POST /auth/login', 'public', 'Sign in', z.object({ email: z.string().max(200), password: z.string().max(200) }), async (c) => withCookie(await auth.login(c.body.email, c.body.password, ua(c.req), c.ip)));
 route('POST /auth/logout', 'restricted', 'Sign out', null, async (c) => { await auth.logout(c.token); return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'set-cookie': cookie('', 0) } }); });
-route('GET /me', 'restricted', 'Own profile, unread counts and AI availability', null, async (c) => ({ me: c.me, badges: await badges(c.me.id), ai: await aiAvailable() }));
+route('GET /me', 'restricted', 'Own profile, unread counts and AI availability', null, async (c) => { background.run(maintainSometimes()); return { me: c.me, badges: await badges(c.me.id), ai: await aiAvailable() }; });
 route('PATCH /me', 'user', 'Edit own profile and privacy', z.object({ name: line(60, 1), bio: line(300), country: line(60), locale, interests: z.array(topic).max(15), show_presence: z.boolean(), read_receipts: z.boolean(), avatar_id: id.nullable() }).partial(), (c) => people.updateProfile(c.me, c.body));
 route('POST /me/password', 'user', 'Change password and sign out other devices', z.object({ current: z.string().max(200), next: password }), (c) => auth.changePassword(c.me, c.body.current, c.body.next, c.token));
 route('POST /me/delete', 'restricted', 'Delete the account and everything in it', z.object({ password: z.string().max(200) }), (c) => auth.deleteAccount(c.me, c.body.password));
@@ -72,6 +74,7 @@ route('GET /posts/:id', 'user', 'One post with comments', null, async (c) => ({ 
 route('DELETE /posts/:id', 'user', 'Delete own post (or as community staff)', null, (c) => posts.deletePost(c.me, c.p.id));
 route('PUT /posts/:id/reaction', 'user', 'React; null removes the reaction', z.object({ kind: z.enum(['like', 'insight', 'love', 'laugh', 'disagree']).nullable() }), (c) => posts.react(c.me, c.p.id, c.body.kind));
 route('PUT /posts/:id/saved', 'user', 'Save or unsave', z.object({ on: z.boolean() }), (c) => posts.bookmark(c.me, c.p.id, c.body.on));
+route('PUT /posts/:id/pin', 'user', 'Keep own post first on own profile', z.object({ on: z.boolean() }), (c) => posts.pinPost(c.me, c.p.id, c.body.on));
 route('POST /posts/:id/vote', 'user', 'Vote in a poll', z.object({ option: id }), (c) => posts.vote(c.me, c.p.id, c.body.option));
 route('POST /posts/:id/not-interested', 'user', 'Show less like this', null, (c) => feed.notInterested(c.me.id, c.p.id));
 route('POST /posts/:id/comments', 'user', 'Comment or reply', z.object({ body: line(2000, 1), parentId: id.optional() }), (c) => posts.addComment(c.me, c.p.id, c.body.body, c.body.parentId));
@@ -89,6 +92,7 @@ route('GET /media/:id', 'user', 'Image or video, with the permissions of where i
 
 // People
 route('GET /users/:handle', 'user', 'Profile and posts', null, async (c) => { const profile = await people.profile(c.me.id, c.p.handle); return { profile, posts: await feed.postsByAuthor(c.me.id, profile.id) }; });
+route('GET /people', 'user', 'Find people by name, username, bio or role. q, kind (badge), topic', null, (c) => people.findPeople(c.me, { text: (c.query.get('q') ?? '').slice(0, 100), kind: z.enum(ver.KINDS).optional().catch(undefined).parse(c.query.get('kind') ?? undefined), topic: topic.optional().catch(undefined).parse(c.query.get('topic') ?? undefined) }));
 route('PUT /users/:id/follow', 'user', 'Follow or unfollow', z.object({ on: z.boolean() }), (c) => people.follow(c.me, c.p.id, c.body.on));
 route('PUT /users/:id/block', 'user', 'Block or unblock', z.object({ on: z.boolean() }), (c) => people.block(c.me, c.p.id, c.body.on));
 route('POST /reports', 'user', 'Report content or a person', z.object({ kind: z.enum(['post', 'comment', 'message', 'user']), id, reason: z.enum(safety.REASONS), details: line(1000).default('') }), (c) => safety.report(c.me, c.body));
@@ -100,6 +104,7 @@ route('GET /channels', 'user', 'Public channels', null, (c) => msg.listChannels(
 route('POST /channels/:id/join', 'user', 'Join a public channel', null, (c) => msg.joinChannel(c.me, c.p.id));
 route('GET /conversations/:id', 'user', 'Messages; after=ISO date returns only newer ones', null, (c) => msg.openConversation(c.me, c.p.id, z.iso.datetime().optional().catch(undefined).parse(c.query.get('after') ?? undefined)));
 route('POST /conversations/:id/messages', 'user', 'Send a message', z.object({ body: line(4000).default(''), mediaId: id.optional() }), (c) => msg.sendMessage(c.me, c.p.id, c.body.body, c.body.mediaId));
+route('PUT /messages/:id/pin', 'user', 'Pin a message for everyone in the conversation (up to 3)', z.object({ on: z.boolean() }), (c) => msg.pinMessage(c.me, c.p.id, c.body.on));
 route('DELETE /conversations/:id', 'user', 'Leave a conversation', null, (c) => msg.leaveConversation(c.me, c.p.id));
 
 // Communities
@@ -135,7 +140,7 @@ route('GET /learn', 'user', 'Learning progress', null, (c) => edu.progress(c.me)
 route('POST /learn/quizzes', 'user', 'Generate exercises', z.object({ subject: topic, topic: line(200, 2), level: z.enum(['basic', 'intermediate', 'advanced']) }), (c) => edu.createQuiz(c.me, c.body));
 route('GET /learn/quizzes/:id', 'user', 'Open exercises', null, (c) => edu.getQuiz(c.me, c.p.id));
 route('POST /learn/quizzes/:id', 'user', 'Submit answers and get the correction', z.object({ answers: z.array(z.number().int().min(0).max(3)).max(10) }), (c) => edu.submitQuiz(c.me, c.p.id, c.body.answers));
-route('GET /news', 'user', 'Headlines. lang, category', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category'))));
+route('GET /news', 'user', 'Headlines and when they were last updated. lang, category', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category'))));
 route('GET /news/:id/compare', 'user', 'Similar articles from other publishers', null, (c) => news.compare(c.p.id));
 
 // Moderation and administration

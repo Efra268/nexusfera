@@ -44,6 +44,17 @@ sequenceDiagram
 
 Personas que sigues, intereses, parecido con lo que lees, novedad, conversación y contenido educativo, con un tope por autor y tema. Cada publicación dice por qué aparece, y cada persona regula los pesos o lo apaga.
 
+## Lo que hace sola
+
+| Tarea | Netlify | Servidor propio o tu ordenador |
+|---|---|---|
+| Recoger titulares de 43 canales | Función programada cada 30 minutos (`collect-news`), sin despertar la base de datos; se incorporan cuando alguien entra | Cada 15 minutos |
+| Avisar de noticias nuevas | La pantalla de noticias mira cada 3 minutos y ofrece verlas | Igual |
+| Limpiar sesiones, límites, noticias de más de 45 días y archivos sin usar | Una vez al día, con las visitas | Una vez al día |
+| Cambiar de modelo de IA si uno falla | Siempre | Siempre |
+
+Lo que sigue necesitando a una persona: moderar denuncias, conceder insignias, vigilar el gasto y actualizar el programa.
+
 ## Base de datos
 
 `database/migrations/` se aplica sola al arrancar. Para cambiar el esquema añade `002_….sql`; no edites los ya aplicados. Sin `DATABASE_URL` se usa un PostgreSQL integrado en `.data/`, solo para desarrollo y con un único proceso a la vez.

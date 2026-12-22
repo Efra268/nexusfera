@@ -36,6 +36,7 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | DELETE | `/posts/:id` | user | Delete own post (or as community staff) |  |
 | PUT | `/posts/:id/reaction` | user | React; null removes the reaction | `kind`: "like" \| "insight" \| "love" \| "laugh" \| "disagree" \| null |
 | PUT | `/posts/:id/saved` | user | Save or unsave | `on`: boolean |
+| PUT | `/posts/:id/pin` | user | Keep own post first on own profile | `on`: boolean |
 | POST | `/posts/:id/vote` | user | Vote in a poll | `option`: uuid |
 | POST | `/posts/:id/not-interested` | user | Show less like this |  |
 | POST | `/posts/:id/comments` | user | Comment or reply | `body`: string<br>`parentId`?: uuid |
@@ -44,6 +45,7 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | PUT | `/media/:id/parts/:n` | user | Next part of a large file, in order (1, 2, …), 4 MiB each but the last |  |
 | GET | `/media/:id` | user | Image or video, with the permissions of where it was shared |  |
 | GET | `/users/:handle` | user | Profile and posts |  |
+| GET | `/people` | user | Find people by name, username, bio or role. q, kind (badge), topic |  |
 | PUT | `/users/:id/follow` | user | Follow or unfollow | `on`: boolean |
 | PUT | `/users/:id/block` | user | Block or unblock | `on`: boolean |
 | POST | `/reports` | user | Report content or a person | `kind`: "post" \| "comment" \| "message" \| "user"<br>`id`: uuid<br>`reason`: "child_safety" \| "violence" \| "harassment" \| "sexual_content" \| "self_harm" \| "spam" \| "impersonation" \| "other"<br>`details`?: string |
@@ -53,6 +55,7 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | POST | `/channels/:id/join` | user | Join a public channel |  |
 | GET | `/conversations/:id` | user | Messages; after=ISO date returns only newer ones |  |
 | POST | `/conversations/:id/messages` | user | Send a message | `body`?: string<br>`mediaId`?: uuid |
+| PUT | `/messages/:id/pin` | user | Pin a message for everyone in the conversation (up to 3) | `on`: boolean |
 | DELETE | `/conversations/:id` | user | Leave a conversation |  |
 | GET | `/communities` | user | Communities |  |
 | POST | `/communities` | user | Create a community | `name`: string<br>`description`: string<br>`topic`: "general" \| "math" \| "science" \| "technology" \| "health" \| "history" \| "philosophy" \| "literature" \| "languages" \| "religion" \| "economics" \| "politics" \| "arts" \| "entertainment" \| "sports"<br>`isPrivate`: boolean |
@@ -71,7 +74,7 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | POST | `/learn/quizzes` | user | Generate exercises | `subject`: "general" \| "math" \| "science" \| "technology" \| "health" \| "history" \| "philosophy" \| "literature" \| "languages" \| "religion" \| "economics" \| "politics" \| "arts" \| "entertainment" \| "sports"<br>`topic`: string<br>`level`: "basic" \| "intermediate" \| "advanced" |
 | GET | `/learn/quizzes/:id` | user | Open exercises |  |
 | POST | `/learn/quizzes/:id` | user | Submit answers and get the correction | `answers`: (integer)[] |
-| GET | `/news` | user | Headlines. lang, category |  |
+| GET | `/news` | user | Headlines and when they were last updated. lang, category |  |
 | GET | `/news/:id/compare` | user | Similar articles from other publishers |  |
 | GET | `/mod/reports` | moderator | Report queue. status |  |
 | POST | `/mod/reports/:id` | moderator | Decide a report | `action`: "dismiss" \| "hide_content" \| "suspend" \| "ban"<br>`note`?: string<br>`days`?: integer |

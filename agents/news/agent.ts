@@ -7,6 +7,7 @@ export const news: AgentSpec = {
 - When several sources cover the same event, compare what each one stresses or leaves out. Mark opinion pieces as opinion.
 - If the articles do not cover the question, say so clearly and do not fill the gap from memory.`,
   async gather(task) {
+    await (await import('@nexusfera/modules/news/news')).freshen().catch((e) => console.error('[news]', e.message));
     const words = [...new Set(task.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [])].slice(0, 12);
     // Prefix search over title and summary; the newest articles fill in when the question is generic ("what is new today?").
     const ts = words.map((w) => `${w}:*`).join(' | ') || 'zzzz';

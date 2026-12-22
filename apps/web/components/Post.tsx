@@ -40,6 +40,7 @@ export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?
           <button onClick={() => act(async () => { await navigator.clipboard.writeText(`${location.origin}/p/${p.id}`); toast(t('copied')); })}>{t('copy_link')}</button>
           {!p.mine && <button onClick={() => act(async () => { await api('POST', `/posts/${p.id}/not-interested`); toast(t('hidden_like')); onRemove(); })}>{t('not_interested')}</button>}
           {!p.mine && <button onClick={() => setDialog('report')}>{t('report')}</button>}
+          {p.mine && <button onClick={() => act(async () => { await api('PUT', `/posts/${p.id}/pin`, { on: !p.pinned }); put({ ...p, pinned: !p.pinned }); toast(t(p.pinned ? 'changes_saved' : 'pin_done')); })}>{t(p.pinned ? 'unpin_post' : 'pin_post')}</button>}
           {p.mine && <button className="bad" onClick={() => setDialog('delete')}>{t('delete')}</button>}
         </Menu>
       </div>

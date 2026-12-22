@@ -1,8 +1,8 @@
 'use client';
 import { Lock, Search as SearchIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Post } from '@nexusfera/modules/social-network/posts';
 import { Composer } from '@/components/Composer';
 import { PostList } from '@/components/PostList';
@@ -11,7 +11,7 @@ import { Seal, SealNote } from '@/components/Seal';
 import { ReportDialog } from '@/components/Report';
 import { useNexus } from '@/components/Nexus';
 import { Avatar, Dialog, Empty, Load, Mark, TopicOrb } from '@/components/ui';
-import { ago, api, useApi, useApp } from '@/lib/client';
+import { ago, api, useApi, useApp, usePolling } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
 
@@ -37,16 +37,27 @@ export function Profile({ handle }: { handle: string }) {
     {report && <ReportDialog kind="user" id={p.id} onClose={() => setReport(false)} />}
   </>}</Load>;
 }
+type Tab = 'people' | 'posts' | 'communities';
 export function Search() {
   const { t } = useApp();
-  const [text, setText] = useState(''), [term, setTerm] = useState('');
+  const router = useRouter(), params = useSearchParams(), start = params.get('q') ?? '';
+  const [text, setText] = useState(start), [term, setTerm] = useState(start.trim()), [tab, setTab] = useState<Tab>((params.get('tab') as Tab) ?? 'people');
+  useEffect(() => { setText(start); setTerm(start.trim()); }, [start]);
   useEffect(() => { const i = setTimeout(() => setTerm(text.trim()), 300); return () => clearTimeout(i); }, [text]);
-  const q = useApi<{ posts: Post[]; people: any[]; communities: any[] }>(term.length > 1 ? `/search?q=${encodeURIComponent(term)}` : null);
-  return <><div className="pad" style={{ position: 'relative' }}><h1 className="vh">{t('search')}</h1><input type="search" autoFocus value={text} placeholder={t('search_ph')} aria-label={t('search_ph')} onChange={(e) => setText(e.target.value)} /></div>
-    {term.length > 1 ? <Load q={q}>{(d) => d.posts.length + d.people.length + d.communities.length === 0 ? <Empty>{t('no_results')}</Empty> : <>
-      <ul className="items">{d.people.map((p) => <li key={p.id}><Link href={`/u/${p.handle}`}><Avatar p={p} size={40} link={false} /><span className="grow clip"><strong>{p.name}<Seal v={p.verified} /></strong> <span className="mute">@{p.handle}</span><br /><span className="small mute">{p.bio}</span></span></Link></li>)}
-        {d.communities.map((c) => <li key={c.slug}><Link href={`/c/${c.slug}`}><Mark size={36} /><span className="grow clip"><strong>{c.name}</strong><br /><span className="small mute">{c.description}</span></span></Link></li>)}</ul>
-      <div className="rule"><PostList posts={d.posts} set={(f) => q.set((x) => x && { ...x, posts: f(x.posts) })} /></div></>}</Load> : <Empty><SearchIcon size={36} /><p>{t('search_ph')}</p></Empty>}</>;
+  const q = useApi<{ posts: Post[]; communities: any[] }>(tab !== 'people' && term.length > 1 ? `/search?q=${encodeURIComponent(term)}` : null);
+  return <><form role="search" className="pad" style={{ paddingBottom: '.4rem' }} onSubmit={(e) => { e.preventDefault(); router.replace(`/search?tab=${tab}&q=${encodeURIComponent(text)}`); }}><h1 className="vh">{t('search')}</h1><input type="search" autoFocus value={text} placeholder={t(tab === 'people' ? 'people_ph' : 'search_ph')} aria-label={t('search')} onChange={(e) => setText(e.target.value)} /></form>
+    <div className="tabs" role="tablist">{([['people', 'all_people'], ['posts', 'posts'], ['communities', 'communities']] as [Tab, Key][]).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{t(l)}</button>)}</div>
+    {tab === 'people' ? <People term={term} /> : term.length < 2 ? <Empty><SearchIcon size={36} /><p>{t('search_ph')}</p></Empty> : <Load q={q}>{(d) => tab === 'posts' ? d.posts.length ? <PostList posts={d.posts} set={(f) => q.set((x) => x && { ...x, posts: f(x.posts) })} /> : <Empty>{t('no_results')}</Empty>
+      : d.communities.length ? <ul className="items">{d.communities.map((c) => <li key={c.slug}><Link href={`/c/${c.slug}`}><Mark size={36} /><span className="grow clip"><strong>{c.name}</strong><br /><span className="small mute">{c.description}</span></span></Link></li>)}</ul> : <Empty>{t('no_results')}</Empty>}</Load>}</>;
+}
+function People({ term }: { term: string }) {
+  const { t, fail } = useApp();
+  const [kind, setKind] = useState(''), [topic, setTopic] = useState('');
+  const q = useApi<any[]>(`/people?q=${encodeURIComponent(term)}&kind=${kind}&topic=${topic}`);
+  const kinds: [string, Key][] = [['', 'anyone'], ['founder', 'v_founder'], ['expert', 'k_expert'], ['creator', 'k_creator'], ['media', 'v_media'], ['official', 'v_official'], ['candidate', 'v_candidate']];
+  return <><div className="row pad" style={{ paddingBlock: '.9rem', borderBottom: '1px solid var(--line)' }}><select aria-label={t('badge_filter')} value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</select><select aria-label={t('topic')} value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">{t('any_topic')}</option>{TOPICS.slice(1).map((x) => <option key={x} value={x}>{t(`t_${x}`)}</option>)}</select></div>
+    <Load q={q}>{(d) => d.length ? <>{!term && !kind && !topic && <h2 className="pad" style={{ paddingBottom: 0 }}>{t('people_browse')}</h2>}<ul className="items">{d.map((p) => <li key={p.id} className="row" style={{ paddingInlineEnd: '1.25rem', gap: 0 }}><Link className="grow" style={{ minWidth: 0 }} href={`/u/${p.handle}`}><Avatar p={p} size={46} link={false} /><span className="grow clip"><strong>{p.name}<Seal v={p.verified} /></strong> <span className="mute">@{p.handle}</span><br /><span className="small mute">{p.verified?.title || p.bio || `${p.followers} ${t('followers')}`}</span></span></Link>
+      {!p.mine && <button className={`btn slim${p.followed ? '' : ' main'}`} onClick={async () => { try { await api('PUT', `/users/${p.id}/follow`, { on: !p.followed }); q.set(d.map((x) => (x.id === p.id ? { ...x, followed: !p.followed } : x))); } catch (e) { fail(e); } }}>{t(p.followed ? 'unfollow' : 'follow')}</button>}</li>)}</ul></> : <Empty>{t('no_results')}</Empty>}</Load></>;
 }
 export function Notifications() {
   const { t, locale, refresh } = useApp();
@@ -113,11 +124,16 @@ export function News() {
   const { t, locale } = useApp();
   const nexus = useNexus();
   const [lang, setLang] = useState<string>(locale), [cat, setCat] = useState(''), [cmp, setCmp] = useState<any>(null);
-  const q = useApi<any[]>(`/news?lang=${lang}&category=${cat}`);
+  const path = `/news?lang=${lang}&category=${cat}`;
+  const q = useApi<{ articles: any[]; updated_at: string | null }>(path), [next, setNext] = useState<any>(null);
+  useEffect(() => setNext(null), [path]);
+  const have = q.data?.articles, look = useCallback(async () => { if (!have) return; try { const d = await api('GET', path); const ids = new Set(have.map((a) => a.id)), n = d.articles.filter((a: any) => !ids.has(a.id)).length; if (n) setNext({ ...d, n }); else q.set(d); } catch { /* the next look tries again */ } }, [path, have]);
+  usePolling(look, 180_000);
   return <><div className="top"><h1>{t('news')}</h1><select style={{ width: 'auto' }} aria-label={t('language')} value={lang} onChange={(e) => setLang(e.target.value)}><option value="es">Español</option><option value="en">English</option><option value="fr">Français</option><option value="all">{t('all')}</option></select></div>
     <div className="tabs" role="tablist">{CATS.map(([c, k]) => <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)}>{t(k)}</button>)}</div>
-    <p className="pad small mute" style={{ paddingBottom: 0 }}>{t('news_note')}</p>
-    <Load q={q}>{(d) => d.length ? d.map((a) => <article key={a.id} className="story" lang={a.lang}><p className="small mute"><strong>{a.source}</strong>, <time dateTime={a.published_at}>{ago(a.published_at, locale)}</time>{a.is_opinion && <> <span className="chip" style={{ padding: '0 .5rem', fontSize: '.78rem' }}>{t('opinion')}</span></>}</p><h2><a href={a.url} target="_blank" rel="noopener noreferrer">{a.title}</a></h2><p className="mute">{a.summary}</p>
+    {next && <div className="fresh"><button className="btn main" onClick={() => { q.set(next); setNext(null); scrollTo({ top: 0, behavior: 'smooth' }); }}>{t('news_new', { n: next.n })}</button></div>}
+    <p className="pad small mute" style={{ paddingBottom: 0 }}>{q.data?.updated_at && `${t('news_updated', { d: ago(q.data.updated_at, locale) })} `}{t('news_note')}</p>
+    <Load q={q}>{({ articles: d }) => d.length ? d.map((a) => <article key={a.id} className="story" lang={a.lang}><p className="small mute"><strong>{a.source}</strong>, <time dateTime={a.published_at}>{ago(a.published_at, locale)}</time>{a.is_opinion && <> <span className="chip" style={{ padding: '0 .5rem', fontSize: '.78rem' }}>{t('opinion')}</span></>}</p><h2><a href={a.url} target="_blank" rel="noopener noreferrer">{a.title}</a></h2><p className="mute">{a.summary}</p>
       <div className="row wrap" style={{ marginTop: '.8rem', gap: '.5rem' }}><button className="btn slim" onClick={() => nexus({ about: { kind: 'article', id: a.id } })}><Mark size={18} />{t('ask_nexus')}</button><button className="btn slim" onClick={() => setCmp(a)}>{t('compare')}</button><a className="btn slim" href={a.url} target="_blank" rel="noopener noreferrer">{t('read_at', { s: a.source })}</a></div></article>) : <Empty>{t('no_news')}</Empty>}</Load>
     {cmp && <Compare a={cmp} onClose={() => setCmp(null)} />}</>;
 }

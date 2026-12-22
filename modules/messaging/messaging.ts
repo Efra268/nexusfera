@@ -83,7 +83,22 @@ export async function openConversation(me: Me, id: string, after?: string) {
        CASE WHEN p.read_receipts AND $3 THEN m.last_read_at END AS read_at,
        (p.show_presence AND $4 AND p.last_seen_at>now()-interval '2 minutes') AS online
      FROM conversation_members m JOIN profiles p ON p.user_id=m.user_id WHERE m.conversation_id=$1 AND m.user_id<>$2`, [id, me.id, me.read_receipts, me.show_presence]);
-  return { ...c, can_write: c.kind !== 'channel' || c.role === 'owner', messages, members };
+  const pinned = await q('SELECT m.id,m.body,m.media_id,m.created_at,p.name FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id WHERE m.conversation_id=$1 AND m.pinned_at IS NOT NULL ORDER BY m.pinned_at DESC', [id]);
+  return { ...c, can_write: c.kind !== 'channel' || c.role === 'owner', messages, members, pinned };
+}
+export const MAX_PINS = 3;
+/** Anyone in a chat or group can pin for everyone; in a channel, only its owner. */
+export async function pinMessage(me: Me, id: string, on: boolean) {
+  const m = await one('SELECT conversation_id FROM messages WHERE id=$1', [id]);
+  if (!m) throw new AppError(404, 'not_found');
+  const c = await membership(me, m.conversation_id);
+  if (c.kind === 'channel' && c.role !== 'owner') throw new AppError(403, 'read_only');
+  if (!on) return void (await q('UPDATE messages SET pinned_at=NULL,pinned_by=NULL WHERE id=$1', [id]));
+  await tx(async (t) => {
+    await t('SELECT id FROM conversations WHERE id=$1 FOR UPDATE', [c.id]); // two people pinning at once still respect the limit
+    if ((await t('SELECT id FROM messages WHERE conversation_id=$1 AND pinned_at IS NOT NULL AND id<>$2', [c.id, id])).length >= MAX_PINS) throw new AppError(409, 'pin_limit');
+    await t('UPDATE messages SET pinned_at=COALESCE(pinned_at,now()),pinned_by=$2 WHERE id=$1', [id, me.id]);
+  });
 }
 export async function sendMessage(me: Me, id: string, body: string, mediaId?: string) {
   await rateLimit(`message:${me.id}`, 60, 60);

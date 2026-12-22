@@ -103,7 +103,7 @@ export const trending = (viewer: string) => q(
    WHERE ${VISIBLE} AND p.created_at>now()-interval '7 days' GROUP BY tag ORDER BY people DESC, posts DESC, tag LIMIT 8`, [viewer]);
 const ids = async (viewer: string, where: string, params: unknown[], order = 'p.created_at DESC', join = '') =>
   hydrate(viewer, (await q(`SELECT p.id FROM posts p ${join} WHERE ${VISIBLE} AND ${where} ORDER BY ${order} LIMIT 50`, [viewer, ...params])).map((r) => r.id));
-export const postsByAuthor = (v: string, author: string) => ids(v, 'p.author_id=$2', [author]);
+export const postsByAuthor = async (v: string, author: string) => (await ids(v, 'p.author_id=$2', [author], 'p.id=(SELECT pinned_post FROM profiles WHERE user_id=$2) IS TRUE DESC, p.created_at DESC')).map((p) => (p.pinned ? { ...p, reason: { code: 'pinned', topic: p.topic } } : p));
 export const postsByCommunity = (v: string, community: string) => ids(v, 'p.community_id=$2', [community]);
 export const postsByTag = (v: string, tag: string) => ids(v, '$2=ANY(p.tags)', [tag]);
 export const savedPosts = (v: string) => ids(v, 'bk.user_id=$1', [], 'bk.created_at DESC', 'JOIN bookmarks bk ON bk.post_id=p.id');

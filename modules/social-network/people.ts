@@ -33,9 +33,27 @@ export async function updateProfile(me: Me, i: Partial<Pick<Me, 'name' | 'bio' |
   await q('UPDATE profiles SET name=$2,bio=$3,country=$4,locale=$5,interests=$6,show_presence=$7,read_receipts=$8,avatar_id=$9,verified=CASE WHEN $10 THEN verified END WHERE user_id=$1',
     [me.id, n.name, n.bio, n.country, n.locale, n.interests, n.show_presence, n.read_receipts, n.avatar_id, n.name === me.name || me.role === 'admin']);
 }
+const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+const PLAIN = (col: string) => `translate(lower(${col}),'áéíóúàèìòùâêîôûäëïöüãõñç','aeiouaeiouaeiouaeiouaonc')`;
+const SAME_AGE = `(u.birthdate > current_date - interval '18 years') = $2`;
+/** Finds people by name, username, bio, country or verified role, ignoring accents. With no text it is a directory, where adults and minors are not shown to each other. */
+export async function findPeople(me: Me, o: { text: string; kind?: string; topic?: string }) {
+  const words = plain(o.text).replace(/@/g, ' ').split(/\s+/).filter(Boolean).slice(0, 6), first = words[0] ?? '';
+  return q(
+    `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.country,p.avatar_id,p.verified,p.user_id=$1 AS mine,
+       (SELECT count(*)::int FROM follows WHERE followee_id=p.user_id) AS followers,
+       EXISTS (SELECT 1 FROM follows WHERE follower_id=$1 AND followee_id=p.user_id) AS followed
+     FROM profiles p JOIN users u ON u.id=p.user_id
+     WHERE u.status='active' AND ${words.length ? '$2::boolean IS NOT NULL' : `p.user_id<>$1 AND ${SAME_AGE}`}
+       AND NOT EXISTS (SELECT 1 FROM unnest($3::text[]) AS w WHERE ${PLAIN(`p.handle||' '||p.name||' '||p.bio||' '||p.country||' '||COALESCE(p.verified->>'title','')`)} NOT LIKE '%'||w||'%')
+       AND ($5::text IS NULL OR p.verified->>'kind'=$5) AND ($6::text IS NULL OR p.verified->>'topic'=$6 OR $6=ANY(p.interests))
+       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=p.user_id AND b.blocked_id=$1) OR (b.blocker_id=$1 AND b.blocked_id=p.user_id))
+     ORDER BY p.handle=$4 DESC, ${PLAIN('p.name')} LIKE $4||'%' OR p.handle LIKE $4||'%' DESC, p.verified IS NOT NULL DESC, followers DESC, p.handle LIMIT 40`,
+    [me.id, me.age < 18, words.map((w) => w.replace(/[\\%_]/g, '\\$&')), first.replace(/[\\%_]/g, '\\$&'), o.kind ?? null, o.topic ?? null]);
+}
 export const suggestions = (me: Me) => q(
   `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.avatar_id,p.verified,cardinality(ARRAY(SELECT unnest(p.interests) INTERSECT SELECT unnest($2::text[]))) AS shared
-   FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id<>$1 AND u.status='active'
+   FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id<>$1 AND u.status='active' AND (u.birthdate > current_date - interval '18 years') = $3
      AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.user_id)
      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=$1))
-   ORDER BY shared DESC, (SELECT count(*) FROM follows WHERE followee_id=p.user_id) DESC LIMIT 5`, [me.id, me.interests]);
+   ORDER BY shared DESC, (SELECT count(*) FROM follows WHERE followee_id=p.user_id) DESC LIMIT 5`, [me.id, me.interests, me.age < 18]);

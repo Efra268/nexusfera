@@ -11,6 +11,7 @@ import { notify } from './notifications';
 export type Post = {
   id: string; body: string; lang: string; topic: string; tags: string[]; created_at: string; mine: boolean;
   author: { id: string; handle: string; name: string; avatar_id: string | null; verified: Verified | null };
+  pinned: boolean | null;
   community: { slug: string; name: string } | null;
   media: { id: string; kind: 'image' | 'video' }[];
   poll: { id: string; label: string; votes: number }[] | null; my_vote: string | null;
@@ -27,7 +28,7 @@ export const VISIBLE = `p.hidden_at IS NULL
 export async function hydrate(viewer: string, ids: string[], nested = false): Promise<Post[]> {
   if (!ids.length) return [];
   const rows = await q(
-    `SELECT p.id,p.body,p.lang,p.topic,p.tags,p.created_at,p.repost_of,p.author_id=$1 AS mine,
+    `SELECT p.id,p.body,p.lang,p.topic,p.tags,p.created_at,p.repost_of,p.author_id=$1 AS mine,p.id=a.pinned_post AS pinned,
       json_build_object('id',a.user_id,'handle',a.handle,'name',a.name,'avatar_id',a.avatar_id,'verified',a.verified) AS author,
       (SELECT json_build_object('slug',c.slug,'name',c.name) FROM communities c WHERE c.id=p.community_id) AS community,
       COALESCE((SELECT json_agg(json_build_object('id',m.id,'kind',m.kind) ORDER BY pm.position) FROM post_media pm JOIN media m ON m.id=pm.media_id WHERE pm.post_id=p.id),'[]') AS media,
@@ -116,6 +117,12 @@ export async function react(me: Me, id: string, kind: string | null) {
 export async function bookmark(me: Me, id: string, on: boolean) {
   await mustSee(me.id, id);
   await q(on ? 'INSERT INTO bookmarks(post_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING' : 'DELETE FROM bookmarks WHERE post_id=$1 AND user_id=$2', [id, me.id]);
+}
+/** One post stays first on one's own profile. */
+export async function pinPost(me: Me, id: string, on: boolean) {
+  const r = on ? await q('UPDATE profiles SET pinned_post=$2 WHERE user_id=$1 AND EXISTS (SELECT 1 FROM posts WHERE id=$2 AND author_id=$1 AND hidden_at IS NULL) RETURNING user_id', [me.id, id])
+    : await q('UPDATE profiles SET pinned_post=NULL WHERE user_id=$1 RETURNING user_id', [me.id]);
+  if (!r.length) throw new AppError(404, 'not_found');
 }
 export async function vote(me: Me, id: string, option: string) {
   await mustSee(me.id, id);
