@@ -26,7 +26,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <header className="topbar"><Link className="brand" href="/home"><Mark size={28} />NEXUSFERA</Link><span className="row" style={{ gap: 0 }}><Link className="icon" href="/search" aria-label={t('search')}><Search size={21} /></Link><Link className="icon" href="/notifications" aria-label={t('notifications')} style={{ position: 'relative' }}><Bell size={21} />{!!badges.notifications && <span className="badge" style={{ position: 'absolute', top: 0, right: 0 }}>{badges.notifications}</span>}</Link></span></header>
     <div className={`frame${wide ? ' wide' : ''}`}>
       <div className="rail"><Link className="brand" href="/home"><Mark size={34} />NEXUSFERA</Link><nav aria-label="NEXUSFERA">{nav}</nav><span className="grow" />{out}</div>
-      <main className="main" id="content" tabIndex={-1}>{children}</main>
+      <main className="column" id="content" tabIndex={-1}>{children}</main>
       {!wide && <Aside />}
     </div>
     <nav className="bottom" aria-label="NEXUSFERA">{tab('/home', 'home', House)}{tab('/videos', 'videos', Clapperboard)}{tab('/nexus', 'nexus', NexusIcon)}{tab('/messages', 'messages', Mail, badges.messages)}<button onClick={() => setMore(true)}><Plus size={22} aria-hidden />{t('more')}</button></nav>
@@ -39,6 +39,6 @@ function Aside() {
   const q = useApi<{ trending: any[]; people: any[] }>('/sidebar');
   return <aside className="aside">
     {!!q.data?.people.length && <section><h2>{t('people_to_follow')}</h2><ul>{q.data.people.map((p) => <li key={p.id} className="row"><Avatar p={p} size={38} /><Link className="grow clip" href={`/u/${p.handle}`} style={{ color: 'inherit', textDecoration: 'none' }}><strong style={{ fontWeight: 600 }}>{p.name}</strong><br /><span className="small mute">@{p.handle}</span></Link><button className="btn slim" onClick={async () => { try { await api('PUT', `/users/${p.id}/follow`, { on: true }); q.set({ ...q.data!, people: q.data!.people.filter((x) => x.id !== p.id) }); } catch (e) { fail(e); } }}>{t('follow')}</button></li>)}</ul></section>}
-    {!!q.data?.trending.length && <section><h2>{t('trending')}</h2><ul>{q.data.trending.map((x) => <li key={x.tag}><Link href={`/tag/${encodeURIComponent(x.tag)}`}>#{x.tag}</Link><div className="small mute">{x.people} {t('people')}</div></li>)}</ul></section>}
+    {!!q.data?.trending.length && <section><h2>{t('trending')}</h2><ul>{q.data.trending.map((x) => <li key={x.tag}><Link href={`/tag/${encodeURIComponent(x.tag)}`}>#{x.tag}</Link>{x.people > 1 && <div className="small mute">{x.people} {t("people")}</div>}</li>)}</ul></section>}
   </aside>;
 }

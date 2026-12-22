@@ -27,7 +27,7 @@ export function Chat({ conversationId, about, prompt, onConversation }: { conver
     conv.current = conversationId;
     api('GET', `/ai/chats/${conversationId}`).then((c) => setTurns(c.messages.map((m: any) => ({ role: m.role, content: m.content, model: m.model, agents: Object.fromEntries(m.agents.map((a: string) => [a, 'done'])) })))).catch((e) => setLoadError(e.code));
   }, [conversationId]);
-  useEffect(() => { const el = log.current; if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 260) el.scrollTop = el.scrollHeight; }, [turns]);
+  useEffect(() => { const el = log.current; if (el && turns.length && el.scrollHeight - el.scrollTop - el.clientHeight < 260) el.scrollTop = el.scrollHeight; }, [turns]);
 
   const send = useCallback(async (q: string) => {
     q = q.trim();

@@ -57,7 +57,7 @@ export function Communities() {
   const q = useApi<any[]>('/communities');
   const [make, setMake] = useState(false);
   return <><div className="top"><h1>{t('communities')}</h1><button className="btn main" onClick={() => setMake(true)}>{t('new_community')}</button></div><div className="rule" />
-    <Load q={q}>{(d) => d.length ? <ul className="items">{d.map((c) => <li key={c.id}><Link href={`/c/${c.slug}`}><span style={{ transform: 'scale(1.9)', margin: '0 .6rem' }}><TopicOrb topic={c.topic} /></span><span className="grow"><strong>{c.name}</strong> {c.is_private && <Lock size={14} aria-label={t('private')} style={{ display: 'inline' }} />}<br /><span className="small mute">{c.description}</span><br /><span className="small mute">{c.members} {t('members')}{c.my_role && c.my_role !== 'pending' ? `, ${t(c.my_role as Key).toLowerCase()}` : ''}</span></span></Link></li>)}</ul> : <Empty>{t('empty_communities')}</Empty>}</Load>
+    <Load q={q}>{(d) => d.length ? <ul className="items">{d.map((c) => <li key={c.id}><Link href={`/c/${c.slug}`}><span style={{ transform: 'scale(1.9)', margin: '0 .6rem', display: 'grid' }}><TopicOrb topic={c.topic} /></span><span className="grow"><strong>{c.name}</strong> {c.is_private && <Lock size={14} aria-label={t('private')} style={{ display: 'inline' }} />}<br /><span className="small mute">{c.description}</span><br /><span className="small mute">{c.members} {t('members')}{c.my_role && c.my_role !== 'pending' ? `, ${t(c.my_role as Key).toLowerCase()}` : ''}</span></span></Link></li>)}</ul> : <Empty>{t('empty_communities')}</Empty>}</Load>
     {make && <NewCommunity onClose={() => setMake(false)} />}</>;
 }
 function NewCommunity({ onClose }: { onClose(): void }) {

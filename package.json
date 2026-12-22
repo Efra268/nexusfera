@@ -21,7 +21,7 @@
     "start": "npm run start -w @nexusfera/web",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "node tests/e2e.mjs",
+    "test:e2e": "tsx tests/e2e.ts",
     "db:migrate": "tsx --env-file-if-exists=.env database/cli.ts migrate",
     "db:demo": "tsx --env-file-if-exists=.env database/cli.ts demo",
     "make-admin": "tsx --env-file-if-exists=.env database/cli.ts make-admin"
