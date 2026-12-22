@@ -9,6 +9,7 @@
 | Navegador, versión de producción sobre PostgreSQL 16 | 28 de 28 pasos, sin errores en consola ni servidor |
 | IA real por OpenRouter, modelos gratuitos | Tres especialistas: plan en 2,7 s, respuesta en 32 s |
 | Instalador en Linux, sin Node.js previo | Instalación, icono, uso como web y como app, cierre y datos conservados |
+| Instalador en Windows (GitHub Actions) | Instalación, icono, uso como web y como app, cierre y datos conservados |
 | App instalable, según Chromium | Sin errores de instalación; pantalla propia sin conexión |
 | Noticias reales | Titulares recibidos y comparación abierta |
 

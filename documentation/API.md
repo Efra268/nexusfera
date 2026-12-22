@@ -38,7 +38,8 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | POST | `/posts/:id/not-interested` | user | Show less like this |  |
 | POST | `/posts/:id/comments` | user | Comment or reply | `body`: string<br>`parentId`?: uuid |
 | DELETE | `/comments/:id` | user | Delete own comment |  |
-| POST | `/media` | user | Upload one image or video as the raw request body |  |
+| POST | `/media` | user | Upload one image or video as the raw request body. For a file over 4 MiB: total=bytes, and only its first 4 MiB here |  |
+| PUT | `/media/:id/parts/:n` | user | Next part of a large file, in order (1, 2, …), 4 MiB each but the last |  |
 | GET | `/media/:id` | user | Image or video, with the permissions of where it was shared |  |
 | GET | `/users/:handle` | user | Profile and posts |  |
 | PUT | `/users/:id/follow` | user | Follow or unfollow | `on`: boolean |
