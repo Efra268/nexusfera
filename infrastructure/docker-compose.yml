@@ -7,7 +7,8 @@ services:
       POSTGRES_DB: nexusfera
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes: [db:/var/lib/postgresql/data]
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U nexusfera"], interval: 5s, retries: 20 }
+    # Over TCP: while PostgreSQL prepares a new database it only answers on its local socket, and is not ready yet.
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U nexusfera"], interval: 5s, retries: 20 }
     restart: unless-stopped
   web:
     build: { context: .., dockerfile: infrastructure/Dockerfile }
@@ -18,4 +19,24 @@ services:
     ports: ["127.0.0.1:3000:3000"]   # put an HTTPS proxy (Caddy, nginx...) in front
     depends_on: { db: { condition: service_healthy } }
     restart: unless-stopped
+  backup: &backup   # one a day; see backup.sh
+    image: pgvector/pgvector:pg16   # the same as db, so that pg_dump matches the server
+    init: true
+    stop_signal: SIGTERM   # the image asks for SIGINT, which only PostgreSQL understands
+    entrypoint: ["bash", "/backup.sh"]
+    command: ["loop"]
+    environment: { PGHOST: db, PGUSER: nexusfera, PGDATABASE: nexusfera, PGPASSWORD: "${POSTGRES_PASSWORD}", BACKUP_KEEP: "${BACKUP_KEEP:-14}" }
+    volumes: ["./backup.sh:/backup.sh:ro", "uploads:/uploads:ro", "${BACKUP_DIR:-../backups}:/backups"]
+    # Unhealthy in `docker compose ps` when the newest backup is more than 26 hours old.
+    healthcheck: { test: ["CMD-SHELL", "find /backups -mindepth 1 -maxdepth 1 -name '20*Z' -mmin -1560 | grep -q ."], interval: 1m, start_period: 10m, start_interval: 5s }
+    depends_on: { db: { condition: service_healthy } }
+    restart: unless-stopped
+  restore:   # only by hand: docker compose ... run --rm restore [name]
+    <<: *backup
+    profiles: [restore]
+    entrypoint: ["bash", "/backup.sh", "restore"]
+    command: []
+    volumes: ["./backup.sh:/backup.sh:ro", "uploads:/uploads", "${BACKUP_DIR:-../backups}:/backups"]
+    healthcheck: { disable: true }
+    restart: "no"
 volumes: { db: {}, uploads: {} }

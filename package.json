@@ -22,6 +22,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "tsx tests/e2e.ts",
+    "test:docker": "tsx tests/docker.ts",
     "db:migrate": "tsx --env-file-if-exists=.env database/cli.ts migrate",
     "db:demo": "tsx --env-file-if-exists=.env database/cli.ts demo",
     "docs:api": "tsx documentation/generate-api.ts",
