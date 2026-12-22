@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { api, useApi, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { useNexus } from './Nexus';
+import { InstallButton } from './Pwa';
 import { Avatar, Dialog, Mark } from './ui';
 
 const NexusIcon = () => <Mark size={22} />;
@@ -25,7 +26,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <a className="skip" href="#content">{t('skip')}</a>
     <header className="topbar"><Link className="brand" href="/home"><Mark size={38} /><span>NEXUSFERA</span></Link><span className="row" style={{ gap: 0 }}><Link className="icon" href="/search" aria-label={t('search')}><Search size={21} /></Link><Link className="icon" href="/notifications" aria-label={t('notifications')} style={{ position: 'relative' }}><Bell size={21} />{!!badges.notifications && <span className="badge" style={{ position: 'absolute', top: 0, right: 0 }}>{badges.notifications}</span>}</Link></span></header>
     <div className={`frame${wide ? ' wide' : ''}`}>
-      <div className="rail"><Link className="brand" href="/home"><Mark size={46} /><span>NEXUSFERA</span></Link><nav aria-label="NEXUSFERA">{nav}</nav><span className="grow" />{out}</div>
+      <div className="rail"><Link className="brand" href="/home"><Mark size={46} /><span>NEXUSFERA</span></Link><nav aria-label="NEXUSFERA">{nav}</nav><span className="grow" /><InstallButton label={t('install')} />{out}</div>
       <main className="column" id="content" tabIndex={-1}>{children}</main>
       {!wide && <Aside />}
     </div>

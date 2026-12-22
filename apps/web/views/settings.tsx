@@ -1,4 +1,5 @@
 'use client';
+import { InstallSection } from '@/components/Pwa';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar, Dialog, Load, TopicOrb } from '@/components/ui';
 import { api, uploadFile, useApi, useApp } from '@/lib/client';
@@ -25,6 +26,7 @@ export function Settings() {
       <label className="check"><input type="checkbox" checked={f.read_receipts} onChange={(e) => set({ ...f, read_receipts: e.target.checked })} /><span>{t('read_receipts')}<small>{t('mutual')}</small></span></label>
       <button className="btn main" style={{ justifySelf: 'start' }}>{t('save_changes')}</button></form>
     <section className="pad rule stack"><h2>{t('appearance')}</h2><div className="chips" role="radiogroup" aria-label={t('appearance')}>{(['light', 'dark', 'system'] as const).map((x) => <label key={x} className="chip"><input type="radio" name="theme" checked={theme === x} onChange={() => { pick(x); setTheme(x); }} />{t(x)}</label>)}</div></section>
+    <InstallSection />
     <Standing />
     <form className="pad rule stack" onSubmit={(e) => { e.preventDefault(); run(async () => { await api('POST', '/me/password', pw); setPw({ current: '', next: '' }); }); }}><h2>{t('account')}</h2><p className="mute">{me.email}</p>
       <label className="field">{t('current_password')}<input required type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></label>

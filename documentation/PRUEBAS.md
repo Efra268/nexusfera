@@ -8,13 +8,21 @@
 | Servidor, PostgreSQL 16 con pgvector | 38 de 38 |
 | Navegador, versión de producción sobre PostgreSQL 16 | 28 de 28 pasos, sin errores en consola ni servidor |
 | IA real por OpenRouter, modelos gratuitos | Tres especialistas: plan en 2,7 s, respuesta en 32 s |
+| Instalador en Linux, sin Node.js previo | Instalación, icono, uso como web y como app, cierre y datos conservados |
+| App instalable, según Chromium | Sin errores de instalación; pantalla propia sin conexión |
 | Noticias reales | Titulares recibidos y comparación abierta |
 
 La prueba de navegador recorre, en ordenador y tamaño de móvil: registro, foto, vídeo, encuesta, reacciones, citas, traducción, comentarios, Nexus, ejercicios, chats, grupos, canales, comunidades privadas, noticias, ajustes, denuncia, suspensión, apelación, administración, inyección de código y borrado de cuenta. En ella las respuestas de IA están simuladas.
 
 **Sin comprobar:** claves propias de OpenAI, Anthropic, Gemini y xAI; construcción de la imagen Docker; Safari y Firefox; lectores de pantalla; muchas personas a la vez.
 
+El instalador se prueba además en Windows, macOS y Linux con cada cambio: pestaña *Actions* de GitHub.
+
 ## Repetirlas
+
+```bash
+python tests/launcher.py
+```
 
 ```bash
 npm test

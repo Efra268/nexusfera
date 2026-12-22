@@ -4,31 +4,28 @@
 
 Ecosistema social con inteligencia artificial: red social, aprendizaje, mensajes, comunidades y noticias.
 
-## Ponerlo en marcha
+## Instalarla
 
-Necesitas Node.js 22 o superior. No hace falta instalar base de datos para probar.
-
-```bash
-npm install
-```
-```bash
-cp .env.example .env
-```
-
-Pon una clave de IA en `.env` ([cómo conseguirla](documentation/IA.md)). Sin clave funciona todo menos Nexus, y la aplicación lo dice. Si quieres contenido de demostración, claramente etiquetado:
+Solo necesitas [Python](https://www.python.org/downloads/) 3.8 o superior. [Descarga el ZIP](https://github.com/Efra268/nexusfera/archive/refs/heads/main.zip), descomprímelo, abre una terminal en la carpeta y ejecuta (en Mac y Linux, `python3`):
 
 ```bash
-npm run db:demo
-```
-```bash
-npm run dev
+python nexusfera.py instalar
 ```
 
-Abre http://localhost:3000. Para ser administrador, crea tu cuenta, para la aplicación y ejecuta:
+Instala lo que falte, incluido Node.js, y crea el icono de NEXUSFERA en el escritorio (en Mac, en Aplicaciones de tu usuario). La primera vez tarda unos minutos.
 
-```bash
-npm run make-admin -- tu@correo.com
-```
+| Quiero… | Orden |
+|---|---|
+| Abrirla como aplicación, en su ventana | el icono, o `python nexusfera.py` |
+| Abrirla como página web | `python nexusfera.py web` |
+| Verla también en el móvil, por mi wifi | `python nexusfera.py web --red` |
+| Activar la IA con mi clave ([cómo conseguirla](documentation/IA.md)) | `python nexusfera.py clave` |
+| Añadir contenido de demostración | `python nexusfera.py demo` |
+| Hacer administradora una cuenta ya creada | `python nexusfera.py admin tu@correo.com` |
+
+La ventana propia usa Chrome, Edge o Brave; si no hay ninguno, se abre en tu navegador. Tus datos quedan en la carpeta `.data`: no la borres. Para que la usen otras personas por Internet, mira [Despliegue](documentation/DESPLIEGUE.md). Allí, con HTTPS, también se instala como app en el móvil desde el navegador.
+
+Para programar: `npm install` y `npm run dev`.
 
 ## Documentación
 
@@ -44,6 +41,7 @@ npm run make-admin -- tu@correo.com
 
 ```
 apps/web          la aplicación (Next.js)
+nexusfera.py      instalador y lanzador
 core              orquestador, contexto, elección de modelo, eventos
 agents            ciencias, humanidades, debate, noticias, creación, traducción
 integrations      OpenAI, Anthropic, Google Gemini, xAI, OpenRouter, modelos propios
