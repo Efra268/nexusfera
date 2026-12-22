@@ -5,6 +5,8 @@ import type { Prefs } from '@nexusfera/modules/social-network/feed';
 import type { Post } from '@nexusfera/modules/social-network/posts';
 import { Composer } from '@/components/Composer';
 import { PostList } from '@/components/PostList';
+import { Seal } from '@/components/Seal';
+import type { Verified } from '@nexusfera/modules/verification/verification';
 import { ReportDialog } from '@/components/Report';
 import { PostView } from '@/components/Post';
 import { Avatar, Dialog, Empty, Load, RichText, TopicOrb } from '@/components/ui';
@@ -50,14 +52,14 @@ export function Posts({ path, title, empty }: { path: string; title: string; emp
 }
 export const Saved = () => <Posts path="/saved" title={useApp().t('saved')} empty="no_saved" />;
 
-type C = { id: string; parent_id: string | null; body: string; created_at: string; mine: boolean; handle: string; name: string; avatar_id: string | null };
+type C = { id: string; parent_id: string | null; body: string; created_at: string; mine: boolean; handle: string; name: string; avatar_id: string | null; verified: Verified | null };
 export function PostPage({ id }: { id: string }) {
   const { t, me, locale, fail } = useApp();
   const router = useRouter();
   const q = useApi<{ post: Post; comments: C[] }>(`/posts/${id}`);
   const [text, setText] = useState(''), [to, setTo] = useState<C | null>(null), [report, setReport] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const send = async () => { setBusy(true); try { await api('POST', `/posts/${id}/comments`, { body: text, parentId: to?.id }); setText(''); setTo(null); await q.load(); } catch (e) { fail(e); } finally { setBusy(false); } };
-  const one = (c: C) => <><Avatar p={c} size={c.parent_id ? 28 : 36} /><div><div className="post" style={{ display: 'block', padding: 0, border: 0 }}><div className="who"><Link href={`/u/${c.handle}`}>{c.name}</Link><span className="mute">{ago(c.created_at, locale)}</span></div></div><p style={{ whiteSpace: 'pre-wrap' }}><RichText text={c.body} /></p>
+  const one = (c: C) => <><Avatar p={c} size={c.parent_id ? 28 : 36} /><div><div className="post" style={{ display: 'block', padding: 0, border: 0 }}><div className="who"><Link href={`/u/${c.handle}`}>{c.name}<Seal v={c.verified} /></Link><span className="mute">{ago(c.created_at, locale)}</span></div></div><p style={{ whiteSpace: 'pre-wrap' }}><RichText text={c.body} /></p>
     <div style={{ marginInlineStart: '-.6rem' }}><button className="act" onClick={() => { setTo(c); document.getElementById('comment')?.focus(); }}>{t('reply')}</button>{c.mine ? <button className="act" onClick={async () => { try { await api('DELETE', `/comments/${c.id}`); q.load(); } catch (e) { fail(e); } }}>{t('delete')}</button> : <button className="act" onClick={() => setReport(c.id)}>{t('report')}</button>}</div></div></>;
   return <><div className="top"><h1>{t('comments')}</h1></div><div className="rule" /><Load q={q}>{(d) => <>
     <PostView post={d.post} lead onChange={(post) => q.set({ ...d, post })} onRemove={() => router.push('/home')} />

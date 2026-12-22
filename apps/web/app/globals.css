@@ -137,3 +137,4 @@ dialog { margin: auto; width: min(32rem, calc(100vw - 2rem)); max-height: calc(1
 }
 @media (min-width: 861px) { .only-small { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+.seal { display: inline-block; flex: none; width: 1.08em; height: 1.08em; vertical-align: -.17em; margin-inline-start: .28em; }

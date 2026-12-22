@@ -1,3 +1,4 @@
+import type { Verified } from '../verification/verification';
 import { one, q, toVector, tx } from '@nexusfera/database/client';
 import { emit, on } from '@nexusfera/core/event-system/bus';
 import { detectLang, detectTopic } from '@nexusfera/core/lexicon';
@@ -9,7 +10,7 @@ import { notify } from './notifications';
 
 export type Post = {
   id: string; body: string; lang: string; topic: string; tags: string[]; created_at: string; mine: boolean;
-  author: { id: string; handle: string; name: string; avatar_id: string | null };
+  author: { id: string; handle: string; name: string; avatar_id: string | null; verified: Verified | null };
   community: { slug: string; name: string } | null;
   media: { id: string; kind: 'image' | 'video' }[];
   poll: { id: string; label: string; votes: number }[] | null; my_vote: string | null;
@@ -27,7 +28,7 @@ export async function hydrate(viewer: string, ids: string[], nested = false): Pr
   if (!ids.length) return [];
   const rows = await q(
     `SELECT p.id,p.body,p.lang,p.topic,p.tags,p.created_at,p.repost_of,p.author_id=$1 AS mine,
-      json_build_object('id',a.user_id,'handle',a.handle,'name',a.name,'avatar_id',a.avatar_id) AS author,
+      json_build_object('id',a.user_id,'handle',a.handle,'name',a.name,'avatar_id',a.avatar_id,'verified',a.verified) AS author,
       (SELECT json_build_object('slug',c.slug,'name',c.name) FROM communities c WHERE c.id=p.community_id) AS community,
       COALESCE((SELECT json_agg(json_build_object('id',m.id,'kind',m.kind) ORDER BY pm.position) FROM post_media pm JOIN media m ON m.id=pm.media_id WHERE pm.post_id=p.id),'[]') AS media,
       (SELECT json_agg(json_build_object('id',o.id,'label',o.label,'votes',(SELECT count(*) FROM poll_votes v WHERE v.option_id=o.id)) ORDER BY o.position) FROM poll_options o WHERE o.post_id=p.id) AS poll,
@@ -123,7 +124,7 @@ export async function vote(me: Me, id: string, option: string) {
 }
 export async function listComments(viewer: string, postId: string) {
   await mustSee(viewer, postId);
-  return q(`SELECT c.id,c.parent_id,c.body,c.created_at,c.author_id=$1 AS mine,p.handle,p.name,p.avatar_id FROM comments c JOIN profiles p ON p.user_id=c.author_id
+  return q(`SELECT c.id,c.parent_id,c.body,c.created_at,c.author_id=$1 AS mine,p.handle,p.name,p.avatar_id,p.verified FROM comments c JOIN profiles p ON p.user_id=c.author_id
     WHERE c.post_id=$2 AND c.hidden_at IS NULL AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=c.author_id) OR (b.blocker_id=c.author_id AND b.blocked_id=$1))
     ORDER BY c.created_at LIMIT 500`, [viewer, postId]);
 }

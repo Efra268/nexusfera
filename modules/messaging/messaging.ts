@@ -48,7 +48,7 @@ export async function startConversation(me: Me, i: { kind: 'direct' | 'group' | 
 }
 export const listConversations = (me: Me) => q(
   `SELECT c.id,c.kind,c.title,c.last_message_at,
-     (SELECT json_build_object('id',p.user_id,'handle',p.handle,'name',p.name,'avatar_id',p.avatar_id) FROM conversation_members o JOIN profiles p ON p.user_id=o.user_id WHERE c.kind='direct' AND o.conversation_id=c.id AND o.user_id<>$1 LIMIT 1) AS other,
+     (SELECT json_build_object('id',p.user_id,'handle',p.handle,'name',p.name,'avatar_id',p.avatar_id,'verified',p.verified) FROM conversation_members o JOIN profiles p ON p.user_id=o.user_id WHERE c.kind='direct' AND o.conversation_id=c.id AND o.user_id<>$1 LIMIT 1) AS other,
      (SELECT CASE WHEN m.body='' THEN '📷' ELSE left(m.body,90) END FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS preview,
      (SELECT count(*)::int FROM messages m WHERE m.conversation_id=c.id AND m.created_at>cm.last_read_at AND m.sender_id IS DISTINCT FROM $1) AS unread
    FROM conversation_members cm JOIN conversations c ON c.id=cm.conversation_id WHERE cm.user_id=$1 ORDER BY c.last_message_at DESC LIMIT 100`, [me.id]);
@@ -74,12 +74,12 @@ async function membership(me: Me, id: string) {
 export async function openConversation(me: Me, id: string, after?: string) {
   const c = await membership(me, id);
   const messages = (await q(
-    `SELECT m.id,m.body,m.media_id,m.created_at,m.sender_id=$2 AS mine,p.handle,p.name,p.avatar_id FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id
+    `SELECT m.id,m.body,m.media_id,m.created_at,m.sender_id=$2 AS mine,p.handle,p.name,p.avatar_id,p.verified FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id
      WHERE m.conversation_id=$1 AND m.created_at > $3 ORDER BY m.created_at DESC LIMIT 100`, [id, me.id, after ?? '-infinity'])).reverse();
   await q('UPDATE conversation_members SET last_read_at=clock_timestamp() WHERE conversation_id=$1 AND user_id=$2', [id, me.id]);
   // In channels the member list is private. Presence and receipts respect each person's setting, and work both ways.
   const members = c.kind === 'channel' ? [] : await q(
-    `SELECT p.user_id AS id,p.handle,p.name,p.avatar_id,
+    `SELECT p.user_id AS id,p.handle,p.name,p.avatar_id,p.verified,
        CASE WHEN p.read_receipts AND $3 THEN m.last_read_at END AS read_at,
        (p.show_presence AND $4 AND p.last_seen_at>now()-interval '2 minutes') AS online
      FROM conversation_members m JOIN profiles p ON p.user_id=m.user_id WHERE m.conversation_id=$1 AND m.user_id<>$2`, [id, me.id, me.read_receipts, me.show_presence]);

@@ -46,7 +46,7 @@ export async function communityMembers(me: Me, slug: string) {
   const c = await getCommunity(me, slug);
   if (!c.can_read) throw new AppError(403, 'join_first');
   const staff = ['owner', 'moderator'].includes(c.my_role);
-  return q(`SELECT p.user_id AS id,p.handle,p.name,p.avatar_id,m.role FROM community_members m JOIN profiles p ON p.user_id=m.user_id WHERE m.community_id=$1 ${staff ? '' : `AND m.role<>'pending'`}
+  return q(`SELECT p.user_id AS id,p.handle,p.name,p.avatar_id,p.verified,m.role FROM community_members m JOIN profiles p ON p.user_id=m.user_id WHERE m.community_id=$1 ${staff ? '' : `AND m.role<>'pending'`}
     ORDER BY array_position(ARRAY['pending','owner','moderator','member'],m.role), p.handle LIMIT 200`, [c.id]);
 }
 /** role=null removes the person. Owners manage everyone; moderators only accept or remove ordinary members. */

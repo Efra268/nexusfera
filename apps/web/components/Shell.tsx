@@ -7,6 +7,7 @@ import { api, useApi, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { useNexus } from './Nexus';
 import { InstallButton } from './Pwa';
+import { Seal } from './Seal';
 import { Avatar, Dialog, Mark } from './ui';
 
 const NexusIcon = () => <Mark size={22} />;
@@ -39,7 +40,7 @@ function Aside() {
   const { t, fail } = useApp();
   const q = useApi<{ trending: any[]; people: any[] }>('/sidebar');
   return <aside className="aside">
-    {!!q.data?.people.length && <section><h2>{t('people_to_follow')}</h2><ul>{q.data.people.map((p) => <li key={p.id} className="row"><Avatar p={p} size={38} /><Link className="grow clip" href={`/u/${p.handle}`} style={{ color: 'inherit', textDecoration: 'none' }}><strong style={{ fontWeight: 600 }}>{p.name}</strong><br /><span className="small mute">@{p.handle}</span></Link><button className="btn slim" onClick={async () => { try { await api('PUT', `/users/${p.id}/follow`, { on: true }); q.set({ ...q.data!, people: q.data!.people.filter((x) => x.id !== p.id) }); } catch (e) { fail(e); } }}>{t('follow')}</button></li>)}</ul></section>}
+    {!!q.data?.people.length && <section><h2>{t('people_to_follow')}</h2><ul>{q.data.people.map((p) => <li key={p.id} className="row"><Avatar p={p} size={38} /><Link className="grow clip" href={`/u/${p.handle}`} style={{ color: 'inherit', textDecoration: 'none' }}><strong style={{ fontWeight: 600 }}>{p.name}<Seal v={p.verified} /></strong><br /><span className="small mute">@{p.handle}</span></Link><button className="btn slim" onClick={async () => { try { await api('PUT', `/users/${p.id}/follow`, { on: true }); q.set({ ...q.data!, people: q.data!.people.filter((x) => x.id !== p.id) }); } catch (e) { fail(e); } }}>{t('follow')}</button></li>)}</ul></section>}
     {!!q.data?.trending.length && <section><h2>{t('trending')}</h2><ul>{q.data.trending.map((x) => <li key={x.tag}><Link href={`/tag/${encodeURIComponent(x.tag)}`}>#{x.tag}</Link>{x.people > 1 && <div className="small mute">{x.people} {t("people")}</div>}</li>)}</ul></section>}
   </aside>;
 }

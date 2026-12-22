@@ -18,6 +18,7 @@ import * as feed from '../social-network/feed';
 import { badges, listNotifications } from '../social-network/notifications';
 import * as people from '../social-network/people';
 import * as posts from '../social-network/posts';
+import * as ver from '../verification/verification';
 
 type Ctx<B> = { me: auth.Me; body: B; p: Record<string, string>; query: URLSearchParams; req: Request; token: string; ip: string };
 type Access = 'public' | 'restricted' | 'user' | 'moderator' | 'admin'; // restricted = also open to suspended accounts
@@ -51,6 +52,9 @@ route('POST /me/delete', 'restricted', 'Delete the account and everything in it'
 route('GET /me/export', 'restricted', 'Download own data', null, async (c) => new Response(JSON.stringify(await auth.exportData(c.me), null, 2), { headers: { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="nexusfera-data.json"' } }));
 route('GET /me/standing', 'restricted', 'Moderation decisions about me and my appeals', null, (c) => safety.myStanding(c.me));
 route('POST /me/appeals', 'restricted', 'Appeal a decision', z.object({ body: line(2000, 10) }), (c) => safety.appeal(c.me, c.body.body));
+const claim = z.object({ kind: z.enum(ver.KINDS), topic: topic.nullish(), title: line(80, 2) });
+route('GET /me/verification', 'user', 'My badge and my last request', null, (c) => ver.myVerification(c.me));
+route('POST /me/verification', 'user', 'Ask for a badge. proof: links or explanation, seen only by administrators', claim.extend({ proof: line(2000, 20) }), (c) => ver.requestVerification(c.me, c.body));
 route('GET /notifications', 'user', 'Notifications; marks them as read', null, (c) => listNotifications(c.me.id));
 
 // Feed and posts
@@ -143,6 +147,9 @@ route('GET /admin/overview', 'admin', 'Totals, health and security alerts', null
 route('GET /admin/users', 'admin', 'Find people. q', null, (c) => admin.listUsers((c.query.get('q') ?? '').trim().slice(0, 100)));
 route('PUT /admin/users/:id/role', 'admin', 'Change role', z.object({ role: z.enum(['user', 'moderator', 'admin']) }), (c) => admin.setRole(c.me, c.p.id, c.body.role));
 route('POST /admin/users/:id/sanction', 'admin', 'Suspend, ban or reinstate', z.object({ action: z.enum(['suspend', 'ban', 'reinstate']), note: line(1000, 1), days: z.number().int().min(1).max(365).default(7) }), (c) => safety.sanctionUser(c.me, c.p.id, c.body.action, c.body.note, c.body.days));
+route('GET /admin/verifications', 'admin', 'Pending badge requests', null, () => ver.openRequests());
+route('POST /admin/verifications/:id', 'admin', 'Approve (optionally with a corrected title) or reject with a reason', z.object({ approve: z.boolean(), note: line(1000).default(''), title: line(80).optional() }), (c) => ver.resolveRequest(c.me, c.p.id, c.body.approve, c.body.note, c.body.title));
+route('PUT /admin/users/:id/verified', 'admin', 'Grant or withdraw (null) a badge', z.object({ verified: claim.nullable() }), (c) => ver.setVerified(c.me, c.p.id, c.body.verified));
 route('GET /admin/ai', 'admin', 'Providers, routing, usage and cost', null, () => admin.aiStatus());
 route('PUT /admin/ai', 'admin', 'Change model routing, limits and agents', admin.AiConfig, (c) => admin.saveAi(c.me, c.body));
 

@@ -112,7 +112,7 @@ export async function search(viewer: string, text: string) {
   const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`;
   const [posts, people, communities] = await Promise.all([
     ids(viewer, `(to_tsvector('simple',p.body) @@ plainto_tsquery('simple',$2) OR p.body ILIKE $3)`, [text, like]),
-    q(`SELECT p.user_id AS id,p.handle,p.name,p.bio,p.avatar_id FROM profiles p JOIN users u ON u.id=p.user_id WHERE u.status='active' AND (p.handle ILIKE $2 OR p.name ILIKE $2)
+    q(`SELECT p.user_id AS id,p.handle,p.name,p.bio,p.avatar_id,p.verified FROM profiles p JOIN users u ON u.id=p.user_id WHERE u.status='active' AND (p.handle ILIKE $2 OR p.name ILIKE $2)
        AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id=p.user_id AND b.blocked_id=$1) ORDER BY p.handle LIMIT 20`, [viewer, like]),
     q('SELECT slug,name,description FROM communities WHERE NOT is_private AND (name ILIKE $1 OR description ILIKE $1) LIMIT 20', [like]),
   ]);

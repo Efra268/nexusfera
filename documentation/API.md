@@ -19,6 +19,8 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | GET | `/me/export` | restricted | Download own data |  |
 | GET | `/me/standing` | restricted | Moderation decisions about me and my appeals |  |
 | POST | `/me/appeals` | restricted | Appeal a decision | `body`: string |
+| GET | `/me/verification` | user | My badge and my last request |  |
+| POST | `/me/verification` | user | Ask for a badge. proof: links or explanation, seen only by administrators | `kind`: "founder" \| "expert" \| "creator" \| "media" \| "official" \| "candidate"<br>`topic`?: "general" \| "math" \| "science" \| "technology" \| "health" \| "history" \| "philosophy" \| "literature" \| "languages" \| "religion" \| "economics" \| "politics" \| "arts" \| "entertainment" \| "sports" \| null<br>`title`: string<br>`proof`: string |
 | GET | `/notifications` | user | Notifications; marks them as read |  |
 | GET | `/feed` | user | Feed. mode=for-you\|following\|latest\|discover, topic (only with latest), cursor |  |
 | GET | `/feed/preferences` | user | Recommendation settings |  |
@@ -79,5 +81,8 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | GET | `/admin/users` | admin | Find people. q |  |
 | PUT | `/admin/users/:id/role` | admin | Change role | `role`: "user" \| "moderator" \| "admin" |
 | POST | `/admin/users/:id/sanction` | admin | Suspend, ban or reinstate | `action`: "suspend" \| "ban" \| "reinstate"<br>`note`: string<br>`days`?: integer |
+| GET | `/admin/verifications` | admin | Pending badge requests |  |
+| POST | `/admin/verifications/:id` | admin | Approve (optionally with a corrected title) or reject with a reason | `approve`: boolean<br>`note`?: string<br>`title`?: string |
+| PUT | `/admin/users/:id/verified` | admin | Grant or withdraw (null) a badge | `verified`: { kind: "founder" \| "expert" \| "creator" \| "media" \| "official" \| "candidate", topic: "general" \| "math" \| "science" \| "technology" \| "health" \| "history" \| "philosophy" \| "literature" \| "languages" \| "religion" \| "economics" \| "politics" \| "arts" \| "entertainment" \| "sports" \| null, title: string } \| null |
 | GET | `/admin/ai` | admin | Providers, routing, usage and cost |  |
 | PUT | `/admin/ai` | admin | Change model routing, limits and agents | `routes`: { fast: ({ provider: string, model: string })[], deep: ({ provider: string, model: string })[] }<br>`daily_limit`: integer<br>`disabled_agents`: ("stem" \| "humanities" \| "debate" \| "news" \| "creative" \| "translation")[] |

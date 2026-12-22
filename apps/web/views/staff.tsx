@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { Dialog, Empty, Load } from '@/components/ui';
+import { ClaimFields, Seal, sealText, type Draft } from '@/components/Seal';
+import { Dialog, Empty, Load, RichText } from '@/components/ui';
 import { ago, api, useApi, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 
@@ -24,24 +25,26 @@ export function Moderation() {
 }
 export function Admin() {
   const { t } = useApp();
-  const [tab, setTab] = useState<'overview' | 'users' | 'ai'>('overview');
-  return <><div className="top"><h1>{t('admin')}</h1></div><div className="tabs" role="tablist">{(['overview', 'users', 'ai'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{t(x)}</button>)}</div>{tab === 'overview' ? <Overview /> : tab === 'users' ? <Users /> : <AiPanel />}</>;
+  const [tab, setTab] = useState<'overview' | 'users' | 'verification' | 'ai'>('overview');
+  return <><div className="top"><h1>{t('admin')}</h1></div><div className="tabs" role="tablist">{(['overview', 'users', 'verification', 'ai'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{t(x)}</button>)}</div>{tab === 'overview' ? <Overview /> : tab === 'users' ? <Users /> : tab === 'verification' ? <Verifications /> : <AiPanel />}</>;
 }
 function Overview() {
   const { t, locale } = useApp();
   const q = useApi('/admin/overview');
   return <Load q={q}>{(d: any) => { const max = Math.max(1, ...d.signups.map((s: any) => s.n)); return <div className="pad stack" style={{ gap: '2.5rem' }}>
-    <dl className="facts">{([['users', 'users_total'], ['active_day', 'active_day'], ['posts_day', 'posts_day'], ['messages_day', 'messages_day'], ['open_reports', 'open_reports'], ['failed_logins', 'failed_logins']] as [string, Key][]).map(([k, l]) => <div key={k}><dt>{t(l)}</dt><dd>{d.totals[k].toLocaleString(locale)}</dd></div>)}<div><dt>{t('db')} ({d.database.engine})</dt><dd>{d.database.latency_ms} ms</dd></div></dl>
+    <dl className="facts">{([['users', 'users_total'], ['active_day', 'active_day'], ['posts_day', 'posts_day'], ['messages_day', 'messages_day'], ['open_reports', 'open_reports'], ['open_verifications', 'verification'], ['failed_logins', 'failed_logins']] as [string, Key][]).map(([k, l]) => <div key={k}><dt>{t(l)}</dt><dd>{d.totals[k].toLocaleString(locale)}</dd></div>)}<div><dt>{t('db')} ({d.database.engine})</dt><dd>{d.database.latency_ms} ms</dd></div></dl>
     <section><h2 style={{ marginBottom: '1rem' }}>{t('signups14')}</h2><div className="bars">{d.signups.map((s: any) => <div key={s.day} title={`${s.day}: ${s.n}`}><span>{s.n || ''}</span><i style={{ height: `${(80 * s.n) / max}%` }} /><span>{+s.day.slice(8, 10)}</span></div>)}</div></section>
     <section><h2 style={{ marginBottom: '.6rem' }}>{t('alerts')}</h2>{d.alerts.length ? <div className="scroll"><table className="data"><thead><tr><th>{t('date')}</th><th>{t('event')}</th><th>{t('user')}</th><th>{t('details')}</th></tr></thead><tbody>{d.alerts.map((a: any) => <tr key={a.id}><td>{ago(a.created_at, locale)}</td><td className={a.severity === 'critical' ? 'bad' : ''}>{a.event}</td><td>{a.handle && `@${a.handle}`}</td><td className="mute">{a.detail && Object.entries(a.detail).map(([k, v]) => `${k}: ${v}`).join(', ')}</td></tr>)}</tbody></table></div> : <p className="mute">{t('none')}</p>}</section></div>; }}</Load>;
 }
 function Users() {
   const { t, me, locale, fail } = useApp();
   const [text, setText] = useState(''), [act, setAct] = useState<{ id: string; action: 'suspend' | 'ban' | 'reinstate' } | null>(null);
+  const [badge, setBadge] = useState<any>(null);
   const q = useApi<any[]>(`/admin/users?q=${encodeURIComponent(text)}`);
-  return <div className="pad stack"><input type="search" value={text} placeholder={t('find_person')} aria-label={t('find_person')} onChange={(e) => setText(e.target.value)} /><Load q={q}>{(d) => <div className="scroll"><table className="data"><thead><tr><th>{t('user')}</th><th>{t('email')}</th><th>{t('status')}</th><th>{t('role')}</th><th /></tr></thead><tbody>{d.map((u) => <tr key={u.id}><td>{u.name}<br /><span className="mute">@{u.handle}</span></td><td>{u.email}</td><td className={u.status === 'active' ? '' : 'bad'}>{t(u.status as Key)}{u.status === 'suspended' && u.suspended_until && <><br /><span className="small">{t('until', { d: new Date(u.suspended_until).toLocaleDateString(locale) })}</span></>}</td>
+  return <div className="pad stack"><input type="search" value={text} placeholder={t('find_person')} aria-label={t('find_person')} onChange={(e) => setText(e.target.value)} /><Load q={q}>{(d) => <div className="scroll"><table className="data"><thead><tr><th>{t('user')}</th><th>{t('email')}</th><th>{t('status')}</th><th>{t('role')}</th><th /></tr></thead><tbody>{d.map((u) => <tr key={u.id}><td>{u.name}<Seal v={u.verified} /><br /><span className="mute">@{u.handle}</span></td><td>{u.email}</td><td className={u.status === 'active' ? '' : 'bad'}>{t(u.status as Key)}{u.status === 'suspended' && u.suspended_until && <><br /><span className="small">{t('until', { d: new Date(u.suspended_until).toLocaleDateString(locale) })}</span></>}</td>
     <td>{u.id === me.id ? u.role : <select aria-label={`${t('role')} @${u.handle}`} style={{ width: 'auto', padding: '.3rem' }} value={u.role} onChange={async (e) => { try { await api('PUT', `/admin/users/${u.id}/role`, { role: e.target.value }); q.load(); } catch (x) { fail(x); } }}><option value="user">{t('user')}</option><option value="moderator">{t('moderator')}</option><option value="admin">{t('admin')}</option></select>}</td>
-    <td>{u.id !== me.id && <span className="row" style={{ gap: '.4rem' }}>{u.status === 'active' ? <><button className="btn slim" onClick={() => setAct({ id: u.id, action: 'suspend' })}>{t('suspend')}</button><button className="btn slim risk" onClick={() => setAct({ id: u.id, action: 'ban' })}>{t('ban')}</button></> : <button className="btn slim" onClick={() => setAct({ id: u.id, action: 'reinstate' })}>{t('reinstate')}</button>}</span>}</td></tr>)}</tbody></table></div>}</Load>
+    <td><span className="row" style={{ gap: '.4rem' }}><button className="btn slim" onClick={() => setBadge(u)}>{t('v_badge')}</button>{u.id !== me.id && <>{u.status === 'active' ? <><button className="btn slim" onClick={() => setAct({ id: u.id, action: 'suspend' })}>{t('suspend')}</button><button className="btn slim risk" onClick={() => setAct({ id: u.id, action: 'ban' })}>{t('ban')}</button></> : <button className="btn slim" onClick={() => setAct({ id: u.id, action: 'reinstate' })}>{t('reinstate')}</button>}</>}</span></td></tr>)}</tbody></table></div>}</Load>
+    {badge && <BadgeDialog u={badge} onClose={() => setBadge(null)} onDone={q.load} />}
     {act && <Decide title={t(`a_${act.action}` as Key)} label={t(act.action)} days={act.action === 'suspend'} onClose={() => setAct(null)} onDone={async (note, days) => { await api('POST', `/admin/users/${act.id}/sanction`, { action: act.action, note, days }); q.load(); }} />}</div>;
 }
 type Rt = { provider: string; model: string };
@@ -60,4 +63,20 @@ function AiPanel() {
       <label className="field">{t('daily_limit')}<input type="number" min={1} max={10000} value={v.limit} onChange={(e) => set({ ...v, limit: +e.target.value })} /></label>
       <div className="field">{t('active_agents')}<div className="chips">{d.agents.map((a: string) => <button type="button" key={a} className="chip" aria-pressed={!v.off.includes(a)} onClick={() => set({ ...v, off: v.off.includes(a) ? v.off.filter((x: string) => x !== a) : [...v.off, a] })}>{t(`ag_${a}` as Key)}</button>)}</div></div>
       <button className="btn main" style={{ justifySelf: 'start' }}>{t('save_changes')}</button></form></div>; }}</Load>;
+}
+function BadgeDialog({ u, onClose, onDone }: { u: any; onClose(): void; onDone(): void }) {
+  const { t, fail, toast } = useApp();
+  const [d, set] = useState<Draft>({ kind: u.verified?.kind ?? 'creator', topic: u.verified?.topic ?? 'entertainment', title: u.verified?.title ?? '' });
+  const save = async (verified: Draft | null) => { try { await api('PUT', `/admin/users/${u.id}/verified`, { verified }); toast(t('changes_saved')); onDone(); onClose(); } catch (e) { fail(e); } };
+  return <Dialog title={`${t('v_badge')}: @${u.handle}`} onClose={onClose}><form className="stack" onSubmit={(e) => { e.preventDefault(); save(d); }}><ClaimFields d={d} set={set} /><p className="small mute">{t('v_check')}</p><div className="row end wrap"><button type="button" className="btn" onClick={onClose}>{t('cancel')}</button>{u.verified && <button type="button" className="btn risk" onClick={() => save(null)}>{t('v_remove')}</button>}<button className="btn main">{t('v_approve')}</button></div></form></Dialog>;
+}
+function Verifications() {
+  const { t, locale, fail } = useApp();
+  const q = useApi<any[]>('/admin/verifications');
+  const [titles, setTitles] = useState<Record<string, string>>({}), [no, setNo] = useState<string | null>(null);
+  const decide = async (id: string, body: object) => { await api('POST', `/admin/verifications/${id}`, body); q.load(); };
+  return <><p className="pad small mute" style={{ paddingBottom: 0 }}>{t('v_check')}</p><Load q={q}>{(d) => d.length ? d.map((r) => <article key={r.id} className="case"><h2>{sealText(t, r)}<Seal v={r} /></h2><p><a href={`/u/${r.handle}`} target="_blank"><strong>{r.name}</strong></a> <span className="mute">@{r.handle}{r.country && `, ${r.country}`}. {t('joined', { d: new Date(r.joined).toLocaleDateString(locale) })}</span></p>
+    <label className="field">{t('v_title')}<input maxLength={80} value={titles[r.id] ?? r.title} onChange={(e) => setTitles({ ...titles, [r.id]: e.target.value })} /></label><blockquote><RichText text={r.proof} /></blockquote>
+    <div className="row"><button className="btn slim main" onClick={() => decide(r.id, { approve: true, title: titles[r.id] ?? r.title }).catch(fail)}>{t('v_approve')}</button><button className="btn slim" onClick={() => setNo(r.id)}>{t('reject')}</button></div></article>) : <Empty>{t('queue_empty')}</Empty>}</Load>
+    {no && <Decide title={t('reject')} label={t('reject')} onClose={() => setNo(null)} onDone={(note) => decide(no, { approve: false, note })} />}</>;
 }

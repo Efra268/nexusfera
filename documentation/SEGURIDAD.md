@@ -20,6 +20,10 @@ Edad mínima de 13 años. Adultos y menores no pueden abrir chats privados ni gr
 
 Límites: la edad es la declarada; las reglas son sencillas y dejarán escapar casos; en un grupo la edad se comprueba al crearlo, no cuando alguien cumple 18.
 
+## Insignias de verificación
+
+Seis tipos: CEO o fundador (dorada), especialista en un tema, creación de contenido, medio de comunicación, cargo público o diplomático y candidatura. Solo las concede quien administra, tras revisar los enlaces aportados; cada decisión queda en el registro. Las pruebas no se publican. Cambiar de nombre retira la insignia. Una candidatura usa otra forma y otro texto que un cargo. La comprobación es manual: conviene contrastar siempre con la web oficial del organismo o medio.
+
 ## Lo que falta
 
 1. Verificar el correo y recuperar la contraseña.

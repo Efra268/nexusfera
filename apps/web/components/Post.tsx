@@ -7,6 +7,7 @@ import { ago, api, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { Composer } from './Composer';
 import { useNexus } from './Nexus';
+import { Seal } from './Seal';
 import { ReportDialog } from './Report';
 import { Avatar, Dialog, Mark, Menu, RichText, TopicOrb } from './ui';
 
@@ -33,7 +34,7 @@ export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?
     <div style={{ gridColumn: 1 }}><Avatar p={p.author} /></div>
     <div style={{ minWidth: 0, gridColumn: 2 }}>
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <div className="who grow"><Link href={`/u/${p.author.handle}`}>{p.author.name}</Link><span className="mute">@{p.author.handle}</span><Link className="mute" href={`/p/${p.id}`}><time dateTime={p.created_at} title={new Date(p.created_at).toLocaleString(locale)}>{ago(p.created_at, locale)}</time></Link>
+        <div className="who grow"><Link href={`/u/${p.author.handle}`}>{p.author.name}<Seal v={p.author.verified} /></Link><span className="mute">@{p.author.handle}</span><Link className="mute" href={`/p/${p.id}`}><time dateTime={p.created_at} title={new Date(p.created_at).toLocaleString(locale)}>{ago(p.created_at, locale)}</time></Link>
           {p.community && <Link className="mute" href={`/c/${p.community.slug}`}>{p.community.name}</Link>}{!r && p.topic !== 'general' && <span className="mute row" style={{ gap: '.35rem' }}><TopicOrb topic={p.topic} />{t(`t_${p.topic}` as Key)}</span>}</div>
         <Menu label={t('more')} icon={<Ellipsis size={19} />}>
           <button onClick={() => act(async () => { await navigator.clipboard.writeText(`${location.origin}/p/${p.id}`); toast(t('copied')); })}>{t('copy_link')}</button>
@@ -46,7 +47,7 @@ export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?
       {canTranslate && <button className="act" style={{ marginInlineStart: '-.6rem' }} disabled={busy} aria-busy={busy} onClick={() => tr ? setTr(null) : act(async () => { setBusy(true); try { setTr((await api('POST', `/posts/${p.id}/translate`, { to: locale })).text); } finally { setBusy(false); } })}><Languages size={16} />{tr ? `${t('translated_by')}. ${t('show_original')}` : t('translate')}</button>}
       <Media items={p.media} />
       {p.poll && <div className="poll">{p.poll.map((o) => p.my_vote ? <div key={o.id} className={o.id === p.my_vote ? 'mine' : ''}><i style={{ width: `${votes ? (100 * o.votes) / votes : 0}%` }} /><span>{o.label}</span><span>{votes ? Math.round((100 * o.votes) / votes) : 0}%</span></div> : <button key={o.id} onClick={() => act(async () => put(await api('POST', `/posts/${p.id}/vote`, { option: o.id })))}>{o.label}</button>)}<span className="small mute">{votes} {t('votes')}</span></div>}
-      {!plain && p.repost && <Link href={`/p/${p.repost.id}`} className="inner"><strong>{p.repost.author.name}</strong> <span className="mute small">@{p.repost.author.handle}</span><p style={{ whiteSpace: 'pre-wrap' }}>{p.repost.body.slice(0, 400)}</p></Link>}
+      {!plain && p.repost && <Link href={`/p/${p.repost.id}`} className="inner"><strong>{p.repost.author.name}<Seal v={p.repost.author.verified} /></strong> <span className="mute small">@{p.repost.author.handle}</span><p style={{ whiteSpace: 'pre-wrap' }}>{p.repost.body.slice(0, 400)}</p></Link>}
       <div className="acts">
         <Link className="act" href={`/p/${p.id}`} aria-label={`${t('comments')}: ${p.comments}`}><MessageCircle size={19} />{p.comments || ''}</Link>
         <Menu side="left" className={`act${p.reposted ? ' on' : ''}`} label={`${t('repost')}: ${p.reposts}`} icon={<><Repeat2 size={20} />{p.reposts || ''}</>}>

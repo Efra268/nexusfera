@@ -1,6 +1,7 @@
 import { one, q, tx } from '@nexusfera/database/client';
 import { hashPassword, newToken, sha256, verifyPassword } from '@nexusfera/security/crypto';
 import { AppError, audit, rateLimit } from '@nexusfera/security/guard';
+import type { Verified } from '../verification/verification';
 import { deleteFiles } from '../multimedia/media';
 
 export const SESSION_DAYS = 30;
@@ -8,7 +9,7 @@ export const TERMS_VERSION = '2026-12';
 export const MIN_AGE = 13; // younger accounts need verifiable parental consent, which does not exist yet
 export type Me = {
   id: string; email: string; role: 'user' | 'moderator' | 'admin'; status: 'active' | 'suspended' | 'banned'; suspended_until: string | null;
-  age: number; handle: string; name: string; bio: string; country: string; avatar_id: string | null; locale: 'es' | 'en' | 'fr'; interests: string[];
+  age: number; handle: string; name: string; bio: string; country: string; avatar_id: string | null; verified: Verified | null; locale: 'es' | 'en' | 'fr'; interests: string[];
   show_presence: boolean; read_receipts: boolean;
 };
 export function ageOn(birthdate: string, now = new Date()) {
@@ -58,7 +59,7 @@ export async function login(email: string, password: string, ua: string, ip: str
 export async function userByToken(token?: string): Promise<Me | null> {
   if (!token) return null;
   const u = await one(
-    `SELECT u.id,u.email,u.role,u.status,u.suspended_until,u.birthdate,p.handle,p.name,p.bio,p.country,p.avatar_id,p.locale,p.interests,p.show_presence,p.read_receipts,p.last_seen_at
+    `SELECT u.id,u.email,u.role,u.status,u.suspended_until,u.birthdate,p.handle,p.name,p.bio,p.country,p.avatar_id,p.verified,p.locale,p.interests,p.show_presence,p.read_receipts,p.last_seen_at
      FROM sessions s JOIN users u ON u.id=s.user_id JOIN profiles p ON p.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()`, [sha256(token)]);
   if (!u) return null;
   if (u.status === 'suspended' && u.suspended_until && u.suspended_until < new Date().toISOString()) {
@@ -90,12 +91,13 @@ export async function deleteAccount(me: Me, password: string) {
   await audit('account.deleted');
 }
 export async function exportData(me: Me) {
-  const [posts, comments, messages, follows, reactions, bookmarks, ai, quizzes, preferences, consents] = await Promise.all([
+  const [posts, comments, messages, follows, reactions, bookmarks, ai, quizzes, preferences, consents, verification] = await Promise.all([
     'SELECT id,body,topic,created_at FROM posts WHERE author_id=$1', 'SELECT post_id,body,created_at FROM comments WHERE author_id=$1',
     'SELECT conversation_id,body,created_at FROM messages WHERE sender_id=$1', 'SELECT followee_id,created_at FROM follows WHERE follower_id=$1',
     'SELECT post_id,kind,created_at FROM reactions WHERE user_id=$1', 'SELECT post_id,created_at FROM bookmarks WHERE user_id=$1',
     'SELECT m.role,m.content,m.created_at FROM ai_messages m JOIN ai_conversations c ON c.id=m.conversation_id WHERE c.user_id=$1',
     'SELECT subject,topic,level,score,created_at FROM quizzes WHERE user_id=$1', 'SELECT * FROM feed_preferences WHERE user_id=$1', 'SELECT kind,version,accepted_at FROM consents WHERE user_id=$1',
+    'SELECT kind,topic,title,proof,status,note,created_at FROM verification_requests WHERE user_id=$1',
   ].map((s) => q(s, [me.id])));
-  return { exported_at: new Date().toISOString(), profile: me, posts, comments, messages, follows, reactions, bookmarks, ai, quizzes, preferences, consents };
+  return { exported_at: new Date().toISOString(), profile: me, posts, comments, messages, follows, reactions, bookmarks, ai, quizzes, preferences, consents, verification };
 }

@@ -11,7 +11,7 @@ export async function overview() {
   const t = performance.now();
   const totals = await one(`SELECT (SELECT count(*)::int FROM users) AS users,(SELECT count(*)::int FROM profiles WHERE last_seen_at>now()-interval '1 day') AS active_day,
     (SELECT count(*)::int FROM posts WHERE created_at>now()-interval '1 day') AS posts_day,(SELECT count(*)::int FROM messages WHERE created_at>now()-interval '1 day') AS messages_day,
-    (SELECT count(*)::int FROM reports WHERE status='open') AS open_reports,(SELECT count(*)::int FROM appeals WHERE status='open') AS open_appeals,
+    (SELECT count(*)::int FROM reports WHERE status='open') AS open_reports,(SELECT count(*)::int FROM appeals WHERE status='open') AS open_appeals,(SELECT count(*)::int FROM verification_requests WHERE status='open') AS open_verifications,
     (SELECT count(*)::int FROM audit_log WHERE event='login.failed' AND created_at>now()-interval '1 day') AS failed_logins`);
   return {
     totals, database: { engine: (await engine()).kind, latency_ms: Math.round(performance.now() - t) },
@@ -36,7 +36,7 @@ export async function saveAi(me: Me, c: z.infer<typeof AiConfig>) {
   await audit('admin.ai_config', { userId: me.id, severity: 'warning' });
 }
 export const listUsers = (text: string) => q(
-  `SELECT u.id,u.email,u.role,u.status,u.suspended_until,u.created_at,p.handle,p.name,p.last_seen_at FROM users u JOIN profiles p ON p.user_id=u.id WHERE $1='' OR p.handle ILIKE '%'||$1||'%' OR p.name ILIKE '%'||$1||'%' OR lower(u.email)=lower($1) ORDER BY u.created_at DESC LIMIT 60`, [text.replace(/[\\%_]/g, '\\$&')]);
+  `SELECT u.id,u.email,u.role,u.status,u.suspended_until,u.created_at,p.handle,p.name,p.verified,p.last_seen_at FROM users u JOIN profiles p ON p.user_id=u.id WHERE $1='' OR p.handle ILIKE '%'||$1||'%' OR p.name ILIKE '%'||$1||'%' OR lower(u.email)=lower($1) ORDER BY u.created_at DESC LIMIT 60`, [text.replace(/[\\%_]/g, '\\$&')]);
 export async function setRole(me: Me, id: string, role: string) {
   if (id === me.id) throw new AppError(400, 'own_role');
   if (!(await q('UPDATE users SET role=$2 WHERE id=$1 RETURNING id', [id, role])).length) throw new AppError(404, 'not_found');

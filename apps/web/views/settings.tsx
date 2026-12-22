@@ -1,4 +1,5 @@
 'use client';
+import { VerificationSection } from '@/components/Seal';
 import { InstallSection } from '@/components/Pwa';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar, Dialog, Load, TopicOrb } from '@/components/ui';
@@ -16,7 +17,7 @@ export function Settings() {
   return <><div className="top"><h1>{t('settings')}</h1></div>
     <form className="pad rule stack" onSubmit={(e) => { e.preventDefault(); run(async () => { await api('PATCH', '/me', f); await refresh(); }); }}>
       <h2>{t('profile')}</h2><div className="row"><Avatar p={me} size={72} link={false} /><input ref={file} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (x) run(async () => { const m = await uploadFile(x); await api('PATCH', '/me', { avatar_id: m.id }); await refresh(); }); }} /><button type="button" className="btn" onClick={() => file.current?.click()}>{t('change_photo')}</button>{me.avatar_id && <button type="button" className="btn" onClick={() => run(async () => { await api('PATCH', '/me', { avatar_id: null }); await refresh(); })}>{t('remove')}</button>}</div>
-      <label className="field">{t('name')}<input required maxLength={60} value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} /></label>
+      <label className="field">{t('name')}<input required maxLength={60} value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />{me.verified && me.role !== 'admin' && <small>{t('v_name_change')}</small>}</label>
       <label className="field">{t('bio')}<textarea rows={3} maxLength={300} value={f.bio} onChange={(e) => set({ ...f, bio: e.target.value })} /></label>
       <label className="field">{t('country')}<input maxLength={60} value={f.country} onChange={(e) => set({ ...f, country: e.target.value })} /></label>
       <label className="field">{t('language')}<select value={f.locale} onChange={(e) => set({ ...f, locale: e.target.value as any })}>{Object.entries(LOCALES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -26,6 +27,7 @@ export function Settings() {
       <label className="check"><input type="checkbox" checked={f.read_receipts} onChange={(e) => set({ ...f, read_receipts: e.target.checked })} /><span>{t('read_receipts')}<small>{t('mutual')}</small></span></label>
       <button className="btn main" style={{ justifySelf: 'start' }}>{t('save_changes')}</button></form>
     <section className="pad rule stack"><h2>{t('appearance')}</h2><div className="chips" role="radiogroup" aria-label={t('appearance')}>{(['light', 'dark', 'system'] as const).map((x) => <label key={x} className="chip"><input type="radio" name="theme" checked={theme === x} onChange={() => { pick(x); setTheme(x); }} />{t(x)}</label>)}</div></section>
+    <VerificationSection />
     <InstallSection />
     <Standing />
     <form className="pad rule stack" onSubmit={(e) => { e.preventDefault(); run(async () => { await api('POST', '/me/password', pw); setPw({ current: '', next: '' }); }); }}><h2>{t('account')}</h2><p className="mute">{me.email}</p>

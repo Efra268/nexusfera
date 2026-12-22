@@ -91,6 +91,7 @@ export function engine(): Promise<Engine> {
     await migrate(e);
     // For hosts without a console. An account id, never an email: anyone could sign up with someone else's email.
     if (process.env.ADMIN_USER_ID) await e.q(`UPDATE users SET role='admin' WHERE id::text=$1 AND role<>'admin'`, [process.env.ADMIN_USER_ID]);
+    if (process.env.ADMIN_USER_ID) await e.q(`UPDATE profiles SET verified=$2 WHERE user_id::text=$1 AND verified IS NULL`, [process.env.ADMIN_USER_ID, JSON.stringify({ kind: 'founder', topic: null, title: 'NEXUSFERA', since: new Date().toISOString() })]);
     return e;
   })().catch((err) => { g.__nxdb = undefined; throw err; }));
 }
