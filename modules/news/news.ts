@@ -1,5 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
 import { one, q, toVector } from '@nexusfera/database/client';
+import { background } from '@nexusfera/core/event-system/bus';
 import { embed } from '@nexusfera/integrations/embeddings';
 import { AppError } from '@nexusfera/security/guard';
 
@@ -69,7 +70,7 @@ const COLS = 'id,url,source,title,summary,lang,category,is_opinion,published_at'
 export async function listNews(lang: string | null, category: string | null) {
   const empty = !(await one('SELECT 1 FROM news_articles LIMIT 1'));
   const job = refreshIfStale().catch((e) => console.error('[news]', e.message));
-  if (empty) await job; // first visit waits; later visits get what is stored while it refreshes
+  if (empty) await job; else background.run(job); // first visit waits; later visits get what is stored while it refreshes
   return q(`SELECT ${COLS} FROM news_articles WHERE ($1::text IS NULL OR lang=$1) AND ($2::text IS NULL OR category=$2) ORDER BY published_at DESC LIMIT 60`, [lang, category]);
 }
 export async function getArticle(id: string) {

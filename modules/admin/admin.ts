@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AGENT_IDS } from '@nexusfera/agents/registry';
-import { DEFAULT_ROUTES, getSetting, setSetting } from '@nexusfera/core/model-router/config';
+import { defaultRoutes, getSetting, setSetting } from '@nexusfera/core/model-router/config';
 import { engine, one, q } from '@nexusfera/database/client';
 import { providers } from '@nexusfera/integrations/registry';
 import { AppError, audit } from '@nexusfera/security/guard';
@@ -22,7 +22,7 @@ export async function overview() {
 export async function aiStatus() {
   return {
     providers: Object.values(providers).map((p) => ({ id: p.id, label: p.label, configured: p.configured() })),
-    routes: await getSetting('ai.routes', DEFAULT_ROUTES), daily_limit: await getSetting('ai.daily_limit', DEFAULT_DAILY),
+    routes: await getSetting('ai.routes', defaultRoutes()), daily_limit: await getSetting('ai.daily_limit', DEFAULT_DAILY),
     disabled_agents: await getSetting<string[]>('ai.disabled_agents', []), agents: AGENT_IDS,
     usage: await q(`SELECT provider,model,count(*)::int AS calls,count(*) FILTER (WHERE NOT ok)::int AS failed,sum(input_tokens)::int AS input,sum(output_tokens)::int AS output,
       sum(cost_usd)::float AS cost,bool_or(ok AND cost_usd IS NULL) AS cost_unknown,round(avg(latency_ms) FILTER (WHERE ok))::int AS latency FROM ai_usage WHERE created_at>now()-interval '30 days' GROUP BY 1,2 ORDER BY calls DESC`),

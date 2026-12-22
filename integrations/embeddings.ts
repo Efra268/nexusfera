@@ -25,7 +25,7 @@ export function lexicalEmbedding(text: string): number[] {
 }
 export async function embed(text: string): Promise<Embedding> {
   const key = process.env.OPENAI_API_KEY;
-  if (key) {
+  if (key && process.env.OPENAI_EMBEDDING_MODEL !== 'off') {
     const model = process.env.OPENAI_EMBEDDING_MODEL ?? 'text-embedding-3-small';
     try {
       const r = await fetch('https://api.openai.com/v1/embeddings', {

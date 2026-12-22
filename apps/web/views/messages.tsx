@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ReportDialog } from '@/components/Report';
 import { Avatar, Dialog, Empty, Load, RichText } from '@/components/ui';
-import { ago, api, uploadFile, useApi, useApp } from '@/lib/client';
+import { ago, api, uploadFile, useApi, useApp, usePolling } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 
 export function Messages() {
@@ -13,7 +13,7 @@ export function Messages() {
   const q = useApi<any[]>('/conversations');
   const [make, setMake] = useState(false);
   const { load } = q;
-  useEffect(() => { const i = setInterval(() => { if (!document.hidden) load(); }, 6000); return () => clearInterval(i); }, [load]);
+  usePolling(load, 8000);
   const changed = useCallback(() => { load(); refresh(); }, [load, refresh]);
   return <div className={`panes${id ? ' one' : ''}`}>
     <section className="list"><div className="top"><h1>{t('messages')}</h1><button className="btn slim main" onClick={() => setMake(true)}>{t('new_message')}</button></div>
@@ -36,7 +36,8 @@ function Talk({ id, onChange }: { id: string; onChange(): void }) {
       if (d.messages.length) onChange();
     } catch (e: any) { if (!last.current) setError(e.code); }
   }, [id, onChange]);
-  useEffect(() => { pull(); const i = setInterval(() => { if (!document.hidden) pull(); }, 3000); return () => clearInterval(i); }, [pull]);
+  useEffect(() => { pull(); }, [pull]);
+  usePolling(pull, 3000);
   const n = c?.messages.length;
   useEffect(() => { log.current?.scrollTo(0, log.current.scrollHeight); }, [n]);
   const send = async (mediaId?: string) => { if (busy || (!text.trim() && !mediaId)) return; setBusy(true); try { await api('POST', `/conversations/${id}/messages`, { body: text, mediaId }); setText(''); await pull(); } catch (e) { fail(e); } finally { setBusy(false); } };

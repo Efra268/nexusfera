@@ -6,7 +6,7 @@ export const gemini: ChatProvider = {
   label: 'Google Gemini',
   configured: () => Boolean(process.env.GEMINI_API_KEY),
   async *stream(req) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(req.model)}:streamGenerateContent?alt=sse`;
+    const url = `${(process.env.GOOGLE_GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com').replace(/\/+$/, '')}/v1beta/models/${encodeURIComponent(req.model)}:streamGenerateContent?alt=sse`;
     const res = await postJson('gemini', url, { 'x-goog-api-key': process.env.GEMINI_API_KEY! }, {
       systemInstruction: { parts: [{ text: req.system }] },
       contents: req.messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),

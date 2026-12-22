@@ -84,9 +84,9 @@ export async function changePassword(me: Me, current: string, next: string, toke
 }
 export async function deleteAccount(me: Me, password: string) {
   await confirm(me, password);
-  const files = await q('SELECT id FROM media WHERE owner_id=$1', [me.id]);
+  const files = await q('SELECT id,parts FROM media WHERE owner_id=$1', [me.id]);
   await q('DELETE FROM users WHERE id=$1', [me.id]);
-  await deleteFiles(files.map((f) => f.id));
+  await deleteFiles(files as { id: string; parts: number }[]);
   await audit('account.deleted');
 }
 export async function exportData(me: Me) {

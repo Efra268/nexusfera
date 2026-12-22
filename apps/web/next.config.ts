@@ -11,6 +11,7 @@ const config: NextConfig = {
   serverExternalPackages: ['pg', '@electric-sql/pglite', '@electric-sql/pglite-pgvector'],
   turbopack: { root },
   outputFileTracingRoot: root,
+  outputFileTracingIncludes: { '/**': ['../../database/migrations/*.sql'] },
   async headers() {
     return [{ source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] }, { source: '/:path*', headers: [
       { key: 'X-Content-Type-Options', value: 'nosniff' },

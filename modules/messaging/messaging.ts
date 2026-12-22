@@ -96,7 +96,7 @@ export async function sendMessage(me: Me, id: string, body: string, mediaId?: st
   const minor = me.age < ADULT;
   if (mediaId) {
     if (minor) throw new AppError(403, 'media_restricted');
-    if (!(await one('SELECT 1 FROM media WHERE id=$1 AND owner_id=$2', [mediaId, me.id]))) throw new AppError(400, 'bad_media');
+    if (!(await one('SELECT 1 FROM media WHERE id=$1 AND owner_id=$2 AND received=parts', [mediaId, me.id]))) throw new AppError(400, 'bad_media');
   }
   const m = await tx(async (t) => {
     const [m] = await t('INSERT INTO messages(conversation_id,sender_id,body,media_id) VALUES ($1,$2,$3,$4) RETURNING id,created_at', [id, me.id, body, mediaId ?? null]);

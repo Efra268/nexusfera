@@ -1,0 +1,8 @@
+# Hosting on Netlify. Runtime settings live in the site's environment variables: see documentation/DESPLIEGUE.md
+[build]
+  command = "npm run build"
+  publish = "apps/web/.next"
+[build.environment]
+  NODE_VERSION = "22"
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

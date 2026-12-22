@@ -6,7 +6,7 @@ export const anthropic: ChatProvider = {
   label: 'Anthropic Claude',
   configured: () => Boolean(process.env.ANTHROPIC_API_KEY),
   async *stream(req) {
-    const res = await postJson('anthropic', 'https://api.anthropic.com/v1/messages',
+    const res = await postJson('anthropic', `${(process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/+$/, '')}/v1/messages`,
       { 'x-api-key': process.env.ANTHROPIC_API_KEY!, 'anthropic-version': '2023-06-01' },
       { model: req.model, system: req.system, messages: req.messages, max_tokens: req.maxTokens, stream: true }, req.signal);
     for await (const ev of sseJson('anthropic', res)) {

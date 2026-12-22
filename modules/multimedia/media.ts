@@ -1,11 +1,11 @@
-import { mkdir, open, rm, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { one, projectRoot } from '@nexusfera/database/client';
+import { one, q } from '@nexusfera/database/client';
 import { AppError, rateLimit, sniffMedia } from '@nexusfera/security/guard';
+import { storage } from './storage';
 
 export const LIMITS = { image: 8 * 1024 * 1024, video: 80 * 1024 * 1024 };
-const dir = () => process.env.UPLOAD_DIR ?? path.join(projectRoot(), '.data/uploads');
-const file = (id: string) => path.join(dir(), id); // id is always a database uuid, never user text
+/** Size of every part but the last, and the most a single answer carries. */
+export const PART = 4 * 1024 * 1024;
+const key = (id: string, part: number) => (part ? `${id}.${part}` : id); // id is always a database uuid, never user text
 
 /** Drops EXIF/XMP blocks from JPEGs: phones store the GPS position of the photo there. */
 export function stripJpegMetadata(b: Uint8Array): Uint8Array {
@@ -19,23 +19,37 @@ export function stripJpegMetadata(b: Uint8Array): Uint8Array {
   out.push(b.subarray(i));
   return Buffer.concat(out);
 }
-export async function saveMedia(ownerId: string, bytes: Uint8Array) {
+/** Stores a whole file, or the first part of one of `total` bytes. */
+export async function saveMedia(ownerId: string, bytes: Uint8Array, total = bytes.length) {
   await rateLimit(`upload:${ownerId}`, 40, 3600);
   const kind = sniffMedia(bytes);
   if (!kind) throw new AppError(415, 'bad_file_type');
-  if (bytes.length > LIMITS[kind.kind]) throw new AppError(413, 'file_too_big');
-  if (kind.mime === 'image/jpeg') bytes = stripJpegMetadata(bytes);
-  const m = await one('INSERT INTO media(owner_id,kind,mime,bytes) VALUES ($1,$2,$3,$4) RETURNING id,kind,mime', [ownerId, kind.kind, kind.mime, bytes.length]);
-  await mkdir(dir(), { recursive: true });
-  await writeFile(file(m!.id), bytes);
+  if (total > LIMITS[kind.kind]) throw new AppError(413, 'file_too_big');
+  const parts = total > bytes.length ? Math.ceil(total / PART) : 1;
+  if (parts > 1 && bytes.length !== PART) throw new AppError(400, 'bad_part');
+  if (kind.mime === 'image/jpeg') {
+    if (parts > 1) throw new AppError(413, 'file_too_big'); // its hidden location could not be removed
+    bytes = stripJpegMetadata(bytes);
+  }
+  const m = await one('INSERT INTO media(owner_id,kind,mime,bytes,parts) VALUES ($1,$2,$3,$4,$5) RETURNING id,kind,mime,parts,received', [ownerId, kind.kind, kind.mime, parts > 1 ? total : bytes.length, parts]);
+  await storage().put(key(m!.id, 0), bytes);
   return m!;
 }
-export const deleteFiles = (ids: string[]) => Promise.all(ids.map((id) => rm(file(id), { force: true })));
+export async function savePart(ownerId: string, id: string, n: number, bytes: Uint8Array) {
+  const m = await one('SELECT bytes,parts,received FROM media WHERE id=$1 AND owner_id=$2', [id, ownerId]);
+  if (!m) throw new AppError(404, 'not_found');
+  if (n !== m.received || n >= m.parts || bytes.length !== Math.min(PART, m.bytes - n * PART)) throw new AppError(400, 'bad_part');
+  await storage().put(key(id, n), bytes);
+  await q('UPDATE media SET received=$2 WHERE id=$1 AND received=$3', [id, n + 1, n]);
+}
+export async function deleteFiles(files: { id: string; parts: number }[]) {
+  await Promise.all(files.flatMap((f) => Array.from({ length: f.parts }, (_, n) => storage().remove(key(f.id, n)))));
+}
 
 /** A file is as private as the place it was shared in. */
 export async function serveMedia(viewerId: string, id: string, range: string | null): Promise<Response> {
   const m = await one(
-    `SELECT m.mime, m.bytes FROM media m WHERE m.id=$1 AND (m.owner_id=$2
+    `SELECT m.mime, m.bytes, m.parts FROM media m WHERE m.id=$1 AND m.received=m.parts AND (m.owner_id=$2
       OR EXISTS (SELECT 1 FROM profiles WHERE avatar_id=m.id)
       OR EXISTS (SELECT 1 FROM post_media pm JOIN posts p ON p.id=pm.post_id LEFT JOIN communities c ON c.id=p.community_id
          WHERE pm.media_id=m.id AND p.hidden_at IS NULL AND (c.id IS NULL OR NOT c.is_private OR EXISTS (SELECT 1 FROM community_members cm WHERE cm.community_id=c.id AND cm.user_id=$2 AND cm.role<>'pending')))
@@ -47,15 +61,18 @@ export async function serveMedia(viewerId: string, id: string, range: string | n
   if (r && (r[1] || r[2])) {
     if (r[1]) { start = +r[1]; if (r[2]) end = Math.min(+r[2], end); } else start = Math.max(0, total - +r[2]);
     if (start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${total}` } });
-    end = Math.min(end, start + 4 * 1024 * 1024 - 1);
+    end = Math.min(end, start + PART - 1, m.parts > 1 ? (Math.floor(start / PART) + 1) * PART - 1 : end);
   }
-  const f = await open(file(id)).catch(() => { throw new AppError(404, 'not_found'); });
-  try {
-    const buf = Buffer.alloc(end - start + 1);
-    await f.read(buf, 0, buf.length, start);
-    return new Response(buf, {
-      status: r ? 206 : 200,
-      headers: { 'content-type': m.mime, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=3600', ...(r ? { 'content-range': `bytes ${start}-${end}/${total}` } : {}) },
-    });
-  } finally { await f.close(); }
+  const headers = { 'content-type': m.mime, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=3600', ...(r ? { 'content-range': `bytes ${start}-${end}/${total}` } : {}) };
+  const read = async (from: number, to: number) => {
+    const part = m.parts > 1 ? Math.floor(from / PART) : 0;
+    const buf = await storage().read(key(id, part), from - part * PART, to - from + 1);
+    if (!buf) throw new AppError(404, 'not_found');
+    return buf;
+  };
+  if (r || m.parts === 1) return new Response(new Uint8Array(await read(start, end)), { status: r ? 206 : 200, headers });
+  let at = 0;
+  return new Response(new ReadableStream({
+    async pull(c) { if (at >= total) return c.close(); const to = Math.min(at + PART, total) - 1; c.enqueue(await read(at, to)); at = to + 1; },
+  }), { headers });
 }

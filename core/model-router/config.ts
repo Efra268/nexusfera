@@ -48,6 +48,9 @@ export async function getSetting<T>(key: string, fallback: T): Promise<T> {
 export async function setSetting(key: string, value: unknown) {
   await q(`INSERT INTO settings(key,value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2, updated_at=now()`, [key, JSON.stringify(value)]);
 }
+/** AI_ECONOMY=1: only low-cost models, for hosts with a small monthly allowance. */
+const ECONOMY: Route[] = [{ provider: 'openai', model: 'gpt-6-luna' }, { provider: 'anthropic', model: 'claude-haiku-5-5' }, { provider: 'gemini', model: 'gemini-3.5-flash-lite' }];
+export const defaultRoutes = (): RoutingTable => (process.env.AI_ECONOMY === '1' ? { fast: ECONOMY, deep: ECONOMY } : DEFAULT_ROUTES);
 export const routesFor = async (tier: Tier) =>
-  (await getSetting<RoutingTable>('ai.routes', DEFAULT_ROUTES))[tier].filter((r) => providers[r.provider]?.configured());
+  (await getSetting<RoutingTable>('ai.routes', defaultRoutes()))[tier].filter((r) => providers[r.provider]?.configured());
 export const aiAvailable = async () => (await routesFor('fast')).length > 0;

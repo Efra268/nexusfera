@@ -50,6 +50,18 @@ describe('posts', () => {
     expect((await b.raw('GET', `/media/${m.id}`)).status).toBe(404); // not shared yet
     expect((await b.call('POST', '/posts', { body: 'stolen', media: [m.id] })).status).toBe(400);
     await a.ok('POST', '/posts', { media: [m.id] });
+    // A large video in parts: in order, exact sizes, unusable until complete, served whole and by ranges across parts.
+    const M4 = 4 * 1024 * 1024, big = Buffer.alloc(M4 + 1000, 7); Buffer.from('1a45dfa3', 'hex').copy(big); big[M4] = 99;
+    expect((await a.call('POST', `/media?total=${500 * 1024 * 1024}`, big.subarray(0, M4))).data.error).toBe('file_too_big');
+    const v = await a.ok('POST', `/media?total=${big.length}`, big.subarray(0, M4));
+    expect((await a.call('POST', '/posts', { media: [v.id] })).data.error).toBe('bad_media');
+    expect((await b.call('PUT', `/media/${v.id}/parts/1`, big.subarray(M4))).status).toBe(404);
+    expect((await a.call('PUT', `/media/${v.id}/parts/1`, big.subarray(M4 + 1))).data.error).toBe('bad_part');
+    await a.ok('PUT', `/media/${v.id}/parts/1`, big.subarray(M4));
+    await a.ok('POST', '/posts', { media: [v.id] });
+    expect(Buffer.from(await (await b.raw('GET', `/media/${v.id}`)).arrayBuffer()).equals(big)).toBe(true);
+    const tail = await b.raw('GET', `/media/${v.id}`, undefined, { range: `bytes=${M4}-` });
+    expect(tail.headers.get('content-range')).toBe(`bytes ${M4}-${big.length - 1}/${big.length}`); expect((await tail.arrayBuffer()).byteLength).toBe(1000);
     const r = await b.raw('GET', `/media/${m.id}`, undefined, { range: 'bytes=0-7' });
     expect([r.status, r.headers.get('content-type'), (await r.arrayBuffer()).byteLength]).toEqual([206, 'image/png', 8]);
     const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0, 6, 71, 80, 83, 33, 0xff, 0xdb, 0, 3, 9, 0xff, 0xda, 1, 2]);

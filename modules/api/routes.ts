@@ -11,7 +11,7 @@ import * as auth from '../auth/auth';
 import * as com from '../communities/communities';
 import * as edu from '../education/education';
 import * as msg from '../messaging/messaging';
-import { LIMITS, saveMedia, serveMedia } from '../multimedia/media';
+import { LIMITS, PART, saveMedia, savePart, serveMedia } from '../multimedia/media';
 import * as news from '../news/news';
 import * as safety from '../safety/safety';
 import * as feed from '../social-network/feed';
@@ -72,12 +72,15 @@ route('POST /posts/:id/vote', 'user', 'Vote in a poll', z.object({ option: id })
 route('POST /posts/:id/not-interested', 'user', 'Show less like this', null, (c) => feed.notInterested(c.me.id, c.p.id));
 route('POST /posts/:id/comments', 'user', 'Comment or reply', z.object({ body: line(2000, 1), parentId: id.optional() }), (c) => posts.addComment(c.me, c.p.id, c.body.body, c.body.parentId));
 route('DELETE /comments/:id', 'user', 'Delete own comment', null, (c) => posts.deleteComment(c.me, c.p.id));
-route('POST /media', 'user', 'Upload one image or video as the raw request body', null, async (c) => {
-  if (Number(c.req.headers.get('content-length') ?? 0) > LIMITS.video) throw new AppError(413, 'file_too_big');
+async function rawBody(req: Request, max: number) {
+  if (Number(req.headers.get('content-length') ?? 0) > max) throw new AppError(413, 'file_too_big');
   const chunks: Uint8Array[] = []; let n = 0;
-  for await (const part of (c.req.body ?? []) as any as AsyncIterable<Uint8Array>) { n += part.length; if (n > LIMITS.video) throw new AppError(413, 'file_too_big'); chunks.push(part); }
-  return saveMedia(c.me.id, Buffer.concat(chunks));
-});
+  for await (const part of (req.body ?? []) as any as AsyncIterable<Uint8Array>) { n += part.length; if (n > max) throw new AppError(413, 'file_too_big'); chunks.push(part); }
+  return Buffer.concat(chunks);
+}
+route('POST /media', 'user', 'Upload one image or video as the raw request body. For a file over 4 MiB: total=bytes, and only its first 4 MiB here', null, async (c) =>
+  saveMedia(c.me.id, await rawBody(c.req, LIMITS.video), z.coerce.number().int().positive().max(1e9).optional().catch(undefined).parse(c.query.get('total') ?? undefined)));
+route('PUT /media/:id/parts/:n', 'user', 'Next part of a large file, in order (1, 2, …), 4 MiB each but the last', null, async (c) => savePart(c.me.id, c.p.id, z.coerce.number().int().min(1).catch(0).parse(c.p.n), await rawBody(c.req, PART)));
 route('GET /media/:id', 'user', 'Image or video, with the permissions of where it was shared', null, (c) => serveMedia(c.me.id, c.p.id, c.req.headers.get('range')));
 
 // People
@@ -146,7 +149,8 @@ route('PUT /admin/ai', 'admin', 'Change model routing, limits and agents', admin
 const compiled = ROUTES.map((r) => ({ ...r, parts: r.path.slice(1).split('/') }));
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data ?? { ok: true }), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 export const readToken = (cookies: string | null) => cookies?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`))?.[1] ?? '';
-const clientIp = (r: Request) => (process.env.TRUST_PROXY === '1' ? r.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() : null) ?? '';
+/** TRUST_PROXY=1 reads X-Forwarded-For; a header name reads that header. Unset, the address is unknown and per-IP limits rest. */
+const clientIp = (r: Request) => { const t = process.env.TRUST_PROXY; return (t ? r.headers.get(t === '1' ? 'x-forwarded-for' : t)?.split(',').at(-1)?.trim() : null) ?? ''; };
 
 /** Every API request passes here: origin check, session, role, limits, validation, errors. */
 export async function handleApi(req: Request): Promise<Response> {

@@ -3,6 +3,8 @@ type Events = {
   'post.created': { postId: string; text: string };
   'content.flagged': { kind: 'post' | 'comment' | 'message'; id: string; userId: string; text: string; flags: string[]; priority: number };
 };
+/** Work the person does not wait for. Hosts that freeze between requests replace `run` to keep it alive. */
+export const background = { run: (_work: Promise<unknown>): void => {} };
 type Handler<K extends keyof Events> = (e: Events[K]) => Promise<void> | void;
 const handlers: { [K in keyof Events]?: Handler<K>[] } = {};
 export function on<K extends keyof Events>(name: K, h: Handler<K>) { ((handlers[name] ??= []) as Handler<K>[]).push(h); }

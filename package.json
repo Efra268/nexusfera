@@ -32,6 +32,7 @@
     "@electric-sql/pglite-pgvector": "^0.2.0",
     "@fontsource-variable/lexend": "^5.3.1",
     "@fontsource-variable/unbounded": "^5.3.1",
+    "@netlify/blobs": "^11.1.15",
     "fast-xml-parser": "^5.12.1",
     "katex": "^0.19.1",
     "lucide-react": "^1.95.0",

@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 /**
@@ -14,7 +14,8 @@ type Engine = { kind: 'pg' | 'pglite'; q: Query; tx<T>(fn: (q: Query) => Promise
 export function projectRoot(): string {
   if (process.env.NEXUSFERA_ROOT) return process.env.NEXUSFERA_ROOT;
   const cwd = process.cwd();
-  return cwd.endsWith(path.join('apps', 'web')) ? path.resolve(/* turbopackIgnore: true */ cwd, '../..') : cwd;
+  for (const up of ['.', '..', '../..']) { const d = path.resolve(/* turbopackIgnore: true */ cwd, up); if (existsSync(path.join(d, 'database/migrations'))) return d; }
+  return cwd;
 }
 /** ISO text with microseconds, as PostgreSQL stores them: cutting them would make "newer than" return the same row again. */
 const iso = (v: string) => new Date(v).toISOString().slice(0, -1) + (v.match(/\.(\d+)/)?.[1] ?? '').padEnd(6, '0').slice(3, 6) + 'Z';
@@ -27,7 +28,11 @@ async function openPg(url: string): Promise<Engine> {
   pool.on('error', (e) => console.error('[db] idle client error', e.message));
   return {
     kind: 'pg',
-    q: async (sql, params) => (await pool.query(sql, params as any[])).rows as any,
+    async q(sql, params) {
+      const run = async () => (await pool.query(sql, params as any[])).rows as any;
+      // Serverless hosts freeze the process and the database hangs up meanwhile. Reading again is always safe.
+      try { return await run(); } catch (e: any) { if (/^\s*SELECT/i.test(sql) && /terminat|ECONNRESET|closed/i.test(`${e.code} ${e.message}`)) return run(); throw e; }
+    },
     async tx(fn) {
       const c = await pool.connect();
       try {
@@ -79,7 +84,7 @@ async function migrate(e: Engine) {
 const g = globalThis as unknown as { __nxdb?: Promise<Engine> };
 export function engine(): Promise<Engine> {
   return (g.__nxdb ??= (async () => {
-    const url = process.env.DATABASE_URL;
+    const url = process.env.DATABASE_URL || process.env.NETLIFY_DB_URL;
     if (!url && process.env.NODE_ENV === 'production' && process.env.ALLOW_EMBEDDED_DB !== '1')
       throw new Error('DATABASE_URL is required in production (set ALLOW_EMBEDDED_DB=1 to try the build locally).');
     const e = url ? await openPg(url) : await openPglite(process.env.PGLITE_DIR ?? path.join(projectRoot(), '.data/pg'));

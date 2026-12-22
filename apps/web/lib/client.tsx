@@ -25,14 +25,23 @@ export function AppProvider({ initial, children }: { initial: { me: Me; ai: bool
   const t = useMemo(() => translator(state.me.locale), [state.me.locale]);
   const refresh = useCallback(async () => { try { setState(await api('GET', '/me')); } catch { /* the next tick tries again */ } }, []);
   useEffect(() => { document.documentElement.lang = state.me.locale; }, [state.me.locale]);
-  useEffect(() => {
-    const i = setInterval(() => { if (!document.hidden) refresh(); }, 15_000);
-    return () => clearInterval(i);
-  }, [refresh]);
+  usePolling(refresh, 20_000);
   const toast = useCallback((text: string) => setNote({ text, id: Date.now() }), []);
   useEffect(() => { if (note) { const i = setTimeout(() => setNote(null), 5000); return () => clearTimeout(i); } }, [note]);
   const value = useMemo<App>(() => ({ ...state, t, locale: state.me.locale, refresh, toast, fail: (e) => toast(errorText(t, e instanceof ApiError ? e.code : 'server')) }), [state, t, refresh, toast]);
   return <Ctx.Provider value={value}>{children}<div className="toast" role="status" aria-live="polite">{note && <p key={note.id}>{note.text}</p>}</div></Ctx.Provider>;
+}
+const IDLE = 120_000;
+let lastSeen = Date.now();
+if (typeof window !== 'undefined') for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'focus']) window.addEventListener(e, () => { const back = Date.now() - lastSeen > IDLE; lastSeen = Date.now(); if (back) window.dispatchEvent(new Event('nx-back')); }, { passive: true, capture: true });
+/** Repeats a task while someone is really there: a forgotten tab must not keep the server and database awake. */
+export function usePolling(task: () => unknown, ms: number) {
+  useEffect(() => {
+    const tick = () => { if (!document.hidden && Date.now() - lastSeen < IDLE) task(); };
+    const i = setInterval(tick, ms);
+    window.addEventListener('nx-back', tick); document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(i); window.removeEventListener('nx-back', tick); document.removeEventListener('visibilitychange', tick); };
+  }, [task, ms]);
 }
 /** Loads one endpoint; `set` lets a screen update what it shows without asking again. */
 export function useApi<T = any>(path: string | null) {
@@ -67,5 +76,10 @@ export async function uploadFile(file: File): Promise<{ id: string; kind: 'image
     c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
     blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new ApiError('bad_file_type'))), 'image/webp', 0.86));
   }
-  return api('POST', '/media', blob);
+  // Hosting services limit the size of each request, so large files travel in parts.
+  const PART = 4 * 1024 * 1024;
+  if (blob.size <= PART) return api('POST', '/media', blob);
+  const m = await api('POST', `/media?total=${blob.size}`, blob.slice(0, PART));
+  for (let n = 1; n < m.parts; n++) await api('PUT', `/media/${m.id}/parts/${n}`, blob.slice(n * PART, (n + 1) * PART));
+  return m;
 }

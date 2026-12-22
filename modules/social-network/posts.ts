@@ -81,7 +81,7 @@ export async function createPost(me: Me, i: { body: string; topic?: string; medi
     const [p] = await t('INSERT INTO posts(author_id,community_id,repost_of,body,lang,topic,tags) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
       [me.id, communityId, original?.id ?? null, i.body, detectLang(i.body), i.topic ?? detectTopic(i.body), tags]);
     for (const [n, m] of i.media.entries()) {
-      const ok = await t('INSERT INTO post_media(post_id,media_id,position) SELECT $1,id,$3 FROM media WHERE id=$2 AND owner_id=$4 RETURNING media_id', [p.id, m, n, me.id]);
+      const ok = await t('INSERT INTO post_media(post_id,media_id,position) SELECT $1,id,$3 FROM media WHERE id=$2 AND owner_id=$4 AND received=parts RETURNING media_id', [p.id, m, n, me.id]);
       if (!ok.length) throw new AppError(400, 'bad_media');
     }
     for (const [n, label] of i.poll.entries()) await t('INSERT INTO poll_options(post_id,position,label) VALUES ($1,$2,$3)', [p.id, n, label]);
