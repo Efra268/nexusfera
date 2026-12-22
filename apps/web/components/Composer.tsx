@@ -1,6 +1,6 @@
 'use client';
 import { ImagePlus, ListChecks, Sparkles, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Post } from '@nexusfera/modules/social-network/posts';
 import { api, uploadFile, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
@@ -8,12 +8,13 @@ import { TOPICS } from '@/lib/topics';
 import { Avatar, Menu } from './ui';
 
 const AI: [string, Key][] = [['improve', 'improve'], ['shorten', 'shorten'], ['hashtags', 'hashtags'], ['es', 'to_es'], ['en', 'to_en'], ['fr', 'to_fr']];
-export function Composer({ onPost, communitySlug, quote }: { onPost(p: Post): void; communitySlug?: string; quote?: Post }) {
+export function Composer({ onPost, communitySlug, quote, topic: here = '' }: { topic?: string; onPost(p: Post): void; communitySlug?: string; quote?: Post }) {
   const { me, t, ai, toast, fail } = useApp();
   const [text, setText] = useState(''), [before, setBefore] = useState<string | null>(null);
   const [media, setMedia] = useState<{ id: string; kind: string }[]>([]);
   const [poll, setPoll] = useState<string[] | null>(null);
   const [topic, setTopic] = useState('');
+  useEffect(() => setTopic(here), [here]);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const options = poll?.map((o) => o.trim()).filter(Boolean) ?? [];
@@ -21,7 +22,7 @@ export function Composer({ onPost, communitySlug, quote }: { onPost(p: Post): vo
   const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch (e) { fail(e); } finally { setBusy(false); } };
   const publish = () => run(async () => {
     const p = await api<Post>('POST', '/posts', { body: text, media: media.map((m) => m.id), poll: options, topic: topic || undefined, communitySlug, repostOf: quote?.id });
-    setText(''); setMedia([]); setPoll(null); setTopic(''); setBefore(null); toast(t('published')); onPost(p);
+    setText(''); setMedia([]); setPoll(null); setTopic(here); setBefore(null); toast(t('published')); onPost(p);
   });
   return <div className="composer" style={quote ? { padding: 0, border: 0 } : undefined}>
     <div className="row" style={{ alignItems: 'flex-start' }}>

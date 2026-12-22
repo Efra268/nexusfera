@@ -20,7 +20,7 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | GET | `/me/standing` | restricted | Moderation decisions about me and my appeals |  |
 | POST | `/me/appeals` | restricted | Appeal a decision | `body`: string |
 | GET | `/notifications` | user | Notifications; marks them as read |  |
-| GET | `/feed` | user | Feed. mode=for-you\|following\|latest\|discover, cursor |  |
+| GET | `/feed` | user | Feed. mode=for-you\|following\|latest\|discover, topic (only with latest), cursor |  |
 | GET | `/feed/preferences` | user | Recommendation settings |  |
 | PUT | `/feed/preferences` | user | Change recommendation settings | `personalized`: boolean<br>`diversity`: integer<br>`freshness`: integer<br>`learning`: integer<br>`muted_topics`: ("general" \| "math" \| "science" \| "technology" \| "health" \| "history" \| "philosophy" \| "literature" \| "languages" \| "religion" \| "economics" \| "politics" \| "arts" \| "entertainment" \| "sports")[] |
 | POST | `/feed/signals` | user | Reading activity used to rank the feed | `items`: ({ id: uuid, ms: integer })[] |

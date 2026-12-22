@@ -54,7 +54,7 @@ route('POST /me/appeals', 'restricted', 'Appeal a decision', z.object({ body: li
 route('GET /notifications', 'user', 'Notifications; marks them as read', null, (c) => listNotifications(c.me.id));
 
 // Feed and posts
-route('GET /feed', 'user', 'Feed. mode=for-you|following|latest|discover, cursor', null, (c) => feed.feed(c.me, z.enum(['for-you', 'following', 'latest', 'discover']).catch('for-you').parse(c.query.get('mode')), c.query.get('cursor') ?? undefined));
+route('GET /feed', 'user', 'Feed. mode=for-you|following|latest|discover, topic (only with latest), cursor', null, (c) => feed.feed(c.me, z.enum(['for-you', 'following', 'latest', 'discover']).catch('for-you').parse(c.query.get('mode')), c.query.get('cursor') ?? undefined, topic.optional().catch(undefined).parse(c.query.get('topic') ?? undefined)));
 route('GET /feed/preferences', 'user', 'Recommendation settings', null, (c) => feed.getPrefs(c.me.id));
 route('PUT /feed/preferences', 'user', 'Change recommendation settings', z.object({ personalized: z.boolean(), diversity: pct, freshness: pct, learning: pct, muted_topics: z.array(topic).max(15) }), (c) => feed.setPrefs(c.me.id, c.body));
 route('POST /feed/signals', 'user', 'Reading activity used to rank the feed', z.object({ items: z.array(z.object({ id, ms: z.number().int().min(0).max(3_600_000) })).max(100) }), (c) => feed.recordSignals(c.me.id, c.body.items));

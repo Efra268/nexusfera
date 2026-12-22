@@ -61,15 +61,15 @@ export function diversify<T extends Scored>(items: T[], diversity: number, n: nu
 }
 const PAGE = 20;
 export type FeedMode = 'for-you' | 'following' | 'latest' | 'discover';
-/** `cursor` is a timestamp in chronological modes and an offset in ranked modes. */
-export async function feed(me: { id: string; interests: string[] }, mode: FeedMode, cursor?: string): Promise<{ posts: Post[]; next: string | null }> {
+/** `latest` is the General tab: every topic, or only `topic`. `cursor` is a timestamp in chronological modes and an offset in ranked modes. */
+export async function feed(me: { id: string; interests: string[] }, mode: FeedMode, cursor?: string, topic?: string): Promise<{ posts: Post[]; next: string | null }> {
   const prefs = await getPrefs(me.id);
   if (mode === 'for-you' && !prefs.personalized) mode = 'latest';
   if (mode === 'latest' || mode === 'following') {
     const rows = await q(
       `SELECT p.id,p.created_at FROM posts p WHERE ${VISIBLE} AND p.created_at < $2
-       ${mode === 'following' ? 'AND (p.author_id=$1 OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id) OR EXISTS (SELECT 1 FROM community_members m WHERE m.community_id=p.community_id AND m.user_id=$1))' : 'AND p.topic<>ALL($3::text[])'}
-       ORDER BY p.created_at DESC LIMIT ${PAGE}`, [me.id, cursor ?? 'infinity', ...(mode === 'latest' ? [prefs.muted_topics] : [])]);
+       ${mode === 'following' ? 'AND (p.author_id=$1 OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id) OR EXISTS (SELECT 1 FROM community_members m WHERE m.community_id=p.community_id AND m.user_id=$1))' : topic ? 'AND p.topic=$3' : 'AND p.topic<>ALL($3::text[])'}
+       ORDER BY p.created_at DESC LIMIT ${PAGE}`, [me.id, cursor ?? 'infinity', ...(mode === 'latest' ? [topic ?? prefs.muted_topics] : [])]);
     return { posts: await hydrate(me.id, rows.map((r) => r.id)), next: rows.length === PAGE ? rows.at(-1)!.created_at : null };
   }
   const offset = Math.max(0, Number(cursor) || 0);

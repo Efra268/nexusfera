@@ -14,19 +14,21 @@ import { TOPICS } from '@/lib/topics';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-const MODES: [string, Key][] = [['for-you', 'for_you'], ['following', 'following'], ['latest', 'latest'], ['discover', 'discover']];
+const MODES: [string, Key][] = [['for-you', 'for_you'], ['following', 'following'], ['latest', 't_general'], ['discover', 'discover']];
 export function Home() {
   const { t, fail } = useApp();
-  const [mode, setMode] = useState('for-you'), [tune, setTune] = useState(false), [more, setMore] = useState(false);
+  const [mode, setMode] = useState('for-you'), [topic, setTopic] = useState(''), [tune, setTune] = useState(false), [more, setMore] = useState(false);
   useEffect(() => { const m = localStorage.getItem('nx-feed'); if (MODES.some((x) => x[0] === m)) setMode(m!); }, []);
-  const q = useApi<{ posts: Post[]; next: string | null }>(`/feed?mode=${mode}`);
+  const path = `/feed?mode=${mode}${mode === 'latest' && topic ? `&topic=${topic}` : ''}`;
+  const q = useApi<{ posts: Post[]; next: string | null }>(path);
   const set = (f: (x: Post[]) => Post[]) => q.set((d) => d && { ...d, posts: f(d.posts) });
-  const next = async () => { setMore(true); try { const r = await api('GET', `/feed?mode=${mode}&cursor=${encodeURIComponent(q.data!.next!)}`); q.set((d) => { const have = new Set(d!.posts.map((p) => p.id)); return { posts: [...d!.posts, ...r.posts.filter((p: Post) => !have.has(p.id))], next: r.next }; }); } catch (e) { fail(e); } finally { setMore(false); } };
+  const next = async () => { setMore(true); try { const r = await api('GET', `${path}&cursor=${encodeURIComponent(q.data!.next!)}`); q.set((d) => { const have = new Set(d!.posts.map((p) => p.id)); return { posts: [...d!.posts, ...r.posts.filter((p: Post) => !have.has(p.id))], next: r.next }; }); } catch (e) { fail(e); } finally { setMore(false); } };
   return <>
     <div className="top"><h1>{t('home')}</h1><button className="icon" aria-label={t('tune')} title={t('tune')} onClick={() => setTune(true)}><SlidersHorizontal size={21} /></button></div>
-    <Composer onPost={(p) => set((x) => [p, ...x])} />
+    <Composer topic={mode === 'latest' ? topic : ''} onPost={(p) => set((x) => [p, ...x])} />
     <div className="tabs" role="tablist">{MODES.map(([m, k]) => <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); localStorage.setItem('nx-feed', m); }}>{t(k)}</button>)}</div>
-    <Load q={q}>{(d) => <>{d.posts.length ? <PostList posts={d.posts} set={set} /> : <Empty>{t(mode === 'following' ? 'empty_following' : 'empty_feed')}</Empty>}{d.next && <div className="pad" style={{ textAlign: 'center' }}><button className="btn" disabled={more} onClick={next}>{t('load_more')}</button></div>}</>}</Load>
+    {mode === 'latest' && <div className="topics" role="group" aria-label={t('topic')}>{TOPICS.map((x, i) => { const v = i ? x : ''; return <button key={x} className="chip" aria-pressed={topic === v} onClick={() => setTopic(v)}><TopicOrb topic={x} />{t(`t_${x}`)}</button>; })}</div>}
+    <Load q={q}>{(d) => <>{d.posts.length ? <PostList posts={d.posts} set={set} /> : <Empty>{t(mode === 'following' ? 'empty_following' : mode === 'latest' && topic ? 'empty_topic' : 'empty_feed')}</Empty>}{d.next && <div className="pad" style={{ textAlign: 'center' }}><button className="btn" disabled={more} onClick={next}>{t('load_more')}</button></div>}</>}</Load>
     {tune && <Tune onClose={() => setTune(false)} onSaved={q.load} />}
   </>;
 }

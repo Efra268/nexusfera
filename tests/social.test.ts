@@ -77,6 +77,8 @@ describe('recommendations', () => {
     const math = await mk(author, 'Un teorema precioso de geometría y álgebra');
     const chat = await mk(friend, 'Buenos días a todo el mundo');
     await reader.ok('PUT', `/users/${friend.id}/follow`, { on: true });
+    const general = async (query = '') => (await reader.ok('GET', `/feed?mode=latest${query}`)).posts.map((p: any) => p.id).filter((x: string) => [sport, math, chat].includes(x));
+    expect((await general()).sort()).toEqual([sport, math, chat].sort()); expect(await general('&topic=math')).toEqual([math]); expect((await general('&topic=nope')).length).toBe(3);
     const mine = async (mode = 'for-you') => (await reader.ok('GET', `/feed?mode=${mode}`)).posts.filter((p: any) => [sport, math, chat].includes(p.id));
     let f = await mine();
     expect(f.at(-1).id).toBe(sport);
