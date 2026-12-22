@@ -1,0 +1,127 @@
+'use client';
+import { Lock, Search as SearchIcon } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import type { Post } from '@nexusfera/modules/social-network/posts';
+import { Composer } from '@/components/Composer';
+import { PostList } from '@/components/PostList';
+import { REACTIONS } from '@/components/Post';
+import { ReportDialog } from '@/components/Report';
+import { useNexus } from '@/components/Nexus';
+import { Avatar, Dialog, Empty, Load, Mark, TopicOrb } from '@/components/ui';
+import { ago, api, useApi, useApp } from '@/lib/client';
+import type { Key } from '@/lib/i18n';
+import { TOPICS } from '@/lib/topics';
+
+export function Profile({ handle }: { handle: string }) {
+  const { t, locale, fail } = useApp();
+  const router = useRouter();
+  const q = useApi<{ profile: any; posts: Post[] }>(`/users/${encodeURIComponent(handle)}`);
+  const [report, setReport] = useState(false);
+  const act = async (f: () => Promise<unknown>) => { try { await f(); await q.load(); } catch (e) { fail(e); } };
+  return <Load q={q}>{({ profile: p, posts }) => <>
+    <div style={{ height: '7rem', background: 'var(--arc)' }} />
+    <div className="pad stack" style={{ marginTop: '-4.4rem' }}>
+      <div className="row" style={{ alignItems: 'flex-end' }}><span style={{ border: '5px solid var(--bg)', borderRadius: '50%', background: 'var(--bg)' }}><Avatar p={p} size={100} link={false} /></span><span className="grow" />
+        {p.mine ? <Link className="btn" href="/settings">{t('edit_profile')}</Link> : <div className="row wrap end">{!p.blocked && <><button className="btn" onClick={() => act(async () => router.push(`/messages?c=${(await api('POST', '/conversations', { kind: 'direct', members: [p.id] })).id}`))}>{t('message')}</button><button className={`btn${p.followed ? '' : ' main'}`} onClick={() => act(() => api('PUT', `/users/${p.id}/follow`, { on: !p.followed }))}>{t(p.followed ? 'unfollow' : 'follow')}</button></>}</div>}</div>
+      <div><h1>{p.name}</h1><p className="mute">@{p.handle}{p.country && `, ${p.country}`}</p></div>
+      {p.bio && <p style={{ whiteSpace: 'pre-wrap' }}>{p.bio}</p>}
+      <p><strong>{p.followers}</strong> <span className="mute">{t('followers')}</span> &ensp; <strong>{p.following}</strong> <span className="mute">{t('follows')}</span></p>
+      {!!p.interests.length && <div className="row wrap small" style={{ gap: '.3rem 1rem' }}>{p.interests.map((x: string) => <span key={x} className="row" style={{ gap: '.4rem' }}><TopicOrb topic={x} />{t(`t_${x}` as Key)}</span>)}</div>}
+      {!p.mine && <div className="row">{p.blocked && <p className="small mute grow">{t('blocked_note')}</p>}<button className="btn slim" onClick={() => act(() => api('PUT', `/users/${p.id}/block`, { on: !p.blocked }))}>{t(p.blocked ? 'unblock' : 'block')}</button><button className="btn slim" onClick={() => setReport(true)}>{t('report')}</button></div>}
+    </div>
+    <div className="rule">{posts.length ? <PostList posts={posts} set={(f) => q.set((d) => d && { ...d, posts: f(d.posts) })} /> : <Empty>{t('no_posts')}</Empty>}</div>
+    {report && <ReportDialog kind="user" id={p.id} onClose={() => setReport(false)} />}
+  </>}</Load>;
+}
+export function Search() {
+  const { t } = useApp();
+  const [text, setText] = useState(''), [term, setTerm] = useState('');
+  useEffect(() => { const i = setTimeout(() => setTerm(text.trim()), 300); return () => clearTimeout(i); }, [text]);
+  const q = useApi<{ posts: Post[]; people: any[]; communities: any[] }>(term.length > 1 ? `/search?q=${encodeURIComponent(term)}` : null);
+  return <><div className="pad" style={{ position: 'relative' }}><h1 className="vh">{t('search')}</h1><input type="search" autoFocus value={text} placeholder={t('search_ph')} aria-label={t('search_ph')} onChange={(e) => setText(e.target.value)} /></div>
+    {term.length > 1 ? <Load q={q}>{(d) => d.posts.length + d.people.length + d.communities.length === 0 ? <Empty>{t('no_results')}</Empty> : <>
+      <ul className="items">{d.people.map((p) => <li key={p.id}><Link href={`/u/${p.handle}`}><Avatar p={p} size={40} link={false} /><span className="grow clip"><strong>{p.name}</strong> <span className="mute">@{p.handle}</span><br /><span className="small mute">{p.bio}</span></span></Link></li>)}
+        {d.communities.map((c) => <li key={c.slug}><Link href={`/c/${c.slug}`}><Mark size={36} /><span className="grow clip"><strong>{c.name}</strong><br /><span className="small mute">{c.description}</span></span></Link></li>)}</ul>
+      <div className="rule"><PostList posts={d.posts} set={(f) => q.set((x) => x && { ...x, posts: f(x.posts) })} /></div></>}</Load> : <Empty><SearchIcon size={36} /><p>{t('search_ph')}</p></Empty>}</>;
+}
+export function Notifications() {
+  const { t, locale, refresh } = useApp();
+  const q = useApi<any[]>('/notifications');
+  useEffect(() => { if (q.data) refresh(); }, [q.data, refresh]);
+  return <><div className="top"><h1>{t('notifications')}</h1></div><div className="rule" /><Load q={q}>{(d) => d.length ? <ul className="items">{d.map((n) => <li key={n.id}><Link href={n.target || '/home'} style={n.read_at ? undefined : { boxShadow: 'inset 3px 0 var(--accent)' }}>{n.handle ? <Avatar p={n} size={40} link={false} /> : <Mark size={36} />}<span className="grow">{n.name && <strong>{n.name} </strong>}{t(`n_${n.kind}` as Key)}<br /><span className="small mute">{ago(n.created_at, locale)}</span></span></Link></li>)}</ul> : <Empty>{t('no_notifications')}</Empty>}</Load></>;
+}
+export function Communities() {
+  const { t } = useApp();
+  const q = useApi<any[]>('/communities');
+  const [make, setMake] = useState(false);
+  return <><div className="top"><h1>{t('communities')}</h1><button className="btn main" onClick={() => setMake(true)}>{t('new_community')}</button></div><div className="rule" />
+    <Load q={q}>{(d) => d.length ? <ul className="items">{d.map((c) => <li key={c.id}><Link href={`/c/${c.slug}`}><span style={{ transform: 'scale(1.9)', margin: '0 .6rem' }}><TopicOrb topic={c.topic} /></span><span className="grow"><strong>{c.name}</strong> {c.is_private && <Lock size={14} aria-label={t('private')} style={{ display: 'inline' }} />}<br /><span className="small mute">{c.description}</span><br /><span className="small mute">{c.members} {t('members')}{c.my_role && c.my_role !== 'pending' ? `, ${t(c.my_role as Key).toLowerCase()}` : ''}</span></span></Link></li>)}</ul> : <Empty>{t('empty_communities')}</Empty>}</Load>
+    {make && <NewCommunity onClose={() => setMake(false)} />}</>;
+}
+function NewCommunity({ onClose }: { onClose(): void }) {
+  const { t, fail } = useApp();
+  const router = useRouter();
+  const [f, set] = useState({ name: '', description: '', topic: 'general', isPrivate: false });
+  return <Dialog title={t('new_community')} onClose={onClose}><form className="stack" onSubmit={async (e) => { e.preventDefault(); try { router.push(`/c/${(await api('POST', '/communities', f)).slug}`); } catch (x) { fail(x); } }}>
+    <label className="field">{t('name')}<input required minLength={3} maxLength={60} value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} /></label>
+    <label className="field">{t('description')}<textarea rows={3} maxLength={500} value={f.description} onChange={(e) => set({ ...f, description: e.target.value })} /></label>
+    <label className="field">{t('topic')}<select value={f.topic} onChange={(e) => set({ ...f, topic: e.target.value })}>{TOPICS.map((x) => <option key={x} value={x}>{t(`t_${x}`)}</option>)}</select></label>
+    <label className="check"><input type="checkbox" checked={f.isPrivate} onChange={(e) => set({ ...f, isPrivate: e.target.checked })} /><span>{t('private')}<small>{t('private_hint')}</small></span></label>
+    <div className="row end"><button type="button" className="btn" onClick={onClose}>{t('cancel')}</button><button className="btn main">{t('new_community')}</button></div></form></Dialog>;
+}
+export function Community({ slug }: { slug: string }) {
+  const { t, fail } = useApp();
+  const q = useApi<{ community: any; posts: Post[] }>(`/communities/${slug}`);
+  const [tab, setTab] = useState<'posts' | 'members'>('posts');
+  const act = async (f: () => Promise<unknown>) => { try { await f(); await q.load(); } catch (e) { fail(e); } };
+  return <Load q={q}>{({ community: c, posts }) => { const inside = c.my_role && c.my_role !== 'pending'; return <>
+    <div className="pad stack"><div className="row"><h1 className="grow">{c.name}</h1>{c.my_role === 'pending' ? <span className="mute">{t('requested')}</span> : inside ? c.my_role !== 'owner' && <button className="btn" onClick={() => act(() => api('POST', `/communities/${slug}/leave`))}>{t('leave')}</button> : <button className="btn main" onClick={() => act(() => api('POST', `/communities/${slug}/join`))}>{t(c.is_private ? 'request_join' : 'join')}</button>}</div>
+      {c.description && <p>{c.description}</p>}<p className="small mute row wrap" style={{ gap: '.4rem 1rem' }}><span className="row" style={{ gap: '.4rem' }}><TopicOrb topic={c.topic} />{t(`t_${c.topic}` as Key)}</span><span>{c.members} {t('members')}</span>{c.is_private && <span>{t('private')}</span>}</p></div>
+    {!c.can_read ? <Empty><Lock size={32} />{t('private_wall')}</Empty> : <><div className="tabs" role="tablist">{(['posts', 'members'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{x === 'posts' ? t('posts') : t('members').replace(/^./, (s) => s.toUpperCase())}</button>)}</div>
+      {tab === 'members' ? <Members slug={slug} role={c.my_role} /> : <>{inside && <div style={{ paddingTop: '1rem' }}><Composer communitySlug={slug} onPost={(p) => q.set((d) => d && { ...d, posts: [p, ...d.posts] })} /></div>}{posts.length ? <PostList posts={posts} set={(f) => q.set((d) => d && { ...d, posts: f(d.posts) })} /> : <Empty>{t('empty_community')}</Empty>}</>}</>}
+  </>; }}</Load>;
+}
+function Members({ slug, role }: { slug: string; role: string | null }) {
+  const { t, me, fail } = useApp();
+  const q = useApi<any[]>(`/communities/${slug}/members`);
+  const put = async (id: string, r: string | null) => { try { await api('PUT', `/communities/${slug}/members/${id}`, { role: r }); q.load(); } catch (e) { fail(e); } };
+  return <Load q={q}>{(d) => <ul className="items">{d.map((m) => { const manage = m.id !== me.id && (role === 'owner' ? m.role !== 'owner' : role === 'moderator' && ['pending', 'member'].includes(m.role)); return <li key={m.id} className="row" style={{ padding: '.6rem 1.5rem' }}><Avatar p={m} size={40} /><span className="grow clip"><strong>{m.name}</strong><br /><span className="small mute">{t((m.role === 'pending' ? 'requested' : m.role) as Key)}</span></span>
+    {manage && <>{m.role === 'pending' && <button className="btn slim main" onClick={() => put(m.id, 'member')}>{t('accept_member')}</button>}{role === 'owner' && m.role !== 'pending' && <button className="btn slim" onClick={() => put(m.id, m.role === 'moderator' ? 'member' : 'moderator')}>{t(m.role === 'moderator' ? 'unmake_mod' : 'make_mod')}</button>}<button className="btn slim" onClick={() => put(m.id, null)}>{t('remove')}</button></>}</li>; })}</ul>}</Load>;
+}
+export function Videos() {
+  const { t, fail } = useApp();
+  const nexus = useNexus();
+  const q = useApi<Post[]>('/videos');
+  const root = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (!root.current) return;
+    const o = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target as HTMLVideoElement; if (e.isIntersecting) { v.muted = true; v.play().catch(() => {}); } else v.pause(); }), { threshold: .7 });
+    root.current.querySelectorAll('video').forEach((v) => o.observe(v));
+    return () => o.disconnect();
+  }, [q.data?.length]);
+  return <Load q={q}>{(d) => d.length ? <ul className="reel" ref={root} tabIndex={0} aria-label={t('videos')}>{d.map((p) => <li key={p.id}><video src={`/api/media/${p.media.find((m) => m.kind === 'video')!.id}`} loop playsInline controls preload="metadata" />
+    <div className="cap"><Link href={`/u/${p.author.handle}`}><strong>{p.author.name}</strong></Link><p>{p.body}</p><div className="row" style={{ marginTop: '.3rem', marginInlineStart: '-.6rem', gap: 0 }}>
+      <button className="act" aria-pressed={!!p.my_reaction} onClick={async () => { try { const n = await api('PUT', `/posts/${p.id}/reaction`, { kind: p.my_reaction ? null : 'like' }); q.set(d.map((x) => (x.id === p.id ? n : x))); } catch (e) { fail(e); } }}>{p.my_reaction ? REACTIONS.find((r) => r[0] === p.my_reaction)?.[1] : '🤍'} {Object.values(p.reactions).reduce((a, b) => a + b, 0)} <span className="vh">{t('like')}</span></button>
+      <Link className="act" href={`/p/${p.id}`}>{t('comments')} {p.comments}</Link><button className="act" onClick={() => nexus({ about: { kind: 'post', id: p.id } })}>{t('ask_nexus')}</button></div></div></li>)}</ul> : <><div className="top"><h1>{t('videos')}</h1></div><Empty>{t('no_videos')}</Empty></>}</Load>;
+}
+const CATS: [string, Key][] = [['', 'all'], ['world', 'world'], ['science', 'science_n'], ['technology', 'technology_n'], ['economy', 'economy'], ['culture', 'culture'], ['sports', 'sports_n']];
+export function News() {
+  const { t, locale } = useApp();
+  const nexus = useNexus();
+  const [lang, setLang] = useState<string>(locale), [cat, setCat] = useState(''), [cmp, setCmp] = useState<any>(null);
+  const q = useApi<any[]>(`/news?lang=${lang}&category=${cat}`);
+  return <><div className="top"><h1>{t('news')}</h1><select style={{ width: 'auto' }} aria-label={t('language')} value={lang} onChange={(e) => setLang(e.target.value)}><option value="es">Español</option><option value="en">English</option><option value="fr">Français</option><option value="all">{t('all')}</option></select></div>
+    <div className="tabs" role="tablist">{CATS.map(([c, k]) => <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)}>{t(k)}</button>)}</div>
+    <p className="pad small mute" style={{ paddingBottom: 0 }}>{t('news_note')}</p>
+    <Load q={q}>{(d) => d.length ? d.map((a) => <article key={a.id} className="story" lang={a.lang}><p className="small mute"><strong>{a.source}</strong>, <time dateTime={a.published_at}>{ago(a.published_at, locale)}</time>{a.is_opinion && <> <span className="chip" style={{ padding: '0 .5rem', fontSize: '.78rem' }}>{t('opinion')}</span></>}</p><h2><a href={a.url} target="_blank" rel="noopener noreferrer">{a.title}</a></h2><p className="mute">{a.summary}</p>
+      <div className="row wrap" style={{ marginTop: '.8rem', gap: '.5rem' }}><button className="btn slim" onClick={() => nexus({ about: { kind: 'article', id: a.id } })}><Mark size={18} />{t('ask_nexus')}</button><button className="btn slim" onClick={() => setCmp(a)}>{t('compare')}</button><a className="btn slim" href={a.url} target="_blank" rel="noopener noreferrer">{t('read_at', { s: a.source })}</a></div></article>) : <Empty>{t('no_news')}</Empty>}</Load>
+    {cmp && <Compare a={cmp} onClose={() => setCmp(null)} />}</>;
+}
+function Compare({ a, onClose }: { a: any; onClose(): void }) {
+  const { t, locale } = useApp();
+  const q = useApi<any[]>(`/news/${a.id}/compare`);
+  const row = (x: any) => <li key={x.id} lang={x.lang} style={{ paddingBlock: '.8rem', borderTop: '1px solid var(--line)' }}><p className="small mute"><strong>{x.source}</strong>, {ago(x.published_at, locale)}{x.is_opinion && `, ${t('opinion').toLowerCase()}`}</p><a href={x.url} target="_blank" rel="noopener noreferrer"><strong>{x.title}</strong></a><p className="small">{x.summary}</p></li>;
+  return <Dialog title={t('compare')} onClose={onClose}><ul>{row(a)}</ul><Load q={q}>{(d) => d.length ? <ul>{d.map(row)}</ul> : <p className="mute">{t('no_compare')}</p>}</Load><div className="row end"><button className="btn" onClick={onClose}>{t('close')}</button></div></Dialog>;
+}

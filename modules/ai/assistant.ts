@@ -68,6 +68,9 @@ export async function chat(me: Me, i: { text: string; conversationId?: string; a
 }
 const stripRef = (s: string) => s.replace(/\n\n<reference>[\s\S]*<\/reference>$/, '');
 export const listChats = (me: Me) => q('SELECT id,title,updated_at FROM ai_conversations WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 60', [me.id]);
+export async function deleteChat(me: Me, id: string) {
+  if (!(await q('DELETE FROM ai_conversations WHERE id=$1 AND user_id=$2 RETURNING id', [id, me.id])).length) throw new AppError(404, 'not_found');
+}
 export async function openChat(me: Me, id: string) {
   const c = await one('SELECT id,title FROM ai_conversations WHERE id=$1 AND user_id=$2', [id, me.id]);
   if (!c) throw new AppError(404, 'not_found');

@@ -1,0 +1,73 @@
+'use client';
+import { ArrowLeft, ArrowUp, Hash, ImagePlus, LogOut, UsersRound } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ReportDialog } from '@/components/Report';
+import { Avatar, Dialog, Empty, Load, RichText } from '@/components/ui';
+import { ago, api, uploadFile, useApi, useApp } from '@/lib/client';
+import type { Key } from '@/lib/i18n';
+
+export function Messages() {
+  const { t, locale, refresh } = useApp();
+  const router = useRouter(), id = useSearchParams().get('c');
+  const q = useApi<any[]>('/conversations');
+  const [make, setMake] = useState(false);
+  const { load } = q;
+  useEffect(() => { const i = setInterval(() => { if (!document.hidden) load(); }, 6000); return () => clearInterval(i); }, [load]);
+  const changed = useCallback(() => { load(); refresh(); }, [load, refresh]);
+  return <div className={`panes${id ? ' one' : ''}`}>
+    <section className="list"><div className="top"><h1>{t('messages')}</h1><button className="btn slim main" onClick={() => setMake(true)}>{t('new_message')}</button></div>
+      <Load q={q}>{(d) => d.length ? <ul className="items">{d.map((c) => <li key={c.id}><button aria-current={c.id === id} onClick={() => router.push(`/messages?c=${c.id}`)}><Face c={c} /><span className="grow" style={{ minWidth: 0 }}><span className="row"><strong className="grow clip" style={{ fontWeight: 600 }}>{c.other?.name ?? c.title}</strong><span className="small mute">{ago(c.last_message_at, locale)}</span></span><span className="row"><span className="small mute clip grow">{c.preview ?? t(c.kind as Key)}</span>{c.unread > 0 && <span className="badge">{c.unread}</span>}</span></span></button></li>)}</ul> : <Empty>{t('no_conversations')}</Empty>}</Load></section>
+    <section className="pane">{id ? <Talk key={id} id={id} onChange={changed} /> : <Empty>{t('pick_conversation')}</Empty>}</section>
+    {make && <NewChat onClose={() => setMake(false)} onOpen={(c) => { setMake(false); load(); router.push(`/messages?c=${c}`); }} />}
+  </div>;
+}
+const Face = ({ c, size = 42 }: { c: any; size?: number }) => c.other ? <Avatar p={c.other} size={size} link={false} /> : <span className="avatar" style={{ width: size, height: size, background: 'var(--violet)' }}>{c.kind === 'channel' ? <Hash size={20} /> : <UsersRound size={20} />}</span>;
+function Talk({ id, onChange }: { id: string; onChange(): void }) {
+  const { t, locale, me, fail } = useApp();
+  const router = useRouter();
+  const [c, setC] = useState<any>(null), [error, setError] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false), [report, setReport] = useState<string | null>(null), [leave, setLeave] = useState(false);
+  const last = useRef<string | undefined>(undefined), log = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null);
+  const pull = useCallback(async () => {
+    try {
+      const d = await api('GET', `/conversations/${id}${last.current ? `?after=${encodeURIComponent(last.current)}` : ''}`);
+      last.current = d.messages.at(-1)?.created_at ?? last.current;
+      setC((o: any) => { const have = new Set(o?.messages.map((m: any) => m.id)); return { ...d, messages: [...(o?.messages ?? []), ...d.messages.filter((m: any) => !have.has(m.id))] }; });
+      if (d.messages.length) onChange();
+    } catch (e: any) { if (!last.current) setError(e.code); }
+  }, [id, onChange]);
+  useEffect(() => { pull(); const i = setInterval(() => { if (!document.hidden) pull(); }, 3000); return () => clearInterval(i); }, [pull]);
+  const n = c?.messages.length;
+  useEffect(() => { log.current?.scrollTo(0, log.current.scrollHeight); }, [n]);
+  const send = async (mediaId?: string) => { if (busy || (!text.trim() && !mediaId)) return; setBusy(true); try { await api('POST', `/conversations/${id}/messages`, { body: text, mediaId }); setText(''); await pull(); } catch (e) { fail(e); } finally { setBusy(false); } };
+  if (error || !c) return <Load q={{ data: null, error: error || null, load: pull }}>{() => null}</Load>;
+  const other = c.kind === 'direct' ? c.members[0] : null, mineLast = c.messages.findLast((m: any) => m.mine);
+  const read = other?.read_at && mineLast && other.read_at >= mineLast.created_at;
+  return <div className="talk"><header><button className="icon only-small" aria-label={t('back')} onClick={() => router.push('/messages')}><ArrowLeft /></button><Face c={{ ...c, other }} size={38} /><div className="grow clip"><strong>{other?.name ?? c.title}</strong><br /><span className="small mute">{other ? (other.online ? t('online') : `@${other.handle}`) : c.kind === 'group' ? [me.name, ...c.members.map((m: any) => m.name)].join(', ') : t('channel')}</span></div><button className="icon" aria-label={t('leave')} title={t('leave')} onClick={() => setLeave(true)}><LogOut size={19} /></button></header>
+    <div className="log" ref={log}><p className="small mute" style={{ textAlign: 'center', marginBottom: '1rem' }}>{t('not_e2e')}</p>{c.messages.map((m: any) => <div key={m.id} className={`msg${m.mine ? ' me' : ''}`}><div>{m.media_id && <Attachment id={m.media_id} />}{m.body && <RichText text={m.body} />}</div><footer>{!m.mine && c.kind !== 'direct' && <span>{m.name}</span>}<time dateTime={m.created_at}>{new Date(m.created_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>{m.id === mineLast?.id && read && <span>{t('read')}</span>}{!m.mine && <button onClick={() => setReport(m.id)}>{t('report')}</button>}</footer></div>)}</div>
+    {c.can_write ? <form className="ask" style={{ display: 'flex', alignItems: 'flex-end' }} onSubmit={(e) => { e.preventDefault(); send(); }}>
+      {me.age >= 18 && <><input ref={file} type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) try { await send((await uploadFile(f)).id); } catch (x) { fail(x); } }} /><button type="button" className="icon" aria-label={t('add_media')} title={t('add_media')} onClick={() => file.current?.click()}><ImagePlus size={21} /></button></>}
+      <textarea rows={1} style={{ resize: 'none', fieldSizing: 'content', maxHeight: '10rem' } as any} maxLength={4000} value={text} placeholder={t('write_message')} aria-label={t('write_message')} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} /><button className="btn main" aria-label={t('send')} disabled={busy || !text.trim()}><ArrowUp size={20} /></button></form> : <p className="ask mute small">{t('channel_readonly')}</p>}
+    {report && <ReportDialog kind="message" id={report} onClose={() => setReport(null)} />}
+    {leave && <Dialog title={t('leave_q')} onClose={() => setLeave(false)}><div className="row end"><button className="btn" onClick={() => setLeave(false)}>{t('cancel')}</button><button className="btn risk" onClick={async () => { try { await api('DELETE', `/conversations/${id}`); onChange(); router.push('/messages'); } catch (e) { fail(e); } }}>{t('leave')}</button></div></Dialog>}
+  </div>;
+}
+/** The message does not say if its file is a photo or a video, so a photo that cannot be drawn becomes a player. */
+function Attachment({ id }: { id: string }) {
+  const [video, setVideo] = useState(false);
+  return video ? <video src={`/api/media/${id}`} controls playsInline /> : <img src={`/api/media/${id}`} alt="" onError={() => setVideo(true)} />;
+}
+function NewChat({ onClose, onOpen }: { onClose(): void; onOpen(id: string): void }) {
+  const { t, me, fail } = useApp();
+  const [kind, setKind] = useState<'direct' | 'group' | 'channel' | 'join'>('direct'), [text, setText] = useState(''), [title, setTitle] = useState(''), [picked, setPicked] = useState<any[]>([]);
+  const found = useApi<{ people: any[] }>(text.trim().length > 1 ? `/search?q=${encodeURIComponent(text.trim())}` : null), channels = useApi<any[]>(kind === 'join' ? '/channels' : null);
+  const start = async (members: string[]) => { try { onOpen((await api('POST', '/conversations', { kind, title, members })).id); } catch (e) { fail(e); } };
+  const kinds: [typeof kind, Key][] = [['direct', 'direct'], ['group', 'group'], ...(me.age >= 18 ? [['channel', 'channel'] as [typeof kind, Key]] : []), ['join', 'channels']];
+  return <Dialog title={t('new_message')} onClose={onClose}><div className="chips">{kinds.map(([k, l]) => <button key={k} className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{t(l)}</button>)}</div>
+    {(kind === 'group' || kind === 'channel') && <label className="field">{t('title')}<input maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} /></label>}
+    {(kind === 'direct' || kind === 'group') && <><label className="field">{t('people').replace(/^./, (s) => s.toUpperCase())}<input type="search" value={text} placeholder={t('find_person')} onChange={(e) => setText(e.target.value)} /></label>
+      {kind === 'group' && !!picked.length && <div className="chips">{picked.map((p) => <button key={p.id} className="chip" aria-pressed onClick={() => setPicked(picked.filter((x) => x.id !== p.id))}>{p.name}</button>)}</div>}
+      {text.trim().length > 1 && <Load q={found}>{(d) => { const l = d.people.filter((p) => p.id !== me.id && !picked.some((x) => x.id === p.id)); return l.length ? <ul className="items">{l.map((p) => <li key={p.id}><button onClick={() => (kind === 'direct' ? start([p.id]) : setPicked([...picked, p]))}><Avatar p={p} size={36} link={false} /><span>{p.name} <span className="mute">@{p.handle}</span></span></button></li>)}</ul> : <p className="mute">{t('no_results')}</p>; }}</Load>}</>}
+    {kind === 'join' && <Load q={channels}>{(d) => d.length ? <ul className="items">{d.map((c) => <li key={c.id}><button onClick={async () => { try { if (!c.joined) await api('POST', `/channels/${c.id}/join`); onOpen(c.id); } catch (e) { fail(e); } }}><Hash size={20} /><span className="grow">{c.title}<br /><span className="small mute">{c.members} {t('members')}</span></span>{!c.joined && <span className="btn slim">{t('join')}</span>}</button></li>)}</ul> : <p className="mute">{t('none')}</p>}</Load>}
+    <div className="row end"><button className="btn" onClick={onClose}>{t('cancel')}</button>{(kind === 'group' || kind === 'channel') && <button className="btn main" disabled={!title.trim() || (kind === 'group' && !picked.length)} onClick={() => start(kind === 'group' ? picked.map((p) => p.id) : [])}>{t('start')}</button>}</div></Dialog>;
+}

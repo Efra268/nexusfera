@@ -1,0 +1,67 @@
+'use client';
+import { Bookmark, Ellipsis, Heart, Languages, MessageCircle, Repeat2 } from 'lucide-react';
+import Link from 'next/link';
+import { useState } from 'react';
+import type { Post } from '@nexusfera/modules/social-network/posts';
+import { ago, api, useApp } from '@/lib/client';
+import type { Key } from '@/lib/i18n';
+import { Composer } from './Composer';
+import { useNexus } from './Nexus';
+import { ReportDialog } from './Report';
+import { Avatar, Dialog, Mark, Menu, RichText, TopicOrb } from './ui';
+
+export const REACTIONS: [string, string, Key][] = [['like', '❤️', 'like'], ['insight', '💡', 'insight'], ['love', '🤩', 'love'], ['laugh', '😄', 'laugh'], ['disagree', '🤔', 'disagree']];
+const Media = ({ items }: { items: Post['media'] }) => items.length ? <div className={`pics n${items.length}`}>{items.map((m) => m.kind === 'image' ? <a key={m.id} href={`/api/media/${m.id}`} target="_blank" rel="noreferrer"><img src={`/api/media/${m.id}`} alt="" loading="lazy" /></a> : <video key={m.id} src={`/api/media/${m.id}`} controls playsInline preload="metadata" />)}</div> : null;
+
+export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?: boolean; onChange(p: Post): void; onRemove(): void }) {
+  const { t, locale, ai, toast, fail } = useApp();
+  const nexus = useNexus();
+  const [dialog, setDialog] = useState<'quote' | 'report' | 'delete' | null>(null);
+  const [tr, setTr] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  // A plain repost shows the original post, and every action applies to that one.
+  const plain = !post.body && !post.media.length && !post.poll && post.repost;
+  const p = plain ? post.repost! : post;
+  const put = (n: Post) => onChange(plain ? { ...post, repost: { ...n, reason: undefined } } : { ...n, reason: post.reason });
+  const act = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { fail(e); } };
+  const total = Object.values(p.reactions).reduce((a, b) => a + b, 0);
+  const votes = p.poll?.reduce((a, o) => a + o.votes, 0) ?? 0;
+  const r = post.reason;
+  const why = plain ? `${post.author.name} ${t('reposted')}` : r ? t(`why_${r.code}` as Key, { t: r.topic ? t(`t_${r.topic}` as Key) : '' }) : null;
+  const canTranslate = ai && p.body && p.lang !== locale;
+  return <article className={`post${lead ? ' lead' : ''}`} data-post={p.id}>
+    {why && <p className="why">{plain ? <Repeat2 size={15} aria-hidden /> : <TopicOrb topic={p.topic} />}{why}</p>}
+    <div style={{ gridColumn: 1 }}><Avatar p={p.author} /></div>
+    <div style={{ minWidth: 0, gridColumn: 2 }}>
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <div className="who grow"><Link href={`/u/${p.author.handle}`}>{p.author.name}</Link><span className="mute">@{p.author.handle}</span><Link className="mute" href={`/p/${p.id}`}><time dateTime={p.created_at} title={new Date(p.created_at).toLocaleString(locale)}>{ago(p.created_at, locale)}</time></Link>
+          {p.community && <Link className="mute" href={`/c/${p.community.slug}`}>{p.community.name}</Link>}{!r && p.topic !== 'general' && <span className="mute row" style={{ gap: '.35rem' }}><TopicOrb topic={p.topic} />{t(`t_${p.topic}` as Key)}</span>}</div>
+        <Menu label={t('more')} icon={<Ellipsis size={19} />}>
+          <button onClick={() => act(async () => { await navigator.clipboard.writeText(`${location.origin}/p/${p.id}`); toast(t('copied')); })}>{t('copy_link')}</button>
+          {!p.mine && <button onClick={() => act(async () => { await api('POST', `/posts/${p.id}/not-interested`); toast(t('hidden_like')); onRemove(); })}>{t('not_interested')}</button>}
+          {!p.mine && <button onClick={() => setDialog('report')}>{t('report')}</button>}
+          {p.mine && <button className="bad" onClick={() => setDialog('delete')}>{t('delete')}</button>}
+        </Menu>
+      </div>
+      {p.body && <p className="body" lang={tr ? locale : p.lang === 'und' ? undefined : p.lang}><RichText text={tr ?? p.body} /></p>}
+      {canTranslate && <button className="act" style={{ marginInlineStart: '-.6rem' }} disabled={busy} aria-busy={busy} onClick={() => tr ? setTr(null) : act(async () => { setBusy(true); try { setTr((await api('POST', `/posts/${p.id}/translate`, { to: locale })).text); } finally { setBusy(false); } })}><Languages size={16} />{tr ? `${t('translated_by')}. ${t('show_original')}` : t('translate')}</button>}
+      <Media items={p.media} />
+      {p.poll && <div className="poll">{p.poll.map((o) => p.my_vote ? <div key={o.id} className={o.id === p.my_vote ? 'mine' : ''}><i style={{ width: `${votes ? (100 * o.votes) / votes : 0}%` }} /><span>{o.label}</span><span>{votes ? Math.round((100 * o.votes) / votes) : 0}%</span></div> : <button key={o.id} onClick={() => act(async () => put(await api('POST', `/posts/${p.id}/vote`, { option: o.id })))}>{o.label}</button>)}<span className="small mute">{votes} {t('votes')}</span></div>}
+      {!plain && p.repost && <Link href={`/p/${p.repost.id}`} className="inner"><strong>{p.repost.author.name}</strong> <span className="mute small">@{p.repost.author.handle}</span><p style={{ whiteSpace: 'pre-wrap' }}>{p.repost.body.slice(0, 400)}</p></Link>}
+      <div className="acts">
+        <Link className="act" href={`/p/${p.id}`} aria-label={`${t('comments')}: ${p.comments}`}><MessageCircle size={19} />{p.comments || ''}</Link>
+        <Menu side="left" className={`act${p.reposted ? ' on' : ''}`} label={`${t('repost')}: ${p.reposts}`} icon={<><Repeat2 size={20} />{p.reposts || ''}</>}>
+          <button onClick={() => act(async () => { const x = await api('POST', '/posts', { repostOf: p.id }); put({ ...p, reposted: !x.undone, reposts: p.reposts + (x.undone ? -1 : 1) }); })}>{t(p.reposted ? 'unrepost' : 'repost')}</button>
+          <button onClick={() => setDialog('quote')}>{t('quote')}</button>
+        </Menu>
+        <Menu side="left" className={`act${p.my_reaction ? ' on' : ''}`} label={`${t('react')}: ${total}`} icon={<>{p.my_reaction ? <span aria-hidden>{REACTIONS.find((x) => x[0] === p.my_reaction)?.[1]}</span> : <Heart size={19} />}{total || ''}</>}>
+          {REACTIONS.map(([k, e, label]) => <button key={k} aria-pressed={p.my_reaction === k} onClick={() => act(async () => put(await api('PUT', `/posts/${p.id}/reaction`, { kind: p.my_reaction === k ? null : k })))}><span aria-hidden>{e}</span>{t(label)}<span className="grow" /><span className="mute">{p.reactions[k] ?? ''}</span></button>)}
+        </Menu>
+        <button className={`act${p.saved ? ' on' : ''}`} aria-pressed={p.saved} aria-label={t(p.saved ? 'unsave' : 'save')} title={t(p.saved ? 'unsave' : 'save')} onClick={() => act(async () => { await api('PUT', `/posts/${p.id}/saved`, { on: !p.saved }); put({ ...p, saved: !p.saved }); })}><Bookmark size={19} fill={p.saved ? 'currentColor' : 'none'} /></button>
+        <button className="act" title={t('ask_nexus')} aria-label={t('ask_nexus')} onClick={() => nexus({ about: { kind: 'post', id: p.id } })}><Mark size={20} />{t('ask')}</button>
+      </div>
+    </div>
+    {dialog === 'quote' && <Dialog title={t('quote')} onClose={() => setDialog(null)}><Composer quote={p} onPost={() => { setDialog(null); put({ ...p, reposts: p.reposts + 1 }); }} /><div className="inner"><strong>{p.author.name}</strong><p>{p.body.slice(0, 300)}</p></div></Dialog>}
+    {dialog === 'report' && <ReportDialog kind="post" id={p.id} onClose={() => setDialog(null)} />}
+    {dialog === 'delete' && <Dialog title={t('delete')} onClose={() => setDialog(null)}><p>{t('delete_post_q')}</p><div className="row end"><button className="btn" onClick={() => setDialog(null)}>{t('cancel')}</button><button className="btn risk" onClick={() => act(async () => { await api('DELETE', `/posts/${p.id}`); setDialog(null); onRemove(); })}>{t('delete')}</button></div></Dialog>}
+  </article>;
+}

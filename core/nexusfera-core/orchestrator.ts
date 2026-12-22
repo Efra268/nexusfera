@@ -33,7 +33,7 @@ export async function makePlan(i: RunInput, runId: string): Promise<Plan> {
   if (asked?.length) return direct(asked);
 
   const ranked = Object.entries(agentScores(i.text)).filter(([a]) => enabled.includes(a as AgentId)).sort((a, b) => b[1] - a[1]) as [AgentId, number][];
-  if (ranked[0] && (!ranked[1] || ranked[0][1] >= ranked[1][1] * 4)) return direct([ranked[0][0]]);
+  if (ranked.length === 1) return direct([ranked[0][0]]);
   try {
     const { text } = await askAi({
       tier: 'fast', purpose: 'plan', userId: i.userId, runId, signal: i.signal, maxTokens: 1500,

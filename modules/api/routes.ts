@@ -121,6 +121,7 @@ route('POST /ai/chat', 'user', 'Ask Nexus. Streams one JSON event per line', z.o
 });
 route('GET /ai/chats', 'user', 'My conversations with Nexus', null, (c) => ai.listChats(c.me));
 route('GET /ai/chats/:id', 'user', 'One conversation', null, (c) => ai.openChat(c.me, c.p.id));
+route('DELETE /ai/chats/:id', 'user', 'Delete one conversation with Nexus', null, (c) => ai.deleteChat(c.me, c.p.id));
 route('POST /ai/rewrite', 'user', 'Improve, shorten, tag or translate a text', z.object({ text: line(5000, 1), mode: z.enum(['improve', 'shorten', 'hashtags', 'es', 'en', 'fr']) }), async (c) => ({ text: await ai.rewrite(c.me, c.body.text, c.body.mode) }));
 route('POST /posts/:id/translate', 'user', 'Translate a post', z.object({ to: locale }), async (c) => ({ text: await ai.translatePost(c.me, c.p.id, c.body.to) }));
 route('GET /learn', 'user', 'Learning progress', null, (c) => edu.progress(c.me));

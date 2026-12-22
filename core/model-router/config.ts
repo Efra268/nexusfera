@@ -14,9 +14,9 @@ export const DEFAULT_ROUTES: RoutingTable = {
     { provider: 'anthropic', model: 'claude-haiku-5-5' },
     { provider: 'gemini', model: 'gemini-3.5-flash-lite' },
     { provider: 'open', model: process.env.OPEN_MODELS_MODEL ?? 'llama3.1' },
-    { provider: 'openrouter', model: 'google/gemma-4-31b-it:free' },
     { provider: 'openrouter', model: 'nvidia/nemotron-3.5-lightning:free' },
     { provider: 'openrouter', model: 'z-ai/glm-5.3:free' },
+    { provider: 'openrouter', model: 'google/gemma-4-31b-it:free' },
   ],
   deep: [
     { provider: 'openai', model: 'gpt-6.1-sol' },
