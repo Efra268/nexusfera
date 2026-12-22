@@ -27,3 +27,5 @@ npm run test:e2e
 ```
 
 La última necesita Playwright con Chromium. Con `TEST_DATABASE_URL` ambas usan un PostgreSQL vacío.
+
+También se instaló desde cero a partir del ZIP: instalar, cargar la demostración, arrancar en modo desarrollo e iniciar sesión.

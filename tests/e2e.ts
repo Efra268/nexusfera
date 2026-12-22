@@ -12,8 +12,8 @@ import path from 'node:path';
 const PORT = Number(process.env.E2E_PORT ?? 3199), U = `http://localhost:${PORT}`, root = process.cwd(), dir = mkdtempSync(path.join(tmpdir(), 'nx-e2e-'));
 const shots = path.join(root, 'tests/shots'); mkdirSync(shots, { recursive: true });
 Object.assign(process.env, { NEXUSFERA_ROOT: root, PGLITE_DIR: path.join(dir, 'db'), UPLOAD_DIR: path.join(dir, 'up'), ALLOW_EMBEDDED_DB: '1', APP_URL: U });
-if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL; else delete process.env.DATABASE_URL;
-for (const k of ['OPENAI_API_KEY', 'XAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENROUTER_API_KEY']) delete process.env[k];
+if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL; else process.env.DATABASE_URL = '';
+for (const k of ['OPENAI_API_KEY', 'XAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENROUTER_API_KEY']) process.env[k] = ''; // empty, so a local .env cannot fill them
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright') as any;
 const { fakeAi, PASSWORD } = await import('./helpers');
