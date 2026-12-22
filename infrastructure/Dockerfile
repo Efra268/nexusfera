@@ -15,5 +15,6 @@ RUN npm run build && mkdir -p /data/uploads && chown -R node:node /data
 ENV NODE_ENV=production UPLOAD_DIR=/data/uploads
 USER node
 EXPOSE 3000
-HEALTHCHECK CMD node -e "fetch('http://localhost:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["npm", "start"]
+HEALTHCHECK --start-period=60s --start-interval=2s CMD node -e "fetch('http://localhost:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+# Not through npm, which would drop requests in progress when the container stops.
+CMD ["node", "node_modules/next/dist/bin/next", "start", "apps/web"]
