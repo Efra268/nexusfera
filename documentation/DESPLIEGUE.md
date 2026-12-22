@@ -11,6 +11,7 @@ Usa la base de datos, el almacén de archivos y la IA del propio Netlify: no hac
 | `TRUST_PROXY` | `x-nf-client-connection-ip` |
 | `AI_ECONOMY` | `1`: solo modelos baratos |
 | `AI_SITE_DAILY` | `40`: consultas de IA al día entre todas las personas |
+| `ADMIN_USER_ID` | el identificador de tu cuenta: la hace administradora al arrancar |
 | `OPENAI_EMBEDDING_MODEL` | `off`: comparación de textos local, sin coste |
 
 El plan gratuito da 300 créditos al mes. La base de datos despierta gasta unos 10 por hora y cada publicación en producción, 15: alcanza para probar, no para un público grande. Al agotarse, Netlify detiene **todos** los sitios de la cuenta hasta el mes siguiente. Por eso la aplicación deja de consultar al servidor cuando nadie toca la pestaña durante dos minutos.

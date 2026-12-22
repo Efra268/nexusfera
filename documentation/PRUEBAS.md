@@ -11,6 +11,7 @@
 | Instalador en Linux, sin Node.js previo | Instalación, icono, uso como web y como app, cierre y datos conservados |
 | Instalador en Windows (GitHub Actions) | Instalación, icono, uso como web y como app, cierre y datos conservados |
 | App instalable, según Chromium | Sin errores de instalación; pantalla propia sin conexión |
+| En vivo, nexusfera.netlify.app | Dos personas (ordenador y tamaño de móvil): registro, foto, vídeo de 7 MB, reacción, Nexus en 3,5 s, ejercicios, chat y noticias |
 | Noticias reales | Titulares recibidos y comparación abierta |
 
 La prueba de navegador recorre, en ordenador y tamaño de móvil: registro, foto, vídeo, encuesta, reacciones, citas, traducción, comentarios, Nexus, ejercicios, chats, grupos, canales, comunidades privadas, noticias, ajustes, denuncia, suspensión, apelación, administración, inyección de código y borrado de cuenta. En ella las respuestas de IA están simuladas.

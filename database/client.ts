@@ -89,6 +89,8 @@ export function engine(): Promise<Engine> {
       throw new Error('DATABASE_URL is required in production (set ALLOW_EMBEDDED_DB=1 to try the build locally).');
     const e = url ? await openPg(url) : await openPglite(process.env.PGLITE_DIR ?? path.join(projectRoot(), '.data/pg'));
     await migrate(e);
+    // For hosts without a console. An account id, never an email: anyone could sign up with someone else's email.
+    if (process.env.ADMIN_USER_ID) await e.q(`UPDATE users SET role='admin' WHERE id::text=$1 AND role<>'admin'`, [process.env.ADMIN_USER_ID]);
     return e;
   })().catch((err) => { g.__nxdb = undefined; throw err; }));
 }

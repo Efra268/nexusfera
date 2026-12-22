@@ -6,6 +6,7 @@ Hace falta una **clave de API**, distinta de las suscripciones ChatGPT Plus, Cla
 |---|---|---|---|
 | OpenRouter (muchos modelos, algunos gratis) | `OPENROUTER_API_KEY` | openrouter.ai | **Probado con respuestas reales** |
 | OpenAI | `OPENAI_API_KEY` | platform.openai.com | Programado, sin probar con clave |
+| Pasarela de IA de Netlify | ninguna: la pone Netlify | incluida en el plan | **Probada en vivo** |
 | Anthropic | `ANTHROPIC_API_KEY` | platform.claude.com | Programado, sin probar con clave |
 | Google Gemini | `GEMINI_API_KEY` | aistudio.google.com | Programado, sin probar con clave |
 | xAI Grok | `XAI_API_KEY` | console.x.ai | Programado, sin probar con clave |

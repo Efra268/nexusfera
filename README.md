@@ -2,6 +2,8 @@
 
 # NEXUSFERA
 
+**En línea:** https://nexusfera.netlify.app
+
 Ecosistema social con inteligencia artificial: red social, aprendizaje, mensajes, comunidades y noticias.
 
 ## Instalarla
