@@ -1,0 +1,68 @@
+import type { AgentId } from '@nexusfera/agents/registry';
+
+export const TOPICS = ['general', 'math', 'science', 'technology', 'health', 'history', 'philosophy', 'literature', 'languages', 'religion', 'economics', 'politics', 'arts', 'entertainment', 'sports'] as const;
+export type Topic = (typeof TOPICS)[number];
+export const LEARNING_TOPICS: Topic[] = ['math', 'science', 'technology', 'health', 'history', 'philosophy', 'literature', 'languages', 'economics'];
+
+// Word stems in Spanish, English and French, without accents. A stem matches from the start of a word.
+const STEMS: Record<Exclude<Topic, 'general'>, string> = {
+  math: 'matemat math ecuacion equation algebra calculo calculus geometr derivad derivative integral teorema theorem estadistic statistic probabilidad probabilit trigonom fraccion fraction logaritm logarithm',
+  science: 'fisic physic physique quimic chemis chimi biolog ciencia scien celula cell cuantic quantum quantique energia energy atomo atom molecul evolucion evolution planeta planet astronom gravedad gravity gravite genetic universo universe nasa espacial space experimento',
+  technology: 'tecnolog technolog programa software codigo code python javascript inteligencia_artificial artificial algoritm algorithm ordenador computador computer internet robot app ingenieri engineer ingenieur ciberseguridad cybersecur',
+  health: 'salud health sante medicin medical nutricion nutrition vacuna vaccine enfermedad disease maladie hospital psicolog psycholog',
+  history: 'histori history histoire guerra war guerre imperio empire revolucion revolution siglo century siecle antigu ancient medieval colonial',
+  philosophy: 'filosof philosoph etica ethic ethique moral epistemolog metafisic metaphys kant platon plato aristotel nietzsche existencial existential estoic stoic',
+  literature: 'literatur novela novel roman poema poem poesi poetry escritor writer ecrivain libro book livre cuento cervantes shakespeare garcia_marquez',
+  languages: 'idioma language langue gramatic grammar grammaire vocabular verbo verb dialect linguist pronuncia',
+  religion: 'religi teolog theolog biblia bible coran quran iglesia church eglise islam cristian christian budis buddh dios god dieu fe judai',
+  economics: 'economi inflacion inflation mercado market marche finanz financ empleo employment impuesto tax negocio business comercio trade banco bank derecho_mercantil',
+  politics: 'politic politique gobierno government gouvernement eleccion election democra ley law parlament parliament diplomac presidente president derechos_humanos onu geopolit constitucion constitution',
+  arts: 'arte art pintura painting peinture musica music musique diseno design fotograf photograph escultura sculpture arquitect architect',
+  entertainment: 'pelicula movie film cine cinema serie videojuego videogame game actor concierto concert humor',
+  sports: 'deporte sport futbol football soccer baloncesto basketball tenis tennis atlet athlet olimpi olympi maraton marathon',
+};
+const table = Object.entries(STEMS).map(([t, s]) => [t as Topic, s.split(' ').map((x) => x.replace(/_/g, ' '))] as const);
+const plain = (s: string) => ' ' + s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ';
+// Short stems must match a whole word, or "fe" would match "festival".
+const count = (text: string, stems: string[]) => stems.reduce((n, s) => n + (text.split(s.length <= 4 ? ` ${s} ` : ` ${s}`).length - 1), 0);
+
+export function topicScores(text: string) {
+  const t = plain(text);
+  return table.map(([topic, stems]) => ({ topic, n: count(t, stems) })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+}
+export const detectTopic = (text: string): Topic => topicScores(text)[0]?.topic ?? 'general';
+
+const LANG: Record<string, string> = {
+  es: ' el la los las de que y en un una es por con para como pero mas muy esta este se no su al del lo ',
+  en: ' the of and to in is it for on that this with as are be was have not you we they from but what how ',
+  fr: ' le la les des et est une dans pour qui que sur au ne pas ce il elle avec plus nous vous je sont du ',
+};
+export function detectLang(text: string): 'es' | 'en' | 'fr' | 'und' {
+  const words = text.toLowerCase().match(/[\p{L}]+/gu) ?? [];
+  const s = Object.entries(LANG).map(([l, set]) => [l, words.filter((w) => set.includes(` ${w} `)).length] as const).sort((a, b) => b[1] - a[1]);
+  if (!s[0][1] || s[0][1] === s[1][1]) return /[ñ¿¡]/.test(text) ? 'es' : 'und';
+  return s[0][0] as any;
+}
+
+const INTENT: Record<Exclude<AgentId, 'stem' | 'humanities'>, string> = {
+  debate: 'debat argument falaci fallac sophism critic pros contras contra postura perspectiv perspective punto_de_vista refut a_favor en_contra deberia should devrait',
+  news: 'noticia news actualite actualidad titular headline hoy today aujourd ultimas latest recent',
+  creative: 'escribe write ecris redact guion script cuento story eslogan slogan creativ caption publicacion_para inventa imagine brainstorm',
+  translation: 'traduc translat traduis como_se_dice how_do_you_say comment_dit',
+};
+const STEM: Topic[] = ['math', 'science', 'technology', 'health'];
+const HUM: Topic[] = ['history', 'philosophy', 'literature', 'languages', 'religion', 'economics', 'politics', 'arts'];
+/** Instant routing signal; the orchestrator asks a model only when this is not clear. */
+export function agentScores(text: string): Partial<Record<AgentId, number>> {
+  const t = plain(text), out: Partial<Record<AgentId, number>> = {};
+  for (const [a, stems] of Object.entries(INTENT)) {
+    const n = count(t, stems.split(' ').map((x) => x.replace(/_/g, ' ')));
+    if (n) out[a as AgentId] = n * 1.5;
+  }
+  for (const { topic, n } of topicScores(text)) {
+    if (STEM.includes(topic)) out.stem = (out.stem ?? 0) + n;
+    if (HUM.includes(topic)) out.humanities = (out.humanities ?? 0) + n;
+  }
+  if (/\d\s*[-+*/^=×÷]\s*[\dx(]|\b[xy]\s*[\^²=]/.test(text)) out.stem = (out.stem ?? 0) + 2;
+  return out;
+}

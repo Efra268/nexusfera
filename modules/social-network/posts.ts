@@ -1,0 +1,144 @@
+import { one, q, toVector, tx } from '@nexusfera/database/client';
+import { emit, on } from '@nexusfera/core/event-system/bus';
+import { detectLang, detectTopic } from '@nexusfera/core/lexicon';
+import { embed } from '@nexusfera/integrations/embeddings';
+import { AppError, rateLimit } from '@nexusfera/security/guard';
+import type { Me } from '../auth/auth';
+import { reviewPublic } from '../safety/safety';
+import { notify } from './notifications';
+
+export type Post = {
+  id: string; body: string; lang: string; topic: string; tags: string[]; created_at: string; mine: boolean;
+  author: { id: string; handle: string; name: string; avatar_id: string | null };
+  community: { slug: string; name: string } | null;
+  media: { id: string; kind: 'image' | 'video' }[];
+  poll: { id: string; label: string; votes: number }[] | null; my_vote: string | null;
+  reactions: Record<string, number>; my_reaction: string | null; comments: number; reposts: number; reposted: boolean; saved: boolean;
+  repost: Post | null; reason?: { code: string; topic?: string };
+};
+/** Who may see post `p` ($1 = viewer). Every query that returns posts must include it. */
+export const VISIBLE = `p.hidden_at IS NULL
+  AND EXISTS (SELECT 1 FROM users u WHERE u.id=p.author_id AND u.status<>'banned')
+  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=p.author_id) OR (b.blocker_id=p.author_id AND b.blocked_id=$1))
+  AND (p.community_id IS NULL OR EXISTS (SELECT 1 FROM communities c WHERE c.id=p.community_id AND (NOT c.is_private OR EXISTS
+       (SELECT 1 FROM community_members cm WHERE cm.community_id=c.id AND cm.user_id=$1 AND cm.role<>'pending'))))`;
+
+export async function hydrate(viewer: string, ids: string[], nested = false): Promise<Post[]> {
+  if (!ids.length) return [];
+  const rows = await q(
+    `SELECT p.id,p.body,p.lang,p.topic,p.tags,p.created_at,p.repost_of,p.author_id=$1 AS mine,
+      json_build_object('id',a.user_id,'handle',a.handle,'name',a.name,'avatar_id',a.avatar_id) AS author,
+      (SELECT json_build_object('slug',c.slug,'name',c.name) FROM communities c WHERE c.id=p.community_id) AS community,
+      COALESCE((SELECT json_agg(json_build_object('id',m.id,'kind',m.kind) ORDER BY pm.position) FROM post_media pm JOIN media m ON m.id=pm.media_id WHERE pm.post_id=p.id),'[]') AS media,
+      (SELECT json_agg(json_build_object('id',o.id,'label',o.label,'votes',(SELECT count(*) FROM poll_votes v WHERE v.option_id=o.id)) ORDER BY o.position) FROM poll_options o WHERE o.post_id=p.id) AS poll,
+      (SELECT option_id FROM poll_votes v WHERE v.post_id=p.id AND v.user_id=$1) AS my_vote,
+      COALESCE((SELECT json_object_agg(kind,n) FROM (SELECT kind,count(*) AS n FROM reactions r WHERE r.post_id=p.id GROUP BY kind) x),'{}') AS reactions,
+      (SELECT kind FROM reactions r WHERE r.post_id=p.id AND r.user_id=$1) AS my_reaction,
+      (SELECT count(*)::int FROM comments k WHERE k.post_id=p.id AND k.hidden_at IS NULL) AS comments,
+      (SELECT count(*)::int FROM posts x WHERE x.repost_of=p.id) AS reposts,
+      EXISTS (SELECT 1 FROM posts x WHERE x.repost_of=p.id AND x.author_id=$1 AND x.body='') AS reposted,
+      EXISTS (SELECT 1 FROM bookmarks b WHERE b.post_id=p.id AND b.user_id=$1) AS saved
+     FROM posts p JOIN profiles a ON a.user_id=p.author_id WHERE p.id=ANY($2::uuid[]) AND ${VISIBLE}`, [viewer, ids]);
+  const inner = nested ? [] : await hydrate(viewer, rows.map((r) => r.repost_of).filter(Boolean), true);
+  const originals = new Map(inner.map((p) => [p.id, p]));
+  const by = new Map(rows.map(({ repost_of, ...r }) => [r.id, { ...r, repost: repost_of ? originals.get(repost_of) ?? null : null } as Post]));
+  // An empty repost whose original is no longer visible has nothing left to show.
+  return ids.map((id) => by.get(id)!).filter((p) => p && (p.body || p.media.length || p.poll || p.repost));
+}
+export async function mustSee(viewer: string, id: string) {
+  const p = await one(`SELECT p.id,p.author_id,p.body,p.repost_of,p.community_id FROM posts p WHERE p.id=$2 AND ${VISIBLE}`, [viewer, id]);
+  if (!p) throw new AppError(404, 'not_found');
+  return p;
+}
+export const getPost = async (viewer: string, id: string) => { await mustSee(viewer, id); return (await hydrate(viewer, [id]))[0]; };
+
+async function mentions(me: Me, text: string, target: string) {
+  const handles = [...new Set([...text.matchAll(/(?<![\w@])@([a-z0-9_]{3,24})/gi)].map((m) => m[1].toLowerCase()))].slice(0, 10);
+  for (const u of await q('SELECT user_id FROM profiles WHERE handle=ANY($1)', [handles])) await notify(u.user_id, me.id, 'mention', target);
+}
+export async function createPost(me: Me, i: { body: string; topic?: string; media: string[]; poll: string[]; communitySlug?: string; repostOf?: string }) {
+  await rateLimit(`post:${me.id}`, 40, 3600);
+  if (!i.body && !i.media.length && !i.repostOf) throw new AppError(400, 'empty_post');
+  let communityId: string | null = null;
+  if (i.communitySlug) {
+    const c = await one(`SELECT c.id FROM communities c JOIN community_members m ON m.community_id=c.id WHERE c.slug=$1 AND m.user_id=$2 AND m.role<>'pending'`, [i.communitySlug, me.id]);
+    if (!c) throw new AppError(403, 'join_first');
+    communityId = c.id;
+  }
+  let original: { id: string; author_id: string } | undefined;
+  if (i.repostOf) {
+    let p = await mustSee(me.id, i.repostOf);
+    if (p.repost_of && !p.body) p = await mustSee(me.id, p.repost_of);
+    if (p.community_id && (await one('SELECT is_private FROM communities WHERE id=$1', [p.community_id]))!.is_private) throw new AppError(403, 'private_community');
+    original = p as any;
+    if (!i.body && !i.media.length) {
+      const [gone] = await q(`DELETE FROM posts WHERE author_id=$1 AND repost_of=$2 AND body='' RETURNING id`, [me.id, p.id]);
+      if (gone) return { undone: true as const };
+    }
+  }
+  const tags = [...new Set([...i.body.matchAll(/#([\p{L}\p{N}_]{2,40})/gu)].map((m) => m[1].toLowerCase()))].slice(0, 10);
+  const id = await tx(async (t) => {
+    const [p] = await t('INSERT INTO posts(author_id,community_id,repost_of,body,lang,topic,tags) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+      [me.id, communityId, original?.id ?? null, i.body, detectLang(i.body), i.topic ?? detectTopic(i.body), tags]);
+    for (const [n, m] of i.media.entries()) {
+      const ok = await t('INSERT INTO post_media(post_id,media_id,position) SELECT $1,id,$3 FROM media WHERE id=$2 AND owner_id=$4 RETURNING media_id', [p.id, m, n, me.id]);
+      if (!ok.length) throw new AppError(400, 'bad_media');
+    }
+    for (const [n, label] of i.poll.entries()) await t('INSERT INTO poll_options(post_id,position,label) VALUES ($1,$2,$3)', [p.id, n, label]);
+    return p.id as string;
+  });
+  if (original) await notify(original.author_id, me.id, 'repost', `/p/${id}`);
+  await mentions(me, i.body, `/p/${id}`);
+  await reviewPublic('post', id, me.id, i.body);
+  await emit('post.created', { postId: id, text: [i.body, ...i.poll].join(' ') });
+  return (await hydrate(me.id, [id]))[0];
+}
+on('post.created', async ({ postId, text }) => {
+  if (!text.trim()) return;
+  const e = await embed(text);
+  await q('UPDATE posts SET embedding=$2::vector, embedding_model=$3 WHERE id=$1', [postId, toVector(e.vector), e.model]);
+});
+export async function deletePost(me: Me, id: string) {
+  const gone = await q(
+    `DELETE FROM posts p WHERE p.id=$1 AND (p.author_id=$2 OR EXISTS (SELECT 1 FROM community_members m WHERE m.community_id=p.community_id AND m.user_id=$2 AND m.role IN ('owner','moderator'))) RETURNING id`, [id, me.id]);
+  if (!gone.length) throw new AppError(404, 'not_found');
+}
+export async function react(me: Me, id: string, kind: string | null) {
+  const p = await mustSee(me.id, id);
+  if (!kind) await q('DELETE FROM reactions WHERE post_id=$1 AND user_id=$2', [id, me.id]);
+  else {
+    await q('INSERT INTO reactions(post_id,user_id,kind) VALUES ($1,$2,$3) ON CONFLICT (post_id,user_id) DO UPDATE SET kind=$3', [id, me.id, kind]);
+    await notify(p.author_id, me.id, 'reaction', `/p/${id}`);
+  }
+  return (await hydrate(me.id, [id]))[0];
+}
+export async function bookmark(me: Me, id: string, on: boolean) {
+  await mustSee(me.id, id);
+  await q(on ? 'INSERT INTO bookmarks(post_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING' : 'DELETE FROM bookmarks WHERE post_id=$1 AND user_id=$2', [id, me.id]);
+}
+export async function vote(me: Me, id: string, option: string) {
+  await mustSee(me.id, id);
+  await q('INSERT INTO poll_votes(post_id,user_id,option_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [id, me.id, option]).catch((e) => { throw e.code === '23503' ? new AppError(400, 'bad_option') : e; });
+  return (await hydrate(me.id, [id]))[0];
+}
+export async function listComments(viewer: string, postId: string) {
+  await mustSee(viewer, postId);
+  return q(`SELECT c.id,c.parent_id,c.body,c.created_at,c.author_id=$1 AS mine,p.handle,p.name,p.avatar_id FROM comments c JOIN profiles p ON p.user_id=c.author_id
+    WHERE c.post_id=$2 AND c.hidden_at IS NULL AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=c.author_id) OR (b.blocker_id=c.author_id AND b.blocked_id=$1))
+    ORDER BY c.created_at LIMIT 500`, [viewer, postId]);
+}
+export async function addComment(me: Me, postId: string, body: string, parentId?: string) {
+  await rateLimit(`comment:${me.id}`, 120, 3600);
+  const p = await mustSee(me.id, postId);
+  const parent = parentId ? await one('SELECT id,author_id,parent_id FROM comments WHERE id=$1 AND post_id=$2', [parentId, postId]) : undefined;
+  if (parentId && !parent) throw new AppError(404, 'not_found');
+  // Two visual levels: replying to a reply joins the same thread.
+  const [c] = await q('INSERT INTO comments(post_id,author_id,body,parent_id) VALUES ($1,$2,$3,$4) RETURNING id', [postId, me.id, body, parent?.parent_id ?? parent?.id ?? null]);
+  if (parent) await notify(parent.author_id, me.id, 'reply', `/p/${postId}`);
+  if (parent?.author_id !== p.author_id) await notify(p.author_id, me.id, 'comment', `/p/${postId}`);
+  await mentions(me, body, `/p/${postId}`);
+  await reviewPublic('comment', c.id, me.id, body);
+}
+export async function deleteComment(me: Me, id: string) {
+  if (!(await q('DELETE FROM comments WHERE id=$1 AND author_id=$2 RETURNING id', [id, me.id])).length) throw new AppError(404, 'not_found');
+}

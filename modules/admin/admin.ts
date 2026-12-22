@@ -1,0 +1,44 @@
+import { z } from 'zod';
+import { AGENT_IDS } from '@nexusfera/agents/registry';
+import { DEFAULT_ROUTES, getSetting, setSetting } from '@nexusfera/core/model-router/config';
+import { engine, one, q } from '@nexusfera/database/client';
+import { providers } from '@nexusfera/integrations/registry';
+import { AppError, audit } from '@nexusfera/security/guard';
+import { DEFAULT_DAILY } from '../ai/quota';
+import type { Me } from '../auth/auth';
+
+export async function overview() {
+  const t = performance.now();
+  const totals = await one(`SELECT (SELECT count(*)::int FROM users) AS users,(SELECT count(*)::int FROM profiles WHERE last_seen_at>now()-interval '1 day') AS active_day,
+    (SELECT count(*)::int FROM posts WHERE created_at>now()-interval '1 day') AS posts_day,(SELECT count(*)::int FROM messages WHERE created_at>now()-interval '1 day') AS messages_day,
+    (SELECT count(*)::int FROM reports WHERE status='open') AS open_reports,(SELECT count(*)::int FROM appeals WHERE status='open') AS open_appeals,
+    (SELECT count(*)::int FROM audit_log WHERE event='login.failed' AND created_at>now()-interval '1 day') AS failed_logins`);
+  return {
+    totals, database: { engine: (await engine()).kind, latency_ms: Math.round(performance.now() - t) },
+    signups: await q(`SELECT d::date AS day,(SELECT count(*)::int FROM users WHERE created_at::date=d::date) AS n FROM generate_series(now()-interval '13 days',now(),'1 day') d ORDER BY 1`),
+    alerts: await q(`SELECT a.id,a.event,a.severity,a.detail,a.created_at,p.handle FROM audit_log a LEFT JOIN profiles p ON p.user_id=a.user_id WHERE a.severity<>'info' ORDER BY a.created_at DESC LIMIT 40`),
+  };
+}
+export async function aiStatus() {
+  return {
+    providers: Object.values(providers).map((p) => ({ id: p.id, label: p.label, configured: p.configured() })),
+    routes: await getSetting('ai.routes', DEFAULT_ROUTES), daily_limit: await getSetting('ai.daily_limit', DEFAULT_DAILY),
+    disabled_agents: await getSetting<string[]>('ai.disabled_agents', []), agents: AGENT_IDS,
+    usage: await q(`SELECT provider,model,count(*)::int AS calls,count(*) FILTER (WHERE NOT ok)::int AS failed,sum(input_tokens)::int AS input,sum(output_tokens)::int AS output,
+      sum(cost_usd)::float AS cost,bool_or(ok AND cost_usd IS NULL) AS cost_unknown,round(avg(latency_ms) FILTER (WHERE ok))::int AS latency FROM ai_usage WHERE created_at>now()-interval '30 days' GROUP BY 1,2 ORDER BY calls DESC`),
+    errors: await q('SELECT provider,model,purpose,error,created_at FROM ai_usage WHERE NOT ok ORDER BY created_at DESC LIMIT 10'),
+  };
+}
+const RouteList = z.array(z.object({ provider: z.string().refine((p) => p in providers, 'unknown provider'), model: z.string().trim().min(1).max(120) })).min(1).max(12);
+export const AiConfig = z.object({ routes: z.object({ fast: RouteList, deep: RouteList }), daily_limit: z.number().int().min(1).max(10000), disabled_agents: z.array(z.enum(AGENT_IDS as [string, ...string[]])).max(AGENT_IDS.length - 1) });
+export async function saveAi(me: Me, c: z.infer<typeof AiConfig>) {
+  await setSetting('ai.routes', c.routes); await setSetting('ai.daily_limit', c.daily_limit); await setSetting('ai.disabled_agents', c.disabled_agents);
+  await audit('admin.ai_config', { userId: me.id, severity: 'warning' });
+}
+export const listUsers = (text: string) => q(
+  `SELECT u.id,u.email,u.role,u.status,u.suspended_until,u.created_at,p.handle,p.name,p.last_seen_at FROM users u JOIN profiles p ON p.user_id=u.id WHERE $1='' OR p.handle ILIKE '%'||$1||'%' OR p.name ILIKE '%'||$1||'%' OR lower(u.email)=lower($1) ORDER BY u.created_at DESC LIMIT 60`, [text.replace(/[\\%_]/g, '\\$&')]);
+export async function setRole(me: Me, id: string, role: string) {
+  if (id === me.id) throw new AppError(400, 'own_role');
+  if (!(await q('UPDATE users SET role=$2 WHERE id=$1 RETURNING id', [id, role])).length) throw new AppError(404, 'not_found');
+  await audit('admin.role', { userId: me.id, severity: 'warning', detail: { target: id, role } });
+}

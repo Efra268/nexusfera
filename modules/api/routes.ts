@@ -1,0 +1,193 @@
+import { z } from 'zod';
+import { AGENT_IDS, type AgentId } from '@nexusfera/agents/registry';
+import { TOPICS } from '@nexusfera/core/lexicon';
+import { aiAvailable } from '@nexusfera/core/model-router/config';
+import { AiUnavailable } from '@nexusfera/core/model-router/router';
+import { one } from '@nexusfera/database/client';
+import { AppError, rateLimit } from '@nexusfera/security/guard';
+import * as admin from '../admin/admin';
+import * as ai from '../ai/assistant';
+import * as auth from '../auth/auth';
+import * as com from '../communities/communities';
+import * as edu from '../education/education';
+import * as msg from '../messaging/messaging';
+import { LIMITS, saveMedia, serveMedia } from '../multimedia/media';
+import * as news from '../news/news';
+import * as safety from '../safety/safety';
+import * as feed from '../social-network/feed';
+import { badges, listNotifications } from '../social-network/notifications';
+import * as people from '../social-network/people';
+import * as posts from '../social-network/posts';
+
+type Ctx<B> = { me: auth.Me; body: B; p: Record<string, string>; query: URLSearchParams; req: Request; token: string; ip: string };
+type Access = 'public' | 'restricted' | 'user' | 'moderator' | 'admin'; // restricted = also open to suspended accounts
+type Route = { method: string; path: string; access: Access; schema?: z.ZodType; about: string; run: (c: Ctx<any>) => Promise<unknown> };
+export const ROUTES: Route[] = [];
+function route<S extends z.ZodType = z.ZodType<undefined>>(def: string, access: Access, about: string, schema: S | null, run: (c: Ctx<z.infer<S>>) => Promise<unknown>) {
+  const [method, path] = def.split(' ');
+  ROUTES.push({ method, path, access, about, schema: schema ?? undefined, run });
+}
+const id = z.uuid();
+const line = (max: number, min = 0) => z.string().trim().min(min).max(max);
+const topic = z.enum(TOPICS);
+const locale = z.enum(['es', 'en', 'fr']);
+const password = z.string().min(10).max(200);
+const handle = z.string().toLowerCase().regex(/^[a-z0-9_]{3,24}$/);
+const pct = z.number().int().min(0).max(100);
+const withCookie = (token: string) => new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json', 'set-cookie': cookie(token, auth.SESSION_DAYS * 86400) } });
+const secure = () => (process.env.APP_URL ?? '').startsWith('https://');
+export const COOKIE = 'nx_session';
+const cookie = (v: string, age: number) => `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure() ? '; Secure' : ''}`;
+const ua = (r: Request) => r.headers.get('user-agent') ?? '';
+
+// Accounts
+route('POST /auth/signup', 'public', 'Create an account and sign in', z.object({ email: z.email().max(200), password, name: line(60, 1), handle, birthdate: z.iso.date(), locale, interests: z.array(topic).max(15), terms: z.literal(true) }), async (c) => withCookie(await auth.signup(c.body, ua(c.req), c.ip)));
+route('POST /auth/login', 'public', 'Sign in', z.object({ email: z.string().max(200), password: z.string().max(200) }), async (c) => withCookie(await auth.login(c.body.email, c.body.password, ua(c.req), c.ip)));
+route('POST /auth/logout', 'restricted', 'Sign out', null, async (c) => { await auth.logout(c.token); return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'set-cookie': cookie('', 0) } }); });
+route('GET /me', 'restricted', 'Own profile, unread counts and AI availability', null, async (c) => ({ me: c.me, badges: await badges(c.me.id), ai: await aiAvailable() }));
+route('PATCH /me', 'user', 'Edit own profile and privacy', z.object({ name: line(60, 1), bio: line(300), country: line(60), locale, interests: z.array(topic).max(15), show_presence: z.boolean(), read_receipts: z.boolean(), avatar_id: id.nullable() }).partial(), (c) => people.updateProfile(c.me, c.body));
+route('POST /me/password', 'user', 'Change password and sign out other devices', z.object({ current: z.string().max(200), next: password }), (c) => auth.changePassword(c.me, c.body.current, c.body.next, c.token));
+route('POST /me/delete', 'restricted', 'Delete the account and everything in it', z.object({ password: z.string().max(200) }), (c) => auth.deleteAccount(c.me, c.body.password));
+route('GET /me/export', 'restricted', 'Download own data', null, async (c) => new Response(JSON.stringify(await auth.exportData(c.me), null, 2), { headers: { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="nexusfera-data.json"' } }));
+route('GET /me/standing', 'restricted', 'Moderation decisions about me and my appeals', null, (c) => safety.myStanding(c.me));
+route('POST /me/appeals', 'restricted', 'Appeal a decision', z.object({ body: line(2000, 10) }), (c) => safety.appeal(c.me, c.body.body));
+route('GET /notifications', 'user', 'Notifications; marks them as read', null, (c) => listNotifications(c.me.id));
+
+// Feed and posts
+route('GET /feed', 'user', 'Feed. mode=for-you|following|latest|discover, cursor', null, (c) => feed.feed(c.me, z.enum(['for-you', 'following', 'latest', 'discover']).catch('for-you').parse(c.query.get('mode')), c.query.get('cursor') ?? undefined));
+route('GET /feed/preferences', 'user', 'Recommendation settings', null, (c) => feed.getPrefs(c.me.id));
+route('PUT /feed/preferences', 'user', 'Change recommendation settings', z.object({ personalized: z.boolean(), diversity: pct, freshness: pct, learning: pct, muted_topics: z.array(topic).max(15) }), (c) => feed.setPrefs(c.me.id, c.body));
+route('POST /feed/signals', 'user', 'Reading activity used to rank the feed', z.object({ items: z.array(z.object({ id, ms: z.number().int().min(0).max(3_600_000) })).max(100) }), (c) => feed.recordSignals(c.me.id, c.body.items));
+route('GET /sidebar', 'user', 'Trending tags and people to follow', null, async (c) => ({ trending: await feed.trending(c.me.id), people: await people.suggestions(c.me) }));
+route('GET /search', 'user', 'Search posts, people and communities. q', null, async (c) => { const t = (c.query.get('q') ?? '').trim().slice(0, 100); return t.length < 2 ? { posts: [], people: [], communities: [] } : feed.search(c.me.id, t); });
+route('GET /tags/:tag', 'user', 'Posts with a hashtag', null, (c) => feed.postsByTag(c.me.id, c.p.tag.toLowerCase()));
+route('GET /saved', 'user', 'Saved posts', null, (c) => feed.savedPosts(c.me.id));
+route('GET /videos', 'user', 'Posts with video', null, (c) => feed.videoPosts(c.me.id));
+route('POST /posts', 'user', 'Publish, quote or repost', z.object({ body: line(5000).default(''), topic: topic.optional(), media: z.array(id).max(4).default([]), poll: z.array(line(80, 1)).max(6).refine((p) => p.length !== 1, 'at least two options').default([]), communitySlug: line(40).optional(), repostOf: id.optional() }), (c) => posts.createPost(c.me, c.body));
+route('GET /posts/:id', 'user', 'One post with comments', null, async (c) => ({ post: await posts.getPost(c.me.id, c.p.id), comments: await posts.listComments(c.me.id, c.p.id) }));
+route('DELETE /posts/:id', 'user', 'Delete own post (or as community staff)', null, (c) => posts.deletePost(c.me, c.p.id));
+route('PUT /posts/:id/reaction', 'user', 'React; null removes the reaction', z.object({ kind: z.enum(['like', 'insight', 'love', 'laugh', 'disagree']).nullable() }), (c) => posts.react(c.me, c.p.id, c.body.kind));
+route('PUT /posts/:id/saved', 'user', 'Save or unsave', z.object({ on: z.boolean() }), (c) => posts.bookmark(c.me, c.p.id, c.body.on));
+route('POST /posts/:id/vote', 'user', 'Vote in a poll', z.object({ option: id }), (c) => posts.vote(c.me, c.p.id, c.body.option));
+route('POST /posts/:id/not-interested', 'user', 'Show less like this', null, (c) => feed.notInterested(c.me.id, c.p.id));
+route('POST /posts/:id/comments', 'user', 'Comment or reply', z.object({ body: line(2000, 1), parentId: id.optional() }), (c) => posts.addComment(c.me, c.p.id, c.body.body, c.body.parentId));
+route('DELETE /comments/:id', 'user', 'Delete own comment', null, (c) => posts.deleteComment(c.me, c.p.id));
+route('POST /media', 'user', 'Upload one image or video as the raw request body', null, async (c) => {
+  if (Number(c.req.headers.get('content-length') ?? 0) > LIMITS.video) throw new AppError(413, 'file_too_big');
+  const chunks: Uint8Array[] = []; let n = 0;
+  for await (const part of (c.req.body ?? []) as any as AsyncIterable<Uint8Array>) { n += part.length; if (n > LIMITS.video) throw new AppError(413, 'file_too_big'); chunks.push(part); }
+  return saveMedia(c.me.id, Buffer.concat(chunks));
+});
+route('GET /media/:id', 'user', 'Image or video, with the permissions of where it was shared', null, (c) => serveMedia(c.me.id, c.p.id, c.req.headers.get('range')));
+
+// People
+route('GET /users/:handle', 'user', 'Profile and posts', null, async (c) => { const profile = await people.profile(c.me.id, c.p.handle); return { profile, posts: await feed.postsByAuthor(c.me.id, profile.id) }; });
+route('PUT /users/:id/follow', 'user', 'Follow or unfollow', z.object({ on: z.boolean() }), (c) => people.follow(c.me, c.p.id, c.body.on));
+route('PUT /users/:id/block', 'user', 'Block or unblock', z.object({ on: z.boolean() }), (c) => people.block(c.me, c.p.id, c.body.on));
+route('POST /reports', 'user', 'Report content or a person', z.object({ kind: z.enum(['post', 'comment', 'message', 'user']), id, reason: z.enum(safety.REASONS), details: line(1000).default('') }), (c) => safety.report(c.me, c.body));
+
+// Messaging
+route('GET /conversations', 'user', 'My conversations', null, (c) => msg.listConversations(c.me));
+route('POST /conversations', 'user', 'Start a direct chat, group or public channel', z.object({ kind: z.enum(['direct', 'group', 'channel']), title: line(80).default(''), members: z.array(id).max(100).default([]) }), async (c) => ({ id: await msg.startConversation(c.me, c.body) }));
+route('GET /channels', 'user', 'Public channels', null, (c) => msg.listChannels(c.me));
+route('POST /channels/:id/join', 'user', 'Join a public channel', null, (c) => msg.joinChannel(c.me, c.p.id));
+route('GET /conversations/:id', 'user', 'Messages; after=ISO date returns only newer ones', null, (c) => msg.openConversation(c.me, c.p.id, z.iso.datetime().optional().catch(undefined).parse(c.query.get('after') ?? undefined)));
+route('POST /conversations/:id/messages', 'user', 'Send a message', z.object({ body: line(4000).default(''), mediaId: id.optional() }), (c) => msg.sendMessage(c.me, c.p.id, c.body.body, c.body.mediaId));
+route('DELETE /conversations/:id', 'user', 'Leave a conversation', null, (c) => msg.leaveConversation(c.me, c.p.id));
+
+// Communities
+route('GET /communities', 'user', 'Communities', null, (c) => com.listCommunities(c.me));
+route('POST /communities', 'user', 'Create a community', z.object({ name: line(60, 3), description: line(500), topic, isPrivate: z.boolean() }), async (c) => ({ slug: await com.createCommunity(c.me, c.body) }));
+route('GET /communities/:slug', 'user', 'Community and its posts', null, async (c) => { const community = await com.getCommunity(c.me, c.p.slug); return { community, posts: community.can_read ? await feed.postsByCommunity(c.me.id, community.id) : [] }; });
+route('GET /communities/:slug/members', 'user', 'Members', null, (c) => com.communityMembers(c.me, c.p.slug));
+route('POST /communities/:slug/join', 'user', 'Join, or ask to join if private', null, async (c) => ({ role: await com.joinCommunity(c.me, c.p.slug) }));
+route('POST /communities/:slug/leave', 'user', 'Leave', null, (c) => com.leaveCommunity(c.me, c.p.slug));
+route('PUT /communities/:slug/members/:id', 'user', 'Accept, promote or remove (null) a member', z.object({ role: z.enum(['member', 'moderator']).nullable() }), (c) => com.setMember(c.me, c.p.slug, c.p.id, c.body.role));
+
+// AI, learning and news
+route('POST /ai/chat', 'user', 'Ask Nexus. Streams one JSON event per line', z.object({ text: line(8000, 1), conversationId: id.optional(), about: z.object({ kind: z.enum(['post', 'article']), id }).optional(), agents: z.array(z.enum(AGENT_IDS as [AgentId, ...AgentId[]])).max(3).optional() }), async (c) => {
+  const stop = new AbortController();
+  c.req.signal.addEventListener('abort', () => stop.abort());
+  const events = await ai.chat(c.me, c.body, stop.signal);
+  const enc = new TextEncoder();
+  return new Response(new ReadableStream({
+    async start(ctl) {
+      try { for await (const e of events) { if (stop.signal.aborted) break; ctl.enqueue(enc.encode(JSON.stringify(e) + '\n')); } }
+      catch (e) { console.error('[chat]', e); if (!stop.signal.aborted) ctl.enqueue(enc.encode('{"type":"error","code":"ai_interrupted"}\n')); }
+      try { ctl.close(); } catch { /* reader already gone */ }
+    },
+    cancel() { stop.abort(); },
+  }), { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' } });
+});
+route('GET /ai/chats', 'user', 'My conversations with Nexus', null, (c) => ai.listChats(c.me));
+route('GET /ai/chats/:id', 'user', 'One conversation', null, (c) => ai.openChat(c.me, c.p.id));
+route('POST /ai/rewrite', 'user', 'Improve, shorten, tag or translate a text', z.object({ text: line(5000, 1), mode: z.enum(['improve', 'shorten', 'hashtags', 'es', 'en', 'fr']) }), async (c) => ({ text: await ai.rewrite(c.me, c.body.text, c.body.mode) }));
+route('POST /posts/:id/translate', 'user', 'Translate a post', z.object({ to: locale }), async (c) => ({ text: await ai.translatePost(c.me, c.p.id, c.body.to) }));
+route('GET /learn', 'user', 'Learning progress', null, (c) => edu.progress(c.me));
+route('POST /learn/quizzes', 'user', 'Generate exercises', z.object({ subject: topic, topic: line(200, 2), level: z.enum(['basic', 'intermediate', 'advanced']) }), (c) => edu.createQuiz(c.me, c.body));
+route('GET /learn/quizzes/:id', 'user', 'Open exercises', null, (c) => edu.getQuiz(c.me, c.p.id));
+route('POST /learn/quizzes/:id', 'user', 'Submit answers and get the correction', z.object({ answers: z.array(z.number().int().min(0).max(3)).max(10) }), (c) => edu.submitQuiz(c.me, c.p.id, c.body.answers));
+route('GET /news', 'user', 'Headlines. lang, category', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category'))));
+route('GET /news/:id/compare', 'user', 'Similar articles from other publishers', null, (c) => news.compare(c.p.id));
+
+// Moderation and administration
+route('GET /mod/reports', 'moderator', 'Report queue. status', null, (c) => safety.queue(z.enum(['open', 'actioned', 'dismissed']).catch('open').parse(c.query.get('status'))));
+route('POST /mod/reports/:id', 'moderator', 'Decide a report', z.object({ action: z.enum(['dismiss', 'hide_content', 'suspend', 'ban']), note: line(1000).default(''), days: z.number().int().min(1).max(365).default(7) }), (c) => safety.resolveReport(c.me, c.p.id, c.body.action, c.body.note, c.body.days));
+route('GET /mod/appeals', 'moderator', 'Open appeals', null, () => safety.openAppeals());
+route('POST /mod/appeals/:id', 'moderator', 'Decide an appeal', z.object({ accept: z.boolean() }), (c) => safety.resolveAppeal(c.me, c.p.id, c.body.accept));
+route('GET /admin/overview', 'admin', 'Totals, health and security alerts', null, () => admin.overview());
+route('GET /admin/users', 'admin', 'Find people. q', null, (c) => admin.listUsers((c.query.get('q') ?? '').trim().slice(0, 100)));
+route('PUT /admin/users/:id/role', 'admin', 'Change role', z.object({ role: z.enum(['user', 'moderator', 'admin']) }), (c) => admin.setRole(c.me, c.p.id, c.body.role));
+route('POST /admin/users/:id/sanction', 'admin', 'Suspend, ban or reinstate', z.object({ action: z.enum(['suspend', 'ban', 'reinstate']), note: line(1000, 1), days: z.number().int().min(1).max(365).default(7) }), (c) => safety.sanctionUser(c.me, c.p.id, c.body.action, c.body.note, c.body.days));
+route('GET /admin/ai', 'admin', 'Providers, routing, usage and cost', null, () => admin.aiStatus());
+route('PUT /admin/ai', 'admin', 'Change model routing, limits and agents', admin.AiConfig, (c) => admin.saveAi(c.me, c.body));
+
+const compiled = ROUTES.map((r) => ({ ...r, parts: r.path.slice(1).split('/') }));
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data ?? { ok: true }), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+export const readToken = (cookies: string | null) => cookies?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`))?.[1] ?? '';
+const clientIp = (r: Request) => (process.env.TRUST_PROXY === '1' ? r.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() : null) ?? '';
+
+/** Every API request passes here: origin check, session, role, limits, validation, errors. */
+export async function handleApi(req: Request): Promise<Response> {
+  try {
+    const url = new URL(req.url);
+    const parts = url.pathname.replace(/^\/api\//, '').split('/').map(decodeURIComponent);
+    const p: Record<string, string> = {};
+    const r = compiled.find((r) => r.method === req.method && r.parts.length === parts.length && r.parts.every((s, i) => (s[0] === ':' ? ((p[s.slice(1)] = parts[i]), true) : s === parts[i])));
+    if (!r) throw new AppError(404, 'not_found');
+    // CSRF: browsers always attach Origin to cross-site writes, and it must be ours.
+    if (req.method !== 'GET') {
+      const origin = req.headers.get('origin'), host = process.env.APP_URL ? new URL(process.env.APP_URL).host : req.headers.get('host') ?? url.host;
+      if (!origin || !URL.canParse(origin) || new URL(origin).host !== host) throw new AppError(403, 'bad_origin');
+    }
+    if (p.id && !id.safeParse(p.id).success) throw new AppError(404, 'not_found');
+    const token = readToken(req.headers.get('cookie')), ip = clientIp(req);
+    let me: auth.Me | null = null;
+    if (r.access !== 'public') {
+      me = await auth.userByToken(token);
+      if (!me) throw new AppError(401, 'sign_in');
+      if (me.status !== 'active' && r.access !== 'restricted') throw new AppError(403, me.status);
+      if ((r.access === 'moderator' && me.role === 'user') || (r.access === 'admin' && me.role !== 'admin')) throw new AppError(403, 'forbidden');
+      if (req.method !== 'GET') await rateLimit(`write:${me.id}`, 240, 60);
+    }
+    let body: unknown;
+    if (r.schema) {
+      const raw = await req.text();
+      if (raw.length > 100_000) throw new AppError(413, 'too_big');
+      let data: unknown;
+      try { data = JSON.parse(raw); } catch { throw new AppError(400, 'bad_json'); }
+      const v = r.schema.safeParse(data);
+      if (!v.success) return json({ error: 'invalid', fields: v.error.issues.map((i) => i.path.join('.')) }, 400);
+      body = v.data;
+    }
+    const out = await r.run({ me: me!, body, p, query: url.searchParams, req, token, ip });
+    return out instanceof Response ? out : json(out);
+  } catch (e) {
+    if (e instanceof AppError) return json({ error: e.code }, e.status);
+    if (e instanceof AiUnavailable) return json({ error: `ai_${e.reason}` }, 503);
+    if (e instanceof URIError) return json({ error: 'not_found' }, 404);
+    console.error('[api]', req.method, new URL(req.url).pathname, e);
+    return json({ error: 'server' }, 500);
+  }
+}
+export const health = async () => { await one('SELECT 1 AS ok'); return json({ ok: true }); };

@@ -1,0 +1,120 @@
+import { one, q, toVector } from '@nexusfera/database/client';
+import { LEARNING_TOPICS } from '@nexusfera/core/lexicon';
+import { hydrate, VISIBLE, type Post } from './posts';
+
+export type Prefs = { personalized: boolean; diversity: number; freshness: number; learning: number; muted_topics: string[] };
+export const DEFAULT_PREFS: Prefs = { personalized: true, diversity: 50, freshness: 50, learning: 50, muted_topics: [] };
+export const getPrefs = async (userId: string): Promise<Prefs> =>
+  (await one<Prefs>('SELECT personalized,diversity,freshness,learning,muted_topics FROM feed_preferences WHERE user_id=$1', [userId])) ?? DEFAULT_PREFS;
+export const setPrefs = (userId: string, p: Prefs) => q(
+  `INSERT INTO feed_preferences VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (user_id) DO UPDATE SET personalized=$2,diversity=$3,freshness=$4,learning=$5,muted_topics=$6`,
+  [userId, p.personalized, p.diversity, p.freshness, p.learning, p.muted_topics]);
+
+/** What the person likes, as one vector: a weighted mean of the posts they acted on. Same embedding model only. */
+export async function tasteVector(userId: string): Promise<{ model: string; vector: number[] } | null> {
+  const rows = await q(
+    `WITH s AS (
+       SELECT post_id, CASE kind WHEN 'disagree' THEN 0.5 ELSE 2 END AS w, created_at AS at FROM reactions WHERE user_id=$1
+       UNION ALL SELECT post_id, 3, created_at FROM bookmarks WHERE user_id=$1
+       UNION ALL SELECT post_id, 2, created_at FROM comments WHERE author_id=$1
+       UNION ALL SELECT id, 1.5, created_at FROM posts WHERE author_id=$1
+       UNION ALL SELECT post_id, CASE WHEN not_interested THEN -3 ELSE 1 END, updated_at FROM post_signals WHERE user_id=$1 AND (not_interested OR read_ms>5000))
+     SELECT p.embedding::text AS e, p.embedding_model AS m, sum(s.w)::float AS w, max(s.at) AS at FROM s JOIN posts p ON p.id=s.post_id
+     WHERE p.embedding IS NOT NULL GROUP BY p.id ORDER BY at DESC LIMIT 80`, [userId]);
+  if (!rows.length) return null;
+  const model = rows[0].m;
+  const v: number[] = [];
+  for (const r of rows) if (r.m === model) (JSON.parse(r.e) as number[]).forEach((x, i) => { v[i] = (v[i] ?? 0) + x * r.w; });
+  return Math.hypot(...v) > 1e-6 ? { model, vector: v } : null;
+}
+export type Candidate = { id: string; author_id: string; topic: string; similarity: number; age_h: number; engagement: number; followed: boolean; interest: boolean; seen: number };
+type Scored = Candidate & { score: number; reason: Post['reason'] };
+
+/** Pure scoring, so the weights can be read and tested. Engagement is capped: popularity alone never wins. */
+export function scoreCandidate(c: Candidate, p: Prefs, mode: 'for-you' | 'discover'): Scored {
+  const quality = Math.min(1, Math.log1p(c.engagement) / Math.log(40));
+  const fresh = Math.exp(-c.age_h / (120 - p.freshness));
+  const learn = (LEARNING_TOPICS as string[]).includes(c.topic) ? p.learning / 100 : 0;
+  const parts: [string, number][] = mode === 'discover'
+    ? [['discover', c.interest ? 0 : 0.8], ['popular', quality * 0.8], ['fresh', fresh * 0.5], ['learning', learn * 0.4]]
+    : [['following', c.followed ? 0.7 : 0], ['interest', c.interest ? 0.6 : 0], ['similar', Math.max(0, c.similarity) * 1.4], ['learning', learn * 0.5], ['popular', quality * 0.45], ['fresh', fresh * (0.4 + p.freshness / 125)]];
+  const score = parts.reduce((s, [, v]) => s + v, 0) - Math.min(0.9, c.seen * 0.3);
+  // Freshness helps every new post, so it is the explanation only when nothing more specific applies.
+  const best = parts.filter(([k, v]) => k !== 'fresh' && v > 0.15).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'fresh';
+  return { ...c, score, reason: { code: best, topic: c.topic } };
+}
+/** Greedy re-ranking: each repeat of an author or topic costs more, scaled by the person's diversity setting. */
+export function diversify<T extends Scored>(items: T[], diversity: number, n: number): T[] {
+  const pool = [...items], out: T[] = [], authors = new Map<string, number>(), topics = new Map<string, number>();
+  while (out.length < n && pool.length) {
+    let best = 0, bestScore = -Infinity;
+    pool.forEach((c, i) => {
+      const s = c.score - (0.1 + diversity / 250) * (authors.get(c.author_id) ?? 0) - (diversity / 500) * (topics.get(c.topic) ?? 0);
+      if (s > bestScore) { bestScore = s; best = i; }
+    });
+    const [c] = pool.splice(best, 1);
+    authors.set(c.author_id, (authors.get(c.author_id) ?? 0) + 1);
+    topics.set(c.topic, (topics.get(c.topic) ?? 0) + 1);
+    out.push(c);
+  }
+  return out;
+}
+const PAGE = 20;
+export type FeedMode = 'for-you' | 'following' | 'latest' | 'discover';
+/** `cursor` is a timestamp in chronological modes and an offset in ranked modes. */
+export async function feed(me: { id: string; interests: string[] }, mode: FeedMode, cursor?: string): Promise<{ posts: Post[]; next: string | null }> {
+  const prefs = await getPrefs(me.id);
+  if (mode === 'for-you' && !prefs.personalized) mode = 'latest';
+  if (mode === 'latest' || mode === 'following') {
+    const rows = await q(
+      `SELECT p.id,p.created_at FROM posts p WHERE ${VISIBLE} AND p.created_at < $2
+       ${mode === 'following' ? 'AND (p.author_id=$1 OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id) OR EXISTS (SELECT 1 FROM community_members m WHERE m.community_id=p.community_id AND m.user_id=$1))' : 'AND p.topic<>ALL($3::text[])'}
+       ORDER BY p.created_at DESC LIMIT ${PAGE}`, [me.id, cursor ?? 'infinity', ...(mode === 'latest' ? [prefs.muted_topics] : [])]);
+    return { posts: await hydrate(me.id, rows.map((r) => r.id)), next: rows.length === PAGE ? rows.at(-1)!.created_at : null };
+  }
+  const offset = Math.max(0, Number(cursor) || 0);
+  const taste = mode === 'for-you' ? await tasteVector(me.id) : null;
+  const rows = await q<Candidate>(
+    `SELECT p.id,p.author_id,p.topic,
+       ${taste ? `COALESCE(CASE WHEN p.embedding_model=$4 THEN 1-(p.embedding <=> $5::vector) END,0)::float` : '0'} AS similarity,
+       (extract(epoch FROM now()-p.created_at)/3600)::float AS age_h,
+       ((SELECT count(*) FROM reactions r WHERE r.post_id=p.id)+2*(SELECT count(*) FROM comments k WHERE k.post_id=p.id)+3*(SELECT count(*) FROM bookmarks b WHERE b.post_id=p.id))::int AS engagement,
+       EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id) AS followed,
+       p.topic=ANY($2::text[]) AS interest,
+       COALESCE((SELECT views FROM post_signals s WHERE s.user_id=$1 AND s.post_id=p.id),0) AS seen
+     FROM posts p WHERE ${VISIBLE} AND p.author_id<>$1 AND p.topic<>ALL($3::text[])
+       AND NOT EXISTS (SELECT 1 FROM post_signals s WHERE s.user_id=$1 AND s.post_id=p.id AND s.not_interested)
+       ${mode === 'discover' ? 'AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id)' : ''}
+     ORDER BY p.created_at DESC LIMIT 500`, [me.id, me.interests, prefs.muted_topics, ...(taste ? [taste.model, toVector(taste.vector)] : [])]);
+  const ranked = diversify(rows.map((c) => scoreCandidate(c, prefs, mode as any)), prefs.diversity, offset + PAGE).slice(offset);
+  const why = new Map(ranked.map((r) => [r.id, r.reason]));
+  const posts = (await hydrate(me.id, ranked.map((r) => r.id))).map((p) => ({ ...p, reason: why.get(p.id) }));
+  return { posts, next: offset + PAGE < rows.length ? String(offset + PAGE) : null };
+}
+export async function recordSignals(userId: string, items: { id: string; ms: number }[]) {
+  if (!items.length) return;
+  await q(`INSERT INTO post_signals(user_id,post_id,views,read_ms) SELECT $1,p.id,1,LEAST(x.ms,600000) FROM (SELECT DISTINCT ON (id) id, ms FROM unnest($2::uuid[],$3::int[]) AS t(id,ms) ORDER BY id, ms DESC) x JOIN posts p ON p.id=x.id
+    ON CONFLICT (user_id,post_id) DO UPDATE SET views=post_signals.views+1, read_ms=LEAST(post_signals.read_ms+EXCLUDED.read_ms,3600000), updated_at=now()`, [userId, items.map((i) => i.id), items.map((i) => i.ms)]);
+}
+export const notInterested = (userId: string, postId: string) => q(`INSERT INTO post_signals(user_id,post_id,not_interested) VALUES ($1,$2,true) ON CONFLICT (user_id,post_id) DO UPDATE SET not_interested=true, updated_at=now()`, [userId, postId]);
+
+export const trending = (viewer: string) => q(
+  `SELECT tag, count(DISTINCT p.author_id)::int AS people, count(*)::int AS posts FROM posts p, unnest(p.tags) AS tag
+   WHERE ${VISIBLE} AND p.created_at>now()-interval '7 days' GROUP BY tag ORDER BY people DESC, posts DESC, tag LIMIT 8`, [viewer]);
+const ids = async (viewer: string, where: string, params: unknown[], order = 'p.created_at DESC', join = '') =>
+  hydrate(viewer, (await q(`SELECT p.id FROM posts p ${join} WHERE ${VISIBLE} AND ${where} ORDER BY ${order} LIMIT 50`, [viewer, ...params])).map((r) => r.id));
+export const postsByAuthor = (v: string, author: string) => ids(v, 'p.author_id=$2', [author]);
+export const postsByCommunity = (v: string, community: string) => ids(v, 'p.community_id=$2', [community]);
+export const postsByTag = (v: string, tag: string) => ids(v, '$2=ANY(p.tags)', [tag]);
+export const savedPosts = (v: string) => ids(v, 'bk.user_id=$1', [], 'bk.created_at DESC', 'JOIN bookmarks bk ON bk.post_id=p.id');
+export const videoPosts = (v: string) => ids(v, `EXISTS (SELECT 1 FROM post_media pm JOIN media m ON m.id=pm.media_id WHERE pm.post_id=p.id AND m.kind='video')`, []);
+export async function search(viewer: string, text: string) {
+  const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+  const [posts, people, communities] = await Promise.all([
+    ids(viewer, `(to_tsvector('simple',p.body) @@ plainto_tsquery('simple',$2) OR p.body ILIKE $3)`, [text, like]),
+    q(`SELECT p.user_id AS id,p.handle,p.name,p.bio,p.avatar_id FROM profiles p JOIN users u ON u.id=p.user_id WHERE u.status='active' AND (p.handle ILIKE $2 OR p.name ILIKE $2)
+       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id=p.user_id AND b.blocked_id=$1) ORDER BY p.handle LIMIT 20`, [viewer, like]),
+    q('SELECT slug,name,description FROM communities WHERE NOT is_private AND (name ILIKE $1 OR description ILIKE $1) LIMIT 20', [like]),
+  ]);
+  return { posts, people, communities };
+}

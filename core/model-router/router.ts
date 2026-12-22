@@ -1,0 +1,83 @@
+import { q } from '@nexusfera/database/client';
+import { providers } from '@nexusfera/integrations/registry';
+import { ProviderError, type ChatMessage } from '@nexusfera/integrations/types';
+import { costOf, routesFor, type Tier } from './config';
+
+export type AiCall = {
+  tier: Tier; system: string; messages: ChatMessage[]; maxTokens?: number;
+  purpose: string; userId?: string | null; runId?: string | null; signal?: AbortSignal;
+};
+export class AiUnavailable extends Error { constructor(public reason: 'not_configured' | 'all_failed') { super(reason); } }
+export const tuning = { firstTokenMs: 30_000, idleMs: 30_000, backoffMs: 600, cooldownMs: 60_000 };
+const cooling = new Map<string, number>();
+export const resetCooldowns = () => cooling.clear();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Streams text from the first route that answers. A failure before any text has been
+ * shown moves on to the next route; after that it surfaces, because a second model
+ * cannot continue another model's sentence.
+ */
+export async function* streamAi(call: AiCall): AsyncGenerator<string, { model: string; truncated: boolean }> {
+  const all = await routesFor(call.tier);
+  if (!all.length) throw new AiUnavailable('not_configured');
+  const now = Date.now();
+  const id = (r: { provider: string; model: string }) => `${r.provider}/${r.model}`;
+  const ready = all.filter((r) => (cooling.get(id(r)) ?? 0) < now);
+  for (const route of ready.length ? ready : all) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const abort = new AbortController();
+      const stop = () => abort.abort(new Error('cancelled'));
+      if (call.signal?.aborted) throw new Error('cancelled');
+      call.signal?.addEventListener('abort', stop, { once: true });
+      let timer = setTimeout(() => abort.abort(new Error('timeout')), tuning.firstTokenMs);
+      const t0 = Date.now();
+      const usage = { input: 0, output: 0 };
+      let started = false, truncated = false, finished = false, error: any = null;
+      try {
+        for await (const c of providers[route.provider].stream({ model: route.model, system: call.system, messages: call.messages, maxTokens: call.maxTokens ?? 8000, signal: abort.signal })) {
+          clearTimeout(timer);
+          timer = setTimeout(() => abort.abort(new Error('timeout')), tuning.idleMs);
+          if (c.usage) Object.assign(usage, c.usage);
+          if (c.truncated) truncated = true;
+          if (c.text) { started = true; yield c.text; }
+        }
+        if (!started) throw new ProviderError(route.provider, 502, 'empty answer');
+        finished = true;
+        return { model: id(route), truncated };
+      } catch (e) {
+        error = abort.signal.aborted ? abort.signal.reason : e;
+      } finally {
+        clearTimeout(timer);
+        call.signal?.removeEventListener('abort', stop);
+        if (!finished) abort.abort(new Error('cancelled')); // also closes the upstream request if the reader left early
+        await q(`INSERT INTO ai_usage(user_id,run_id,purpose,provider,model,input_tokens,output_tokens,cost_usd,latency_ms,ok,error) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+          [call.userId ?? null, call.runId ?? null, call.purpose, route.provider, route.model, usage.input, usage.output,
+            costOf(route.model, usage.input, usage.output), Date.now() - t0, finished, finished ? null : String(error?.message ?? 'cancelled').slice(0, 300)])
+          .catch((e) => console.error('[ai_usage]', e.message));
+      }
+      if (call.signal?.aborted) throw new Error('cancelled');
+      if (started) throw error;
+      const retry = error instanceof ProviderError && error.retryable && error.status !== 429;
+      if (retry && attempt === 0) { await sleep(tuning.backoffMs); continue; }
+      cooling.set(id(route), Date.now() + tuning.cooldownMs);
+      break;
+    }
+  }
+  throw new AiUnavailable('all_failed');
+}
+export async function askAi(call: AiCall): Promise<{ text: string; model: string; truncated: boolean }> {
+  const it = streamAi(call);
+  let text = '';
+  for (;;) {
+    const s = await it.next();
+    if (s.done) return { text: text.trim(), ...s.value };
+    text += s.value;
+  }
+}
+/** Models wrap JSON in prose or fences; take the outermost object. */
+export function extractJson(text: string): unknown {
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error('no json');
+  return JSON.parse(text.slice(a, b + 1));
+}

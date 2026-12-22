@@ -1,0 +1,14 @@
+import { anthropic } from './anthropic/adapter';
+import { gemini } from './google-gemini/adapter';
+import { openAICompatible } from './openai-compatible/adapter';
+import type { ChatProvider } from './types';
+
+const env = process.env;
+export const providers: Record<string, ChatProvider> = {
+  openai: openAICompatible({ id: 'openai', label: 'OpenAI', baseUrl: () => 'https://api.openai.com/v1', key: () => env.OPENAI_API_KEY, tokenParam: 'max_completion_tokens' }),
+  xai: openAICompatible({ id: 'xai', label: 'xAI Grok', baseUrl: () => 'https://api.x.ai/v1', key: () => env.XAI_API_KEY }),
+  anthropic,
+  gemini,
+  openrouter: openAICompatible({ id: 'openrouter', label: 'OpenRouter', baseUrl: () => 'https://openrouter.ai/api/v1', key: () => env.OPENROUTER_API_KEY }),
+  open: openAICompatible({ id: 'open', label: 'Open models (self-hosted)', baseUrl: () => env.OPEN_MODELS_BASE_URL, key: () => env.OPEN_MODELS_API_KEY, keyless: true }),
+};

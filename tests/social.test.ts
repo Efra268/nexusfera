@@ -1,0 +1,97 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { closeDb, q } from '@nexusfera/database/client';
+import { DEFAULT_PREFS, diversify, scoreCandidate } from '@nexusfera/modules/social-network/feed';
+import { stripJpegMetadata } from '@nexusfera/modules/multimedia/media';
+import { Client, minorBirthdate, PASSWORD, person } from './helpers';
+
+afterAll(closeDb);
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const NONE = '00000000-0000-4000-8000-000000000000';
+
+describe('posts', () => {
+  it('publishes, detects topic, language and tags, and handles reactions, polls, comments, saves and reposts', async () => {
+    const [a, b] = [await person(), await person()];
+    const p = await a.ok('POST', '/posts', { body: `Hoy he entendido la derivada y la integral en matemáticas #Cálculo @${b.handle}`, poll: ['Sí', 'No'] });
+    expect(p).toMatchObject({ topic: 'math', lang: 'es', tags: ['cálculo'] });
+    expect((await b.ok('GET', '/notifications')).map((n: any) => n.kind)).toContain('mention');
+    expect((await b.ok('PUT', `/posts/${p.id}/reaction`, { kind: 'insight' })).reactions).toEqual({ insight: 1 });
+    expect((await b.ok('PUT', `/posts/${p.id}/reaction`, { kind: 'like' })).reactions).toEqual({ like: 1 });
+    await b.ok('POST', `/posts/${p.id}/vote`, { option: p.poll[0].id });
+    expect((await b.ok('POST', `/posts/${p.id}/vote`, { option: p.poll[1].id })).poll.map((o: any) => o.votes)).toEqual([1, 0]); // one vote each
+    expect((await b.call('POST', `/posts/${p.id}/vote`, { option: NONE })).status).toBeLessThan(500);
+    await b.ok('POST', `/posts/${p.id}/comments`, { body: '¡Bien!' });
+    const c = (await a.ok('GET', `/posts/${p.id}`)).comments[0];
+    await a.ok('POST', `/posts/${p.id}/comments`, { body: 'Gracias', parentId: c.id });
+    expect((await b.ok('GET', '/notifications')).map((n: any) => n.kind)).toContain('reply');
+    await b.ok('PUT', `/posts/${p.id}/saved`, { on: true });
+    expect(await b.ok('GET', '/saved')).toHaveLength(1);
+    const rp = await b.ok('POST', '/posts', { repostOf: p.id });
+    expect(rp.repost.id).toBe(p.id);
+    expect(await b.ok('POST', '/posts', { repostOf: p.id })).toEqual({ undone: true });
+    expect((await b.call('DELETE', `/posts/${p.id}`)).status).toBe(404); // not the author
+    await a.ok('DELETE', `/posts/${p.id}`);
+    expect((await b.call('GET', `/posts/${p.id}`)).status).toBe(404);
+  });
+  it('blocking hides both ways, and SQL or HTML in text is just text', async () => {
+    const [a, b] = [await person(), await person()];
+    const evil = `'); DROP TABLE posts;-- <script>alert(1)</script>`;
+    const p = await a.ok('POST', '/posts', { body: evil });
+    expect(p.body).toBe(evil);
+    await b.ok('PUT', `/users/${a.id}/block`, { on: true });
+    for (const c of [b, a]) expect((await c.ok('GET', '/feed?mode=latest')).posts.some((x: any) => x.author.id === (c === b ? a.id : b.id))).toBe(false);
+    expect((await b.call('GET', `/posts/${p.id}`)).status).toBe(404);
+    expect((await a.call('PUT', `/users/${b.id}/follow`, { on: true })).status).toBe(403);
+    expect((await b.ok('GET', `/search?q=${encodeURIComponent('%')}${encodeURIComponent('_')}`)).posts).toEqual([]);
+  });
+  it('accepts real images only, keeps them private to their audience, and removes GPS data', async () => {
+    const [a, b] = [await person(), await person()];
+    expect((await a.call('POST', '/media', Buffer.from('<svg onload="alert(1)"/>'))).status).toBe(415);
+    const m = await a.ok('POST', '/media', PNG);
+    expect((await b.raw('GET', `/media/${m.id}`)).status).toBe(404); // not shared yet
+    expect((await b.call('POST', '/posts', { body: 'stolen', media: [m.id] })).status).toBe(400);
+    await a.ok('POST', '/posts', { media: [m.id] });
+    const r = await b.raw('GET', `/media/${m.id}`, undefined, { range: 'bytes=0-7' });
+    expect([r.status, r.headers.get('content-type'), (await r.arrayBuffer()).byteLength]).toEqual([206, 'image/png', 8]);
+    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0, 6, 71, 80, 83, 33, 0xff, 0xdb, 0, 3, 9, 0xff, 0xda, 1, 2]);
+    expect([...stripJpegMetadata(jpeg)]).toEqual([0xff, 0xd8, 0xff, 0xdb, 0, 3, 9, 0xff, 0xda, 1, 2]);
+  });
+});
+
+describe('recommendations', () => {
+  it('ranks by taste, explains why, and obeys the person', async () => {
+    const reader = await person({ interests: ['math'] }), author = await person(), friend = await person();
+    const mk = async (c: Client, body: string) => (await c.ok('POST', '/posts', { body })).id as string;
+    const sport = await mk(author, 'El equipo de fútbol ganó la final olímpica');
+    const math = await mk(author, 'Un teorema precioso de geometría y álgebra');
+    const chat = await mk(friend, 'Buenos días a todo el mundo');
+    await reader.ok('PUT', `/users/${friend.id}/follow`, { on: true });
+    const mine = async (mode = 'for-you') => (await reader.ok('GET', `/feed?mode=${mode}`)).posts.filter((p: any) => [sport, math, chat].includes(p.id));
+    let f = await mine();
+    expect(f.at(-1).id).toBe(sport);
+    expect(Object.fromEntries(f.map((p: any) => [p.id, p.reason.code]))).toMatchObject({ [math]: 'interest', [chat]: 'following' });
+    expect((await mine('following')).map((p: any) => p.id)).toEqual([chat]);
+    expect((await mine('latest')).map((p: any) => p.id)).toEqual([chat, math, sport]);
+    expect((await mine('discover')).map((p: any) => p.id)).toEqual([sport, math]); // outside the usual bubble first
+    await reader.ok('POST', `/posts/${sport}/not-interested`);
+    expect((await mine()).map((p: any) => p.id)).not.toContain(sport);
+    await reader.ok('PUT', '/feed/preferences', { ...DEFAULT_PREFS, muted_topics: ['math'] });
+    expect((await mine()).map((p: any) => p.id)).not.toContain(math);
+  });
+  it('learns from what the person saves, through pgvector similarity', async () => {
+    const reader = await person(), author = await person();
+    const seed = await author.ok('POST', '/posts', { body: 'volcanes submarinos y corales tropicales' });
+    const near = await author.ok('POST', '/posts', { body: 'más volcanes submarinos con corales' });
+    const far = await author.ok('POST', '/posts', { body: 'receta casera para preparar croquetas' });
+    await reader.ok('PUT', `/posts/${seed.id}/saved`, { on: true });
+    const f = (await reader.ok('GET', '/feed')).posts, at = (id: string) => f.findIndex((p: any) => p.id === id);
+    expect(at(near.id)).toBeLessThan(at(far.id));
+    expect(f[at(near.id)].reason.code).toBe('similar');
+  });
+  it('diversity breaks up one loud author; popularity is capped', () => {
+    const c = (id: string, author_id: string, engagement: number) => scoreCandidate({ id, author_id, topic: 'arts', similarity: 0, age_h: 1, engagement, followed: false, interest: false, seen: 0 }, DEFAULT_PREFS, 'for-you');
+    expect(c('a', 'x', 1e6).score).toBeCloseTo(c('b', 'x', 39).score, 5);
+    const items = [c('1', 'x', 30), c('2', 'x', 30), c('3', 'x', 30), c('4', 'y', 8)];
+    expect(diversify(items, 100, 4).map((i) => i.id).indexOf('4')).toBe(1);
+  });
+});
+

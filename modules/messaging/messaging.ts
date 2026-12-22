@@ -1,0 +1,108 @@
+import { one, q, tx } from '@nexusfera/database/client';
+import { AppError, audit, rateLimit } from '@nexusfera/security/guard';
+import { ageOn, type Me } from '../auth/auth';
+import { reviewMessage } from '../safety/safety';
+
+const ADULT = 18;
+type Person = { id: string; age: number; status: string };
+async function people(ids: string[]): Promise<Person[]> {
+  const rows = await q('SELECT id, birthdate, status FROM users WHERE id=ANY($1::uuid[])', [ids]);
+  if (rows.length !== ids.length) throw new AppError(404, 'not_found');
+  return rows.map((r) => ({ id: r.id, status: r.status, age: ageOn(r.birthdate) }));
+}
+/** Adults and minors never share a private conversation; groups are checked member by member. */
+async function assertContact(me: Me, ids: string[]) {
+  const others = await people(ids);
+  if (others.some((o) => o.status !== 'active')) throw new AppError(403, 'cannot_message');
+  if (new Set([me.age >= ADULT, ...others.map((o) => o.age >= ADULT)]).size > 1) {
+    await audit('safety.contact_blocked', { userId: me.id, severity: 'warning' });
+    throw new AppError(403, 'age_protection');
+  }
+  const blocked = await one('SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=ANY($2::uuid[])) OR (blocked_id=$1 AND blocker_id=ANY($2::uuid[]))', [me.id, ids]);
+  if (blocked) throw new AppError(403, 'cannot_message');
+}
+export async function startConversation(me: Me, i: { kind: 'direct' | 'group' | 'channel'; title: string; members: string[] }) {
+  await rateLimit(`conversation:${me.id}`, 30, 3600);
+  const others = [...new Set(i.members)].filter((m) => m !== me.id);
+  if (i.kind === 'direct') {
+    if (others.length !== 1) throw new AppError(400, 'pick_one_person');
+    await assertContact(me, others);
+    const key = [me.id, others[0]].sort().join(':');
+    return tx(async (t) => {
+      const [c] = await t(`INSERT INTO conversations(kind,direct_key,created_by) VALUES ('direct',$1,$2) ON CONFLICT (direct_key) DO UPDATE SET direct_key=$1 RETURNING id`, [key, me.id]);
+      await t('INSERT INTO conversation_members(conversation_id,user_id) SELECT $1,unnest($2::uuid[]) ON CONFLICT DO NOTHING', [c.id, [me.id, ...others]]);
+      return c.id as string;
+    });
+  }
+  if (!i.title.trim()) throw new AppError(400, 'title_required');
+  if (i.kind === 'group') {
+    if (!others.length || others.length > 100) throw new AppError(400, 'pick_people');
+    await assertContact(me, others);
+  } else if (me.age < ADULT) throw new AppError(403, 'age_protection'); // public broadcasting under one's own name is for adults
+  return tx(async (t) => {
+    const [c] = await t('INSERT INTO conversations(kind,title,created_by) VALUES ($1,$2,$3) RETURNING id', [i.kind, i.title.trim(), me.id]);
+    await t(`INSERT INTO conversation_members(conversation_id,user_id,role) VALUES ($1,$2,'owner')`, [c.id, me.id]);
+    if (i.kind === 'group') await t('INSERT INTO conversation_members(conversation_id,user_id) SELECT $1,unnest($2::uuid[])', [c.id, others]);
+    return c.id as string;
+  });
+}
+export const listConversations = (me: Me) => q(
+  `SELECT c.id,c.kind,c.title,c.last_message_at,
+     (SELECT json_build_object('id',p.user_id,'handle',p.handle,'name',p.name,'avatar_id',p.avatar_id) FROM conversation_members o JOIN profiles p ON p.user_id=o.user_id WHERE c.kind='direct' AND o.conversation_id=c.id AND o.user_id<>$1 LIMIT 1) AS other,
+     (SELECT CASE WHEN m.body='' THEN '📷' ELSE left(m.body,90) END FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS preview,
+     (SELECT count(*)::int FROM messages m WHERE m.conversation_id=c.id AND m.created_at>cm.last_read_at AND m.sender_id IS DISTINCT FROM $1) AS unread
+   FROM conversation_members cm JOIN conversations c ON c.id=cm.conversation_id WHERE cm.user_id=$1 ORDER BY c.last_message_at DESC LIMIT 100`, [me.id]);
+
+export const listChannels = (me: Me) => q(
+  `SELECT c.id,c.title,(SELECT count(*)::int FROM conversation_members m WHERE m.conversation_id=c.id) AS members,
+     EXISTS (SELECT 1 FROM conversation_members m WHERE m.conversation_id=c.id AND m.user_id=$1) AS joined
+   FROM conversations c WHERE c.kind='channel' ORDER BY members DESC, c.title LIMIT 50`, [me.id]);
+
+export async function joinChannel(me: Me, id: string) {
+  const ok = await q(`INSERT INTO conversation_members(conversation_id,user_id) SELECT id,$2 FROM conversations WHERE id=$1 AND kind='channel' ON CONFLICT DO NOTHING RETURNING user_id`, [id, me.id]);
+  if (!ok.length && !(await one('SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2', [id, me.id]))) throw new AppError(404, 'not_found');
+}
+export async function leaveConversation(me: Me, id: string) {
+  await q('DELETE FROM conversation_members WHERE conversation_id=$1 AND user_id=$2', [id, me.id]);
+}
+async function membership(me: Me, id: string) {
+  const c = await one('SELECT c.id,c.kind,c.title,m.role FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id WHERE c.id=$1 AND m.user_id=$2', [id, me.id]);
+  if (!c) throw new AppError(404, 'not_found');
+  return c;
+}
+/** Newest page, or only what arrived after `after`. Opening the conversation marks it as read. */
+export async function openConversation(me: Me, id: string, after?: string) {
+  const c = await membership(me, id);
+  const messages = (await q(
+    `SELECT m.id,m.body,m.media_id,m.created_at,m.sender_id=$2 AS mine,p.handle,p.name,p.avatar_id FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id
+     WHERE m.conversation_id=$1 AND m.created_at > $3 ORDER BY m.created_at DESC LIMIT 100`, [id, me.id, after ?? '-infinity'])).reverse();
+  await q('UPDATE conversation_members SET last_read_at=clock_timestamp() WHERE conversation_id=$1 AND user_id=$2', [id, me.id]);
+  // In channels the member list is private. Presence and receipts respect each person's setting, and work both ways.
+  const members = c.kind === 'channel' ? [] : await q(
+    `SELECT p.user_id AS id,p.handle,p.name,p.avatar_id,
+       CASE WHEN p.read_receipts AND $3 THEN m.last_read_at END AS read_at,
+       (p.show_presence AND $4 AND p.last_seen_at>now()-interval '2 minutes') AS online
+     FROM conversation_members m JOIN profiles p ON p.user_id=m.user_id WHERE m.conversation_id=$1 AND m.user_id<>$2`, [id, me.id, me.read_receipts, me.show_presence]);
+  return { ...c, can_write: c.kind !== 'channel' || c.role === 'owner', messages, members };
+}
+export async function sendMessage(me: Me, id: string, body: string, mediaId?: string) {
+  await rateLimit(`message:${me.id}`, 60, 60);
+  const c = await membership(me, id);
+  if (!body && !mediaId) throw new AppError(400, 'empty_message');
+  if (c.kind === 'channel' && c.role !== 'owner') throw new AppError(403, 'read_only');
+  const others = c.kind === 'channel' ? [] : (await q('SELECT user_id FROM conversation_members WHERE conversation_id=$1 AND user_id<>$2', [id, me.id])).map((r) => r.user_id);
+  // Checked on every message: people turn 18, block each other or get suspended after a chat begins.
+  if (c.kind === 'direct') await assertContact(me, others);
+  const minor = me.age < ADULT;
+  if (mediaId) {
+    if (minor) throw new AppError(403, 'media_restricted');
+    if (!(await one('SELECT 1 FROM media WHERE id=$1 AND owner_id=$2', [mediaId, me.id]))) throw new AppError(400, 'bad_media');
+  }
+  const m = await tx(async (t) => {
+    const [m] = await t('INSERT INTO messages(conversation_id,sender_id,body,media_id) VALUES ($1,$2,$3,$4) RETURNING id,created_at', [id, me.id, body, mediaId ?? null]);
+    await t('UPDATE conversations SET last_message_at=$2 WHERE id=$1', [id, m.created_at]);
+    return m;
+  });
+  await reviewMessage(id, m.id, me.id, body, minor);
+  return m;
+}
