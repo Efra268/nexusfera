@@ -148,3 +148,10 @@ dialog { margin: auto; width: min(32rem, calc(100vw - 2rem)); max-height: calc(1
 .pins { border-bottom: 1px solid var(--line); background: var(--well); font-size: .88rem; } .pins li { display: flex; align-items: center; gap: .5rem; padding: 0 var(--s4); } .pins svg { flex: none; color: var(--accent); } .pins button { border: 0; background: none; color: inherit; padding: .5rem .2rem; text-align: start; }
 .fresh { position: sticky; top: .6rem; z-index: 11; display: flex; justify-content: center; height: 0; } .fresh .btn { box-shadow: 0 6px 20px rgb(21 11 48 / .25); }
 @media (max-width: 860px) { .fresh { top: 4.2rem; } }
+/* Visual polish ------------------------------------------------------------ */
+.btn.main { background: linear-gradient(105deg, var(--cyan) -10%, var(--blue) 45%, var(--violet)); background-size: 170% auto; border-color: transparent; color: #fff; box-shadow: 0 6px 18px color-mix(in srgb, var(--blue) 32%, transparent); transition: filter .15s, transform .15s, background-position .45s; }
+.btn.main:hover:not(:disabled) { filter: brightness(1.07) saturate(1.05); transform: translateY(-1px); background-position: right center; }
+.btn.main:active:not(:disabled) { transform: translateY(0); }
+.rail nav a[aria-current=page] { background: color-mix(in srgb, var(--accent) 16%, var(--well)); box-shadow: inset 3px 0 0 var(--accent); }
+.brand span, .land h1 { background-size: 220% auto; animation: shimmer 9s linear infinite; }
+@keyframes shimmer { to { background-position: 220% center; } }
