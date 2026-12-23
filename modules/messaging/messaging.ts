@@ -3,6 +3,12 @@ import { AppError, audit, rateLimit } from '@nexusfera/security/guard';
 import { ageOn, type Me } from '../auth/auth';
 import { reviewMessage } from '../safety/safety';
 
+/** Publishes the public key used for end-to-end chats. Adults only; a minor's chats are always readable for safety review. */
+export async function setPublicKey(me: Me, publicKey: string) {
+  if (me.age < ADULT) throw new AppError(403, 'age_protection');
+  await q('UPDATE profiles SET public_key=$2 WHERE user_id=$1', [me.id, publicKey]);
+}
+
 const ADULT = 18;
 type Person = { id: string; age: number; status: string };
 async function people(ids: string[]): Promise<Person[]> {
@@ -74,17 +80,20 @@ async function membership(me: Me, id: string) {
 export async function openConversation(me: Me, id: string, after?: string) {
   const c = await membership(me, id);
   const messages = (await q(
-    `SELECT m.id,m.body,m.media_id,m.created_at,m.sender_id=$2 AS mine,p.handle,p.name,p.avatar_id,p.verified FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id
+    `SELECT m.id,m.body,m.media_id,m.encrypted,m.created_at,m.sender_id=$2 AS mine,p.handle,p.name,p.avatar_id,p.verified FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id
      WHERE m.conversation_id=$1 AND m.created_at > $3 ORDER BY m.created_at DESC LIMIT 100`, [id, me.id, after ?? '-infinity'])).reverse();
   await q('UPDATE conversation_members SET last_read_at=clock_timestamp() WHERE conversation_id=$1 AND user_id=$2', [id, me.id]);
   // In channels the member list is private. Presence and receipts respect each person's setting, and work both ways.
   const members = c.kind === 'channel' ? [] : await q(
-    `SELECT p.user_id AS id,p.handle,p.name,p.avatar_id,p.verified,
+    `SELECT p.user_id AS id,p.handle,p.name,p.avatar_id,p.verified,p.public_key,
        CASE WHEN p.read_receipts AND $3 THEN m.last_read_at END AS read_at,
-       (p.show_presence AND $4 AND p.last_seen_at>now()-interval '2 minutes') AS online
-     FROM conversation_members m JOIN profiles p ON p.user_id=m.user_id WHERE m.conversation_id=$1 AND m.user_id<>$2`, [id, me.id, me.read_receipts, me.show_presence]);
-  const pinned = await q('SELECT m.id,m.body,m.media_id,m.created_at,p.name FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id WHERE m.conversation_id=$1 AND m.pinned_at IS NOT NULL ORDER BY m.pinned_at DESC', [id]);
-  return { ...c, can_write: c.kind !== 'channel' || c.role === 'owner', messages, members, pinned };
+       (p.show_presence AND $4 AND p.last_seen_at>now()-interval '2 minutes') AS online,
+       (u.birthdate <= current_date - interval '18 years') AS adult
+     FROM conversation_members m JOIN profiles p ON p.user_id=m.user_id JOIN users u ON u.id=p.user_id WHERE m.conversation_id=$1 AND m.user_id<>$2`, [id, me.id, me.read_receipts, me.show_presence]);
+  const pinned = await q('SELECT m.id,m.body,m.media_id,m.encrypted,m.created_at,p.name FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id WHERE m.conversation_id=$1 AND m.pinned_at IS NOT NULL ORDER BY m.pinned_at DESC', [id]);
+  // End-to-end is offered only for a direct chat between two adults who have both published a key.
+  const e2e = c.kind === 'direct' && me.age >= ADULT && !!me.public_key && members.length === 1 && !!members[0].public_key && members[0].adult;
+  return { ...c, can_write: c.kind !== 'channel' || c.role === 'owner', e2e, my_key: me.public_key, messages, members, pinned };
 }
 export const MAX_PINS = 3;
 /** Anyone in a chat or group can pin for everyone; in a channel, only its owner. */
@@ -100,7 +109,7 @@ export async function pinMessage(me: Me, id: string, on: boolean) {
     await t('UPDATE messages SET pinned_at=COALESCE(pinned_at,now()),pinned_by=$2 WHERE id=$1', [id, me.id]);
   });
 }
-export async function sendMessage(me: Me, id: string, body: string, mediaId?: string) {
+export async function sendMessage(me: Me, id: string, body: string, mediaId?: string, encrypted = false) {
   await rateLimit(`message:${me.id}`, 60, 60);
   const c = await membership(me, id);
   if (!body && !mediaId) throw new AppError(400, 'empty_message');
@@ -109,15 +118,21 @@ export async function sendMessage(me: Me, id: string, body: string, mediaId?: st
   // Checked on every message: people turn 18, block each other or get suspended after a chat begins.
   if (c.kind === 'direct') await assertContact(me, others);
   const minor = me.age < ADULT;
+  if (encrypted) {
+    // Ciphertext the server cannot read: allowed only adult-to-adult and in a direct chat, and media cannot be encrypted yet.
+    const peers = c.kind === 'direct' ? await people(others) : [];
+    if (minor || c.kind !== 'direct' || mediaId || !peers.every((o) => o.age >= ADULT)) throw new AppError(403, 'cannot_encrypt');
+  }
   if (mediaId) {
     if (minor) throw new AppError(403, 'media_restricted');
     if (!(await one('SELECT 1 FROM media WHERE id=$1 AND owner_id=$2 AND received=parts', [mediaId, me.id]))) throw new AppError(400, 'bad_media');
   }
   const m = await tx(async (t) => {
-    const [m] = await t('INSERT INTO messages(conversation_id,sender_id,body,media_id) VALUES ($1,$2,$3,$4) RETURNING id,created_at', [id, me.id, body, mediaId ?? null]);
+    const [m] = await t('INSERT INTO messages(conversation_id,sender_id,body,media_id,encrypted) VALUES ($1,$2,$3,$4,$5) RETURNING id,created_at', [id, me.id, body, mediaId ?? null, encrypted]);
     await t('UPDATE conversations SET last_message_at=$2 WHERE id=$1', [id, m.created_at]);
     return m;
   });
-  await reviewMessage(id, m.id, me.id, body, minor);
-  return m;
+  // Encrypted adult-to-adult text is unreadable here and carries no minor, so there is nothing to review.
+  if (!encrypted) await reviewMessage(id, m.id, me.id, body, minor);
+  return { ...m, encrypted };
 }

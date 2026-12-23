@@ -78,3 +78,23 @@ describe('deeper isolation', () => {
     expect((await new (a.constructor as any)().call('POST', '/auth/signup', { email: `k${Date.now()}@e.test`, password: 'correct horse x', name: 'K', handle: `k${Date.now()}`, birthdate: `${y}-01-01`, locale: 'es', interests: [], terms: true })).data.error).toBe('too_young');
   });
 });
+
+describe('end-to-end encryption rules (server side)', () => {
+  it('stores adult-to-adult ciphertext verbatim and never scans it', async () => {
+    const dm = (await a.ok('POST', '/conversations', { kind: 'direct', members: [b.id] })).id;
+    const ct = 'e1:' + 'A'.repeat(16) + ':' + 'B'.repeat(40);
+    const sent = await a.ok('POST', `/conversations/${dm}/messages`, { body: ct, encrypted: true });
+    expect(sent.encrypted).toBe(true);
+    const seen = (await b.ok('GET', `/conversations/${dm}`)).messages.at(-1);
+    expect(seen.encrypted).toBe(true);
+    expect(seen.body).toBe(ct); // the server kept the ciphertext exactly, so it never read the text
+  });
+  it('refuses encryption where a minor could be involved or media is attached', async () => {
+    const [m1, m2] = [await person({ birthdate: minorBirthdate() }), await person({ birthdate: minorBirthdate() })];
+    const dm = (await m1.ok('POST', '/conversations', { kind: 'direct', members: [m2.id] })).id;
+    expect((await m1.call('POST', `/conversations/${dm}/messages`, { body: 'e1:x:y', encrypted: true })).data.error).toBe('cannot_encrypt');
+    expect((await m1.call('PUT', '/me/keys', { publicKey: 'x' })).data.error).toBe('age_protection');
+    const g = (await a.ok('POST', '/conversations', { kind: 'group', title: 'G', members: [b.id] })).id;
+    expect((await a.call('POST', `/conversations/${g}/messages`, { body: 'e1:x:y', encrypted: true })).data.error).toBe('cannot_encrypt');
+  });
+});

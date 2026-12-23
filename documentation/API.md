@@ -54,7 +54,8 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | GET | `/channels` | user | Public channels |  |
 | POST | `/channels/:id/join` | user | Join a public channel |  |
 | GET | `/conversations/:id` | user | Messages; after=ISO date returns only newer ones |  |
-| POST | `/conversations/:id/messages` | user | Send a message | `body`?: string<br>`mediaId`?: uuid |
+| PUT | `/me/keys` | user | Publish my end-to-end public key (adults only) | `publicKey`: string |
+| POST | `/conversations/:id/messages` | user | Send a message; encrypted=true for end-to-end text | `body`?: string<br>`mediaId`?: uuid<br>`encrypted`?: boolean |
 | PUT | `/messages/:id/pin` | user | Pin a message for everyone in the conversation (up to 3) | `on`: boolean |
 | DELETE | `/conversations/:id` | user | Leave a conversation |  |
 | GET | `/communities` | user | Communities |  |

@@ -103,7 +103,8 @@ route('POST /conversations', 'user', 'Start a direct chat, group or public chann
 route('GET /channels', 'user', 'Public channels', null, (c) => msg.listChannels(c.me));
 route('POST /channels/:id/join', 'user', 'Join a public channel', null, (c) => msg.joinChannel(c.me, c.p.id));
 route('GET /conversations/:id', 'user', 'Messages; after=ISO date returns only newer ones', null, (c) => msg.openConversation(c.me, c.p.id, z.iso.datetime().optional().catch(undefined).parse(c.query.get('after') ?? undefined)));
-route('POST /conversations/:id/messages', 'user', 'Send a message', z.object({ body: line(4000).default(''), mediaId: id.optional() }), (c) => msg.sendMessage(c.me, c.p.id, c.body.body, c.body.mediaId));
+route('PUT /me/keys', 'user', 'Publish my end-to-end public key (adults only)', z.object({ publicKey: z.string().max(400) }), (c) => msg.setPublicKey(c.me, c.body.publicKey));
+route('POST /conversations/:id/messages', 'user', 'Send a message; encrypted=true for end-to-end text', z.object({ body: line(8000).default(''), mediaId: id.optional(), encrypted: z.boolean().default(false) }), (c) => msg.sendMessage(c.me, c.p.id, c.body.body, c.body.mediaId, c.body.encrypted));
 route('PUT /messages/:id/pin', 'user', 'Pin a message for everyone in the conversation (up to 3)', z.object({ on: z.boolean() }), (c) => msg.pinMessage(c.me, c.p.id, c.body.on));
 route('DELETE /conversations/:id', 'user', 'Leave a conversation', null, (c) => msg.leaveConversation(c.me, c.p.id));
 
