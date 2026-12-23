@@ -47,3 +47,34 @@ describe('injection', () => {
     expect((await a.call('GET', '/posts/not-a-uuid')).status).toBe(404);
   });
 });
+
+describe('deeper isolation', () => {
+  it('a private community leaks nothing to non-members', async () => {
+    const slug = (await a.ok('POST', '/communities', { name: `Priv ${Math.random().toString(36).slice(2, 7)}`, description: 'x', topic: 'science', isPrivate: true })).slug;
+    const cp = (await a.ok('POST', '/posts', { body: 'secreto', communitySlug: slug })).id;
+    const view = await b.ok('GET', `/communities/${slug}`);
+    expect(view.community.can_read).toBe(false);
+    expect(view.posts).toEqual([]);
+    expect((await b.call('GET', `/posts/${cp}`)).status).toBe(404);
+    expect((await b.call('POST', `/posts/${cp}/comments`, { body: 'x' })).status).toBe(404);
+    expect((await b.call('PUT', `/posts/${cp}/reaction`, { kind: 'like' })).status).toBe(404);
+    expect((await b.call('GET', `/communities/${slug}/members`)).status).toBe(403);
+  });
+  it('poll votes cannot be forged or doubled', async () => {
+    const poll = (await a.ok('POST', '/posts', { body: 'q', poll: ['A', 'B'] }));
+    const other = (await a.ok('POST', '/posts', { body: 'q2', poll: ['X', 'Y'] }));
+    expect((await b.call('POST', `/posts/${poll.id}/vote`, { option: other.poll[0].id })).status).toBeGreaterThanOrEqual(400);
+    await b.ok('POST', `/posts/${poll.id}/vote`, { option: poll.poll[0].id });
+    await b.call('POST', `/posts/${poll.id}/vote`, { option: poll.poll[1].id });
+    const got = (await b.ok('GET', `/posts/${poll.id}`)).post;
+    expect(got.poll.reduce((s: number, o: any) => s + o.votes, 0)).toBe(1);
+  });
+  it('media belongs to its owner and under-age signup is refused', async () => {
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    const m = await a.ok('POST', '/media', PNG);
+    expect((await b.call('POST', '/posts', { media: [m.id] })).status).toBe(400);
+    expect((await b.call('PUT', `/media/${m.id}/parts/1`, PNG)).status).toBe(404);
+    const y = new Date().getFullYear() - 12;
+    expect((await new (a.constructor as any)().call('POST', '/auth/signup', { email: `k${Date.now()}@e.test`, password: 'correct horse x', name: 'K', handle: `k${Date.now()}`, birthdate: `${y}-01-01`, locale: 'es', interests: [], terms: true })).data.error).toBe('too_young');
+  });
+});

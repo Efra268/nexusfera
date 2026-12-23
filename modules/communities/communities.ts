@@ -11,7 +11,7 @@ export const listCommunities = (me: Me) => q(`SELECT ${COLUMNS} FROM communities
 export async function getCommunity(me: Me, slug: string) {
   const c = await one(`SELECT ${COLUMNS} FROM communities c WHERE c.slug=$2`, [me.id, slug]);
   if (!c) throw new AppError(404, 'not_found');
-  return { ...c, can_read: !c.is_private || (c.my_role && c.my_role !== 'pending') } as typeof c & { can_read: boolean };
+  return { ...c, can_read: !c.is_private || (!!c.my_role && c.my_role !== "pending") } as typeof c & { can_read: boolean };
 }
 export async function createCommunity(me: Me, i: { name: string; description: string; topic: string; isPrivate: boolean }) {
   await rateLimit(`community:${me.id}`, 5, 86400);
