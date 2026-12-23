@@ -41,16 +41,22 @@ const r2sign = async () => {
   return r2client;
 };
 const r2url = (base: string, key: string) => `${base}/${encodeURIComponent(key)}`;
+const r2fail = async (what: string, r: Response) => {
+  const body = await r.text().catch(() => '');
+  const msg = `r2 ${what} ${r.status}: ${body.slice(0, 300)}`;
+  console.error('[r2]', msg);
+  return new Error(msg);
+};
 const r2: Storage = {
-  async put(key, b) { const { c, base } = await r2sign(); const r = await c.fetch(r2url(base, key), { method: 'PUT', body: Buffer.from(b) }); if (!r.ok) throw new Error(`r2 put ${r.status}`); },
+  async put(key, b) { const { c, base } = await r2sign(); const r = await c.fetch(r2url(base, key), { method: 'PUT', body: Buffer.from(b), headers: { 'content-length': String(b.length) } }); if (!r.ok) throw await r2fail('put', r); },
   async read(key, start, length) {
     const { c, base } = await r2sign();
     const r = await c.fetch(r2url(base, key), { headers: { range: `bytes=${start}-${start + length - 1}` } });
     if (r.status === 404 || r.status === 416) return null;
-    if (r.status !== 200 && r.status !== 206) throw new Error(`r2 read ${r.status}`);
+    if (r.status !== 200 && r.status !== 206) throw await r2fail('read', r);
     return Buffer.from(await r.arrayBuffer());
   },
-  async remove(key) { const { c, base } = await r2sign(); await c.fetch(r2url(base, key), { method: 'DELETE' }); },
+  async remove(key) { const { c, base } = await r2sign(); const r = await c.fetch(r2url(base, key), { method: 'DELETE' }); if (!r.ok && r.status !== 404) throw await r2fail('remove', r); },
 };
 export const storage = (): Storage => {
   switch (process.env.MEDIA_STORAGE) {
