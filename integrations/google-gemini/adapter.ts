@@ -10,7 +10,10 @@ export const gemini: ChatProvider = {
     const res = await postJson('gemini', url, { 'x-goog-api-key': process.env.GEMINI_API_KEY! }, {
       systemInstruction: { parts: [{ text: req.system }] },
       contents: req.messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-      generationConfig: { maxOutputTokens: req.maxTokens },
+      // Thinking off by default: on free tiers it can run past the timeout or spend the whole
+      // token budget before writing, which the router counts as a failure. GEMINI_THINKING_BUDGET
+      // (a token number) can re-enable it; -1 lets the model decide.
+      generationConfig: { maxOutputTokens: req.maxTokens, thinkingConfig: { thinkingBudget: Number(process.env.GEMINI_THINKING_BUDGET ?? 0) } },
     }, req.signal);
     for await (const ev of sseJson('gemini', res)) {
       const c = ev.candidates?.[0];

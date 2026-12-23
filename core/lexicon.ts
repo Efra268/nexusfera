@@ -45,13 +45,19 @@ export function detectLang(text: string): 'es' | 'en' | 'fr' | 'und' {
 }
 
 const INTENT: Record<Exclude<AgentId, 'stem' | 'humanities'>, string> = {
+  health: 'salud health sante medic medecin enferm disease maladie anatom fisiolog physiolog symptom sintoma diagnost tratamiento treatment farmac pharma nutricion nutrition psicolog psycholog mental vacuna vaccine hospital clinic virus bacteria cancer diabetes',
+  law: 'derecho law legal legis ley loi juridic constituci penal civil mercantil laboral contrato contract tribunal court demanda delito crimen justicia abogad lawyer avocat jurispruden codigo_penal norma_juridic',
+  intl: 'relaciones_internacionales international relaciones_exteriores geopolit diploma tratado treaty onu otan soberan sovereign politica_exterior foreign_policy naciones_unidas estados_miembros alianza conflicto_internacional guerra_fria embajad',
+  business: 'economi economic negocio business empresa entreprise finanz financ contab account marketing mercadotecnia administracion management emprend entrepreneur inflacion inflation mercado market inversion investment comercio trade pib gdp',
   debate: 'debat argument falaci fallac sophism critic pros contras contra postura perspectiv perspective punto_de_vista refut a_favor en_contra deberia should devrait',
   news: 'noticia news actualite actualidad titular headline hoy today aujourd ultimas latest recent',
   creative: 'escribe write ecris redact guion script cuento story eslogan slogan creativ caption publicacion_para inventa imagine brainstorm',
   translation: 'traduc translat traduis como_se_dice how_do_you_say comment_dit',
 };
-const STEM: Topic[] = ['math', 'science', 'technology', 'health'];
-const HUM: Topic[] = ['history', 'philosophy', 'literature', 'languages', 'religion', 'economics', 'politics', 'arts'];
+const STEM: Topic[] = ['math', 'science', 'technology'];
+const HUM: Topic[] = ['history', 'philosophy', 'literature', 'languages', 'religion', 'arts'];
+/** Topics that now have their own specialist instead of folding into stem/humanities. */
+const TOPIC_AGENT: Partial<Record<Topic, AgentId>> = { health: 'health', economics: 'business', politics: 'intl' };
 /** Instant routing signal; the orchestrator asks a model only when this is not clear. */
 export function agentScores(text: string): Partial<Record<AgentId, number>> {
   const t = plain(text), out: Partial<Record<AgentId, number>> = {};
@@ -62,6 +68,8 @@ export function agentScores(text: string): Partial<Record<AgentId, number>> {
   for (const { topic, n } of topicScores(text)) {
     if (STEM.includes(topic)) out.stem = (out.stem ?? 0) + n;
     if (HUM.includes(topic)) out.humanities = (out.humanities ?? 0) + n;
+    const a = TOPIC_AGENT[topic];
+    if (a) out[a] = (out[a] ?? 0) + n;
   }
   if (/\d\s*[-+*/^=×÷]\s*[\dx(]|\b[xy]\s*[\^²=]/.test(text)) out.stem = (out.stem ?? 0) + 2;
   return out;

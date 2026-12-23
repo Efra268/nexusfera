@@ -8,7 +8,7 @@ import { Markdown } from './Markdown';
 import { Sphere } from './Sphere';
 import { Mark, Orb } from './ui';
 
-export const AGENTS = [['stem', 'var(--cyan)'], ['humanities', '#8a4df5'], ['debate', 'var(--magenta)'], ['news', '#f59a23'], ['creative', '#ff4668'], ['translation', '#2f7dff']] as const;
+export const AGENTS = [['stem', 'var(--cyan)'], ['humanities', '#8a4df5'], ['health', '#22c55e'], ['law', '#d4a017'], ['intl', '#0d9488'], ['business', '#84cc16'], ['debate', 'var(--magenta)'], ['news', '#f59a23'], ['creative', '#ff4668'], ['translation', '#2f7dff']] as const;
 type AgentState = 'working' | 'done' | 'failed';
 type Turn = { role: 'user' | 'assistant'; content: string; agents?: Record<string, AgentState>; busy?: boolean; model?: string; warn?: 'partial' | 'truncated' | 'stopped'; error?: string };
 export type About = { kind: 'post' | 'article'; id: string };
