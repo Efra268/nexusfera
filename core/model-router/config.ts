@@ -37,6 +37,17 @@ export async function setSetting(key: string, value: unknown) {
 /** AI_ECONOMY=1: only low-cost models, for hosts with a small monthly allowance. */
 const ECONOMY: Route[] = [GEMINI_LITE, GEMINI_FLASH];
 export const defaultRoutes = (): RoutingTable => (process.env.AI_ECONOMY === '1' ? { fast: ECONOMY, deep: ECONOMY } : DEFAULT_ROUTES);
-export const routesFor = async (tier: Tier) =>
-  (await getSetting<RoutingTable>('ai.routes', defaultRoutes()))[tier].filter((r) => providers[r.provider]?.configured());
+export const routesFor = async (tier: Tier) => {
+  // Try the admin's saved routes first, then always fall back to the built-in Gemini models,
+  // so a route whose quota is spent (429) or that is overloaded (503) still hands off to a
+  // working one. Duplicates are dropped; routes whose provider has no key are skipped.
+  const saved = (await getSetting<RoutingTable>('ai.routes', defaultRoutes()))[tier];
+  const seen = new Set<string>();
+  return [...saved, ...DEFAULT_ROUTES[tier]].filter((r) => {
+    const key = `${r.provider}/${r.model}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return providers[r.provider]?.configured();
+  });
+};
 export const aiAvailable = async () => !(await getSetting('ai.paused', false)) && (await routesFor('fast')).length > 0;
