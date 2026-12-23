@@ -8,6 +8,9 @@ import { Load, TopicOrb } from '@/components/ui';
 import { ago, api, useApi, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { TOPICS, topicColor } from '@/lib/topics';
+import { ACADEMIC } from '@/lib/academics';
+// Subjects can now be any academic area (Law, International Relations, Medicine...), so only the 15 core topics have a t_ label.
+const known = (s: string) => (TOPICS as readonly string[]).includes(s);
 
 export function NexusPage() {
   const { t, locale, fail } = useApp();
@@ -28,17 +31,17 @@ export function Learn() {
   const { t, ai, me, locale, fail } = useApp();
   const router = useRouter(), id = useSearchParams().get('quiz');
   const q = useApi<{ subjects: any[]; recent: any[]; streak: number }>(id ? null : '/learn');
-  const [f, set] = useState({ subject: me.interests[0] ?? 'math', topic: '', level: 'basic' }), [busy, setBusy] = useState(false);
+  const [f, set] = useState({ subject: 'Matemática', topic: '', level: 'basic' }), [busy, setBusy] = useState(false);
   if (id) return <QuizView id={id} />;
   return <><div className="top"><h1>{t('learn_title')}</h1></div>
     <form className="pad stack" style={{ paddingTop: 0 }} onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { router.push(`/learn?quiz=${(await api<Quiz>('POST', '/learn/quizzes', f)).id}`); } catch (x) { fail(x); } finally { setBusy(false); } }}>
       <label className="field">{t('learn_topic')}<input required minLength={2} maxLength={200} placeholder={t('learn_topic_ph')} value={f.topic} onChange={(e) => set({ ...f, topic: e.target.value })} /></label>
-      <div className="row"><label className="field grow">{t('subject')}<select value={f.subject} onChange={(e) => set({ ...f, subject: e.target.value })}>{TOPICS.map((x) => <option key={x} value={x}>{t(`t_${x}`)}</option>)}</select></label>
+      <div className="row"><label className="field grow">{t('subject')}<select value={f.subject} onChange={(e) => set({ ...f, subject: e.target.value })}>{ACADEMIC.map((g) => <optgroup key={g.group} label={g.group}>{g.items.map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>)}</select></label>
         <label className="field grow">{t('level')}<select value={f.level} onChange={(e) => set({ ...f, level: e.target.value })}>{(['basic', 'intermediate', 'advanced'] as const).map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></label></div>
       {ai ? <button className="btn main" style={{ justifySelf: 'start' }} disabled={busy} aria-busy={busy}>{t(busy ? 'making_quiz' : 'make_quiz')}</button> : <p className="note">{t('ai_off')}</p>}
     </form>
     <Load q={q}>{(d) => <><section className="pad rule stack"><div className="row"><h2 className="grow">{t('progress')}</h2>{d.streak > 0 && <span><strong>{d.streak}</strong> {t('streak')}</span>}</div>
-      {d.subjects.length ? d.subjects.map((s) => <div key={s.subject}><div className="row small"><TopicOrb topic={s.subject} /><strong className="grow">{t(`t_${s.subject}` as Key)}</strong><span className="mute">{t('average')} {s.average}%</span></div><div className="meter" style={{ '--c': topicColor(s.subject), marginTop: '.4rem' } as any}><i style={{ width: `${s.average}%` }} /></div></div>) : <p className="mute">{t('no_progress')}</p>}</section>
+      {d.subjects.length ? d.subjects.map((s) => <div key={s.subject}><div className="row small"><TopicOrb topic={s.subject} /><strong className="grow">{known(s.subject) ? t(`t_${s.subject}` as Key) : s.subject}</strong><span className="mute">{t('average')} {s.average}%</span></div><div className="meter" style={{ '--c': topicColor(s.subject), marginTop: '.4rem' } as any}><i style={{ width: `${s.average}%` }} /></div></div>) : <p className="mute">{t('no_progress')}</p>}</section>
       {!!d.recent.length && <section className="rule"><h2 className="pad" style={{ paddingBottom: '.5rem' }}>{t('recent_quizzes')}</h2><ul className="items">{d.recent.map((r) => <li key={r.id}><button onClick={() => router.push(`/learn?quiz=${r.id}`)}><TopicOrb topic={r.subject} /><span className="grow">{r.topic}<br /><span className="small mute">{t(r.level as Key)}, {ago(r.created_at, locale)}</span></span><strong>{r.score === null ? <span className="mute small">{t('pending')}</span> : `${r.score}%`}</strong></button></li>)}</ul></section>}</>}</Load></>;
 }
 function QuizView({ id }: { id: string }) {
@@ -48,7 +51,7 @@ function QuizView({ id }: { id: string }) {
   const [a, setA] = useState<Record<number, number>>({});
   return <Load q={q}>{(z) => <form className="quiz pad" onSubmit={async (e) => { e.preventDefault(); try { q.set(await api('POST', `/learn/quizzes/${id}`, { answers: z.questions.map((_, i) => a[i]) })); scrollTo({ top: 0, behavior: 'smooth' }); } catch (x) { fail(x); } }}>
     <button type="button" className="btn slim" onClick={() => router.push('/learn')}><ArrowLeft size={16} />{t('back')}</button>
-    <h1 style={{ margin: '1rem 0 .3rem' }}>{z.topic}</h1><p className="mute small" style={{ marginBottom: '1.2rem' }}>{t(`t_${z.subject}` as Key)}, {t(z.level as Key).toLowerCase()}. {t('quiz_ai')}</p>
+    <h1 style={{ margin: '1rem 0 .3rem' }}>{z.topic}</h1><p className="mute small" style={{ marginBottom: '1.2rem' }}>{known(z.subject) ? t(`t_${z.subject}` as Key) : z.subject}, {t(z.level as Key).toLowerCase()}. {t('quiz_ai')}</p>
     {z.answers && <p role="status" style={{ marginBottom: '1.2rem', fontSize: '1.3rem' }}>{t('score')}: <strong>{z.score}%</strong></p>}
     {z.questions.map((x, i) => <fieldset key={i} disabled={!!z.answers}><legend><Markdown text={x.question} /></legend>
       {x.options.map((o, j) => <label key={j} className={z.answers ? (j === x.answer ? 'right' : j === z.answers[i] ? 'wrong' : '') : ''}><input type="radio" required name={`q${i}`} checked={(z.answers ? z.answers[i] : a[i]) === j} onChange={() => setA({ ...a, [i]: j })} /><Markdown text={o} /></label>)}

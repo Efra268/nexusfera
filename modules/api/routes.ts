@@ -138,7 +138,7 @@ route('DELETE /ai/chats/:id', 'user', 'Delete one conversation with Nexus', null
 route('POST /ai/rewrite', 'user', 'Improve, shorten, tag or translate a text', z.object({ text: line(5000, 1), mode: z.enum(['improve', 'shorten', 'hashtags', 'es', 'en', 'fr']) }), async (c) => ({ text: await ai.rewrite(c.me, c.body.text, c.body.mode) }));
 route('POST /posts/:id/translate', 'user', 'Translate a post', z.object({ to: locale }), async (c) => ({ text: await ai.translatePost(c.me, c.p.id, c.body.to) }));
 route('GET /learn', 'user', 'Learning progress', null, (c) => edu.progress(c.me));
-route('POST /learn/quizzes', 'user', 'Generate exercises', z.object({ subject: topic, topic: line(200, 2), level: z.enum(['basic', 'intermediate', 'advanced']) }), (c) => edu.createQuiz(c.me, c.body));
+route('POST /learn/quizzes', 'user', 'Generate exercises', z.object({ subject: line(60, 2), topic: line(200, 2), level: z.enum(['basic', 'intermediate', 'advanced']) }), (c) => edu.createQuiz(c.me, c.body));
 route('GET /learn/quizzes/:id', 'user', 'Open exercises', null, (c) => edu.getQuiz(c.me, c.p.id));
 route('POST /learn/quizzes/:id', 'user', 'Submit answers and get the correction', z.object({ answers: z.array(z.number().int().min(0).max(3)).max(10) }), (c) => edu.submitQuiz(c.me, c.p.id, c.body.answers));
 route('GET /news', 'user', 'Headlines and when they were last updated. lang, category', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category'))));
