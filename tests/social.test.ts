@@ -102,10 +102,26 @@ describe('recommendations', () => {
     expect(f[at(near.id)].reason.code).toBe('similar');
   });
   it('diversity breaks up one loud author; popularity is capped', () => {
-    const c = (id: string, author_id: string, engagement: number) => scoreCandidate({ id, author_id, topic: 'arts', similarity: 0, age_h: 1, engagement, followed: false, interest: false, seen: 0 }, DEFAULT_PREFS, 'for-you');
+    const c = (id: string, author_id: string, engagement: number) => scoreCandidate({ id, author_id, topic: 'arts', similarity: 0, age_h: 1, engagement, followed: false, interest: false, seen: 0, mine: false, staff: false }, DEFAULT_PREFS, 'for-you');
     expect(c('a', 'x', 1e6).score).toBeCloseTo(c('b', 'x', 39).score, 5);
     const items = [c('1', 'x', 30), c('2', 'x', 30), c('3', 'x', 30), c('4', 'y', 8)];
     expect(diversify(items, 100, 4).map((i) => i.id).indexOf('4')).toBe(1);
+  });
+  it('your own fresh post and staff posts rank higher in For you', () => {
+    const base = { topic: 'arts', similarity: 0, age_h: 0, engagement: 0, followed: false, interest: false, seen: 0, mine: false, staff: false };
+    const mine = scoreCandidate({ ...base, id: 'm', author_id: 'me', mine: true }, DEFAULT_PREFS, 'for-you');
+    const plain = scoreCandidate({ ...base, id: 'p', author_id: 'x' }, DEFAULT_PREFS, 'for-you');
+    const staff = scoreCandidate({ ...base, id: 's', author_id: 'y', staff: true }, DEFAULT_PREFS, 'for-you');
+    expect(mine.reason!.code).toBe('yours'); expect(mine.score).toBeGreaterThan(plain.score);
+    expect(staff.reason!.code).toBe('staff'); expect(staff.score).toBeGreaterThan(plain.score);
+  });
+  it('shows your own post in For you right after publishing', async () => {
+    const self = await person();
+    const p = await self.ok('POST', '/posts', { body: 'mi propia publicación recién hecha' });
+    const feed = (await self.ok('GET', '/feed')).posts;
+    const found = feed.find((x: any) => x.id === p.id);
+    expect(found, 'own post missing from For you').toBeTruthy();
+    expect(found.reason.code).toBe('yours');
   });
 });
 

@@ -27,7 +27,7 @@ export async function tasteVector(userId: string): Promise<{ model: string; vect
   for (const r of rows) if (r.m === model) (JSON.parse(r.e) as number[]).forEach((x, i) => { v[i] = (v[i] ?? 0) + x * r.w; });
   return Math.hypot(...v) > 1e-6 ? { model, vector: v } : null;
 }
-export type Candidate = { id: string; author_id: string; topic: string; similarity: number; age_h: number; engagement: number; followed: boolean; interest: boolean; seen: number };
+export type Candidate = { id: string; author_id: string; topic: string; similarity: number; age_h: number; engagement: number; followed: boolean; interest: boolean; seen: number; mine: boolean; staff: boolean };
 type Scored = Candidate & { score: number; reason: Post['reason'] };
 
 /** Pure scoring, so the weights can be read and tested. Engagement is capped: popularity alone never wins. */
@@ -36,8 +36,8 @@ export function scoreCandidate(c: Candidate, p: Prefs, mode: 'for-you' | 'discov
   const fresh = Math.exp(-c.age_h / (120 - p.freshness));
   const learn = (LEARNING_TOPICS as string[]).includes(c.topic) ? p.learning / 100 : 0;
   const parts: [string, number][] = mode === 'discover'
-    ? [['discover', c.interest ? 0 : 0.8], ['popular', quality * 0.8], ['fresh', fresh * 0.5], ['learning', learn * 0.4]]
-    : [['following', c.followed ? 0.7 : 0], ['interest', c.interest ? 0.6 : 0], ['similar', Math.max(0, c.similarity) * 1.4], ['learning', learn * 0.5], ['popular', quality * 0.45], ['fresh', fresh * (0.4 + p.freshness / 125)]];
+    ? [['staff', c.staff ? 0.5 : 0], ['discover', c.interest ? 0 : 0.8], ['popular', quality * 0.8], ['fresh', fresh * 0.5], ['learning', learn * 0.4]]
+    : [['yours', c.mine ? 0.6 + fresh : 0], ['staff', c.staff && !c.mine ? 0.6 : 0], ['following', c.followed ? 0.7 : 0], ['interest', c.interest ? 0.6 : 0], ['similar', Math.max(0, c.similarity) * 1.4], ['learning', learn * 0.5], ['popular', quality * 0.45], ['fresh', fresh * (0.4 + p.freshness / 125)]];
   const score = parts.reduce((s, [, v]) => s + v, 0) - Math.min(0.9, c.seen * 0.3);
   // Freshness helps every new post, so it is the explanation only when nothing more specific applies.
   const best = parts.filter(([k, v]) => k !== 'fresh' && v > 0.15).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'fresh';
@@ -81,10 +81,12 @@ export async function feed(me: { id: string; interests: string[] }, mode: FeedMo
        ((SELECT count(*) FROM reactions r WHERE r.post_id=p.id)+2*(SELECT count(*) FROM comments k WHERE k.post_id=p.id)+3*(SELECT count(*) FROM bookmarks b WHERE b.post_id=p.id))::int AS engagement,
        EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id) AS followed,
        p.topic=ANY($2::text[]) AS interest,
+       p.author_id=$1 AS mine,
+       EXISTS (SELECT 1 FROM users u WHERE u.id=p.author_id AND u.role IN ('moderator','admin')) AS staff,
        COALESCE((SELECT views FROM post_signals s WHERE s.user_id=$1 AND s.post_id=p.id),0) AS seen
-     FROM posts p WHERE ${VISIBLE} AND p.author_id<>$1 AND p.topic<>ALL($3::text[])
+     FROM posts p WHERE ${VISIBLE} AND p.topic<>ALL($3::text[])
        AND NOT EXISTS (SELECT 1 FROM post_signals s WHERE s.user_id=$1 AND s.post_id=p.id AND s.not_interested)
-       ${mode === 'discover' ? 'AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id)' : ''}
+       ${mode === 'discover' ? 'AND p.author_id<>$1 AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id)' : ''}
      ORDER BY p.created_at DESC LIMIT 500`, [me.id, me.interests, prefs.muted_topics, ...(taste ? [taste.model, toVector(taste.vector)] : [])]);
   const ranked = diversify(rows.map((c) => scoreCandidate(c, prefs, mode as any)), prefs.diversity, offset + PAGE).slice(offset);
   const why = new Map(ranked.map((r) => [r.id, r.reason]));
