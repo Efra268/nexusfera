@@ -6,14 +6,36 @@ export type Tier = 'fast' | 'deep';
 export type Route = { provider: string; model: string };
 export type RoutingTable = Record<Tier, Route[]>;
 
-// Gemini only, by request. "lite" is tried first because its free-tier quota is far larger;
-// the heavier flash model is a fallback for when lite is unavailable (each model has its own quota
-// bucket, so a 429 on one still leaves the other). Administrators can replace this table in the control center.
+// Order = preference; providers without a key are skipped. The lightest Gemini model leads each tier
+// (largest free quota, its own quota bucket), with every other provider kept as a fallback so a 429 or
+// 503 on one model hands off to the next. Administrators can replace this table in the control center.
 const GEMINI_LITE = { provider: 'gemini', model: process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite' };
 const GEMINI_FLASH = { provider: 'gemini', model: process.env.GEMINI_DEEP_MODEL ?? 'gemini-3.8-flash' };
 export const DEFAULT_ROUTES: RoutingTable = {
-  fast: [GEMINI_LITE, GEMINI_FLASH],
-  deep: [GEMINI_LITE, GEMINI_FLASH],
+  fast: [
+    GEMINI_LITE,
+    GEMINI_FLASH,
+    { provider: 'openrouter', model: 'nvidia/nemotron-3.5-lightning:free' },
+    { provider: 'openrouter', model: 'z-ai/glm-5.3:free' },
+    { provider: 'openrouter', model: 'google/gemma-4-31b-it:free' },
+    { provider: 'groq', model: 'openai/gpt-oss-20b' },
+    { provider: 'llm7', model: 'gpt-oss:20b' },
+    { provider: 'openai', model: 'gpt-6-luna' },
+    { provider: 'xai', model: 'grok-4.7' },
+    { provider: 'anthropic', model: 'claude-haiku-5-5' },
+  ],
+  deep: [
+    GEMINI_FLASH,
+    GEMINI_LITE,
+    { provider: 'openrouter', model: 'z-ai/glm-5.3:free' },
+    { provider: 'openrouter', model: 'nvidia/nemotron-3-ultra-550b-a55b:free' },
+    { provider: 'groq', model: 'openai/gpt-oss-120b' },
+    { provider: 'nvidia', model: 'nvidia/nemotron-3-ultra-550b-a55b' },
+    { provider: 'llm7', model: 'gpt-oss:20b' },
+    { provider: 'openai', model: 'gpt-6.1-sol' },
+    { provider: 'xai', model: 'grok-4.7' },
+    { provider: 'anthropic', model: 'claude-sonnet-5-6' },
+  ],
 };
 /** USD per million tokens [input, output]. Models not listed are recorded with unknown cost, never as zero. */
 export const PRICES: Record<string, [number, number]> = {
