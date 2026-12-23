@@ -4,9 +4,9 @@
 
 | Qué | Resultado |
 |---|---|
-| Servidor, base integrada | 52 de 52 |
-| Servidor, PostgreSQL 16 con pgvector | 48 de 48 (GitHub Actions) |
-| Navegador, versión de producción sobre PostgreSQL 16 | 32 de 32 pasos, sin errores en consola ni servidor |
+| Servidor, base integrada | 57 de 57 |
+| Servidor, PostgreSQL 16 con pgvector | 57 de 57 (GitHub Actions) |
+| Navegador, versión de producción sobre PostgreSQL 16 | 33 de 33 pasos, sin errores en consola ni servidor |
 | IA real por OpenRouter, modelos gratuitos | Tres especialistas: plan en 2,7 s, respuesta en 32 s |
 | Batería de ataques (servidor) | 24 intentos de intrusión bloqueados: sesiones, roles, acceso a datos ajenos, CSRF, inyección SQL, subida de archivos, protección de menores | 
 | Instalador en Linux, sin Node.js previo | Instalación, icono, uso como web y como app, cierre y datos conservados |
