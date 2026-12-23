@@ -29,10 +29,34 @@ const db: Storage = {
   },
   async remove(key) { await q('DELETE FROM blobs WHERE key=$1', [key]); },
 };
+/** Cloudflare R2 (S3-compatible). Credentials come from R2_* env vars; files live outside the database. */
+let r2client: { c: any; base: string } | null = null;
+const r2sign = async () => {
+  if (!r2client) {
+    const { AwsClient } = await import('aws4fetch');
+    const acct = process.env.R2_ACCOUNT_ID, bucket = process.env.R2_BUCKET;
+    if (!acct || !bucket || !process.env.R2_ACCESS_KEY_ID || !process.env.R2_SECRET_ACCESS_KEY) throw new Error('R2 is not configured');
+    r2client = { c: new AwsClient({ accessKeyId: process.env.R2_ACCESS_KEY_ID, secretAccessKey: process.env.R2_SECRET_ACCESS_KEY, region: 'auto', service: 's3' }), base: `https://${acct}.r2.cloudflarestorage.com/${bucket}` };
+  }
+  return r2client;
+};
+const r2url = (base: string, key: string) => `${base}/${encodeURIComponent(key)}`;
+const r2: Storage = {
+  async put(key, b) { const { c, base } = await r2sign(); const r = await c.fetch(r2url(base, key), { method: 'PUT', body: Buffer.from(b) }); if (!r.ok) throw new Error(`r2 put ${r.status}`); },
+  async read(key, start, length) {
+    const { c, base } = await r2sign();
+    const r = await c.fetch(r2url(base, key), { headers: { range: `bytes=${start}-${start + length - 1}` } });
+    if (r.status === 404 || r.status === 416) return null;
+    if (r.status !== 200 && r.status !== 206) throw new Error(`r2 read ${r.status}`);
+    return Buffer.from(await r.arrayBuffer());
+  },
+  async remove(key) { const { c, base } = await r2sign(); await c.fetch(r2url(base, key), { method: 'DELETE' }); },
+};
 export const storage = (): Storage => {
   switch (process.env.MEDIA_STORAGE) {
     case 'netlify': return netlify;
     case 'disk': return disk;
+    case 'r2': return r2;
     default: return db;
   }
 };

@@ -26,4 +26,5 @@ services:
       - key: OPENAI_EMBEDDING_MODEL
         value: "off"
       # Files: photos/videos are stored in the Postgres database by default (MEDIA_STORAGE=db),
-      # so they survive Render restarts. For a bigger/cheaper store later, add Cloudflare R2.
+      # so they survive Render restarts. For a bigger/cheaper store, set MEDIA_STORAGE=r2 and add
+      # R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY in the dashboard (Cloudflare R2).

@@ -33,6 +33,7 @@
     "@fontsource-variable/lexend": "^5.3.1",
     "@fontsource-variable/unbounded": "^5.3.1",
     "@netlify/blobs": "^11.1.15",
+    "aws4fetch": "^1.0.20",
     "fast-xml-parser": "^5.12.1",
     "katex": "^0.19.1",
     "lucide-react": "^1.95.0",
