@@ -46,7 +46,9 @@ try {
   else if (cmd === 'make-admin' && arg) {
     const [u] = await q(`UPDATE users SET role='admin' WHERE lower(email)=lower($1) RETURNING id`, [arg]);
     if (!u) throw new Error(`No account uses ${arg}. Create it in the app first.`);
+    // Also give the founder (CEO) gold badge, unless this account already has a badge.
+    await q(`UPDATE profiles SET verified=$2 WHERE user_id=$1 AND verified IS NULL`, [u.id, JSON.stringify({ kind: 'founder', topic: null, title: 'NEXUSFERA', since: new Date().toISOString() })]);
     await audit('admin.role', { userId: u.id, severity: 'warning', detail: { target: u.id, role: 'admin', via: 'cli' } });
-    console.log(`${arg} is now an administrator.`);
+    console.log(`${arg} is now an administrator with the founder badge.`);
   } else { console.log('Usage: npm run db:migrate | npm run db:demo | npm run make-admin -- you@example.com'); process.exitCode = 1; }
 } catch (e: any) { console.error(e.message); process.exitCode = 1; } finally { await closeDb(); }
