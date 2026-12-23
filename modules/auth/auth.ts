@@ -9,7 +9,7 @@ export const TERMS_VERSION = '2026-12';
 export const MIN_AGE = 13; // younger accounts need verifiable parental consent, which does not exist yet
 export type Me = {
   id: string; email: string; role: 'user' | 'moderator' | 'admin'; status: 'active' | 'suspended' | 'banned'; suspended_until: string | null;
-  age: number; handle: string; name: string; bio: string; country: string; avatar_id: string | null; verified: Verified | null; locale: 'es' | 'en' | 'fr'; interests: string[];
+  age: number; handle: string; name: string; bio: string; country: string; occupation: string; university: string; avatar_id: string | null; verified: Verified | null; locale: 'es' | 'en' | 'fr'; interests: string[];
   show_presence: boolean; read_receipts: boolean; public_key: string | null;
 };
 export function ageOn(birthdate: string, now = new Date()) {
@@ -59,7 +59,7 @@ export async function login(email: string, password: string, ua: string, ip: str
 export async function userByToken(token?: string): Promise<Me | null> {
   if (!token) return null;
   const u = await one(
-    `SELECT u.id,u.email,u.role,u.status,u.suspended_until,u.birthdate,p.handle,p.name,p.bio,p.country,p.avatar_id,p.verified,p.locale,p.interests,p.show_presence,p.read_receipts,p.public_key,p.last_seen_at
+    `SELECT u.id,u.email,u.role,u.status,u.suspended_until,u.birthdate,p.handle,p.name,p.bio,p.country,p.occupation,p.university,p.avatar_id,p.verified,p.locale,p.interests,p.show_presence,p.read_receipts,p.public_key,p.last_seen_at
      FROM sessions s JOIN users u ON u.id=s.user_id JOIN profiles p ON p.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()`, [sha256(token)]);
   if (!u) return null;
   if (u.status === 'suspended' && u.suspended_until && u.suspended_until < new Date().toISOString()) {

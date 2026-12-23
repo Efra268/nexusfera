@@ -5,7 +5,7 @@ import { notify } from './notifications';
 
 export async function profile(viewer: string, handle: string) {
   const p = await one(
-    `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.country,p.interests,p.avatar_id,p.verified,u.created_at,p.user_id=$1 AS mine,
+    `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.country,p.occupation,p.university,p.interests,p.avatar_id,p.verified,u.created_at,p.user_id=$1 AS mine,
       (SELECT count(*)::int FROM follows WHERE followee_id=p.user_id) AS followers,(SELECT count(*)::int FROM follows WHERE follower_id=p.user_id) AS following,
       EXISTS (SELECT 1 FROM follows WHERE follower_id=$1 AND followee_id=p.user_id) AS followed,
       EXISTS (SELECT 1 FROM blocks WHERE blocker_id=$1 AND blocked_id=p.user_id) AS blocked
@@ -26,12 +26,12 @@ export async function block(me: Me, id: string, on: boolean) {
   await q('INSERT INTO blocks(blocker_id,blocked_id) SELECT $1,id FROM users WHERE id=$2 ON CONFLICT DO NOTHING', [me.id, id]);
   await q('DELETE FROM follows WHERE (follower_id=$1 AND followee_id=$2) OR (follower_id=$2 AND followee_id=$1)', [me.id, id]);
 }
-export async function updateProfile(me: Me, i: Partial<Pick<Me, 'name' | 'bio' | 'country' | 'locale' | 'interests' | 'show_presence' | 'read_receipts'>> & { avatar_id?: string | null }) {
+export async function updateProfile(me: Me, i: Partial<Pick<Me, 'name' | 'bio' | 'country' | 'occupation' | 'university' | 'locale' | 'interests' | 'show_presence' | 'read_receipts'>> & { avatar_id?: string | null }) {
   if (i.avatar_id && !(await one(`SELECT 1 FROM media WHERE id=$1 AND owner_id=$2 AND kind='image' AND received=parts`, [i.avatar_id, me.id]))) throw new AppError(400, 'bad_media');
   const n = { ...me, ...i };
   // A badge vouches for a name. Under another name it could be used to impersonate, so it has to be asked for again.
-  await q('UPDATE profiles SET name=$2,bio=$3,country=$4,locale=$5,interests=$6,show_presence=$7,read_receipts=$8,avatar_id=$9,verified=CASE WHEN $10 THEN verified END WHERE user_id=$1',
-    [me.id, n.name, n.bio, n.country, n.locale, n.interests, n.show_presence, n.read_receipts, n.avatar_id, n.name === me.name || me.role === 'admin']);
+  await q('UPDATE profiles SET name=$2,bio=$3,country=$4,locale=$5,interests=$6,show_presence=$7,read_receipts=$8,avatar_id=$9,occupation=$11,university=$12,verified=CASE WHEN $10 THEN verified END WHERE user_id=$1',
+    [me.id, n.name, n.bio, n.country, n.locale, n.interests, n.show_presence, n.read_receipts, n.avatar_id, n.name === me.name || me.role === 'admin', n.occupation, n.university]);
 }
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 const PLAIN = (col: string) => `translate(lower(${col}),'áéíóúàèìòùâêîôûäëïöüãõñç','aeiouaeiouaeiouaeiouaonc')`;

@@ -6,11 +6,13 @@ import { Avatar, Dialog, Load, TopicOrb } from '@/components/ui';
 import { api, uploadFile, useApi, useApp } from '@/lib/client';
 import { LOCALES, type Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
+import { UNIVERSITIES } from '@/lib/academics';
 
 export const setTheme = (v: string) => { document.cookie = `nx_theme=${v};path=/;max-age=31536000;samesite=lax`; document.documentElement.dataset.theme = v === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : v; };
 export function Settings() {
   const { me, t, refresh, toast, fail } = useApp();
-  const [f, set] = useState({ name: me.name, bio: me.bio, country: me.country, locale: me.locale, interests: me.interests, show_presence: me.show_presence, read_receipts: me.read_receipts });
+  const [f, set] = useState({ name: me.name, bio: me.bio, country: me.country, occupation: me.occupation, university: me.university, locale: me.locale, interests: me.interests, show_presence: me.show_presence, read_receipts: me.read_receipts });
+  const [student, setStudent] = useState(!!me.university);
   const [pw, setPw] = useState({ current: '', next: '' }), [del, setDel] = useState<string | null>(null), [theme, pick] = useState('system'), file = useRef<HTMLInputElement>(null);
   useEffect(() => { pick(document.cookie.match(/nx_theme=(\w+)/)?.[1] ?? 'system'); }, []);
   const run = async (g: () => Promise<unknown>, note = t('changes_saved')) => { try { await g(); toast(note); } catch (e) { fail(e); } };
@@ -20,6 +22,9 @@ export function Settings() {
       <label className="field">{t('name')}<input required maxLength={60} value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />{me.verified && me.role !== 'admin' && <small>{t('v_name_change')}</small>}</label>
       <label className="field">{t('bio')}<textarea rows={3} maxLength={300} value={f.bio} onChange={(e) => set({ ...f, bio: e.target.value })} /></label>
       <label className="field">{t('country')}<input maxLength={60} value={f.country} onChange={(e) => set({ ...f, country: e.target.value })} /></label>
+      <label className="field">{t('occupation')}<input maxLength={80} placeholder={t('occupation_ph')} value={f.occupation} onChange={(e) => set({ ...f, occupation: e.target.value })} /></label>
+      <label className="check"><input type="checkbox" checked={student} onChange={(e) => { setStudent(e.target.checked); if (!e.target.checked) set({ ...f, university: '' }); }} /><span>{t('is_student')}</span></label>
+      {student && <label className="field">{t('university')}<select value={f.university} onChange={(e) => set({ ...f, university: e.target.value })}><option value="">{t('choose_university')}</option>{UNIVERSITIES.map((u) => <option key={u} value={u}>{u}</option>)}</select></label>}
       <label className="field">{t('language')}<select value={f.locale} onChange={(e) => set({ ...f, locale: e.target.value as any })}>{Object.entries(LOCALES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       <div className="field">{t('interests')}<div className="chips">{TOPICS.slice(1).map((x) => <button type="button" key={x} className="chip" aria-pressed={f.interests.includes(x)} onClick={() => set({ ...f, interests: f.interests.includes(x) ? f.interests.filter((y) => y !== x) : [...f.interests, x] })}><TopicOrb topic={x} />{t(`t_${x}`)}</button>)}</div></div>
       <h2>{t('privacy')}</h2>

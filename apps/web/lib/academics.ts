@@ -47,3 +47,25 @@ export const ACADEMIC: AcademicGroup[] = [
     items: ['Artes plásticas', 'Música', 'Diseño de interiores', 'Diseño industrial', 'Turismo', 'Gastronomía', 'Hotelería'],
   },
 ];
+
+// Universities a student can pick in their profile. El Salvador first; "Otra universidad" covers the rest.
+export const UNIVERSITIES: string[] = [
+  'Universidad de El Salvador (UES)',
+  'Universidad Centroamericana José Simeón Cañas (UCA)',
+  'Universidad Gerardo Barrios (UGB)',
+  'Universidad de Oriente (UNIVO)',
+  'Instituto Especializado de Profesionales de la Salud (IEPROES)',
+  'Universidad Dr. Andrés Bello',
+  'Universidad Modular Abierta (UMA)',
+  'Universidad Francisco Gavidia (UFG)',
+  'Universidad Tecnológica de El Salvador (UTEC)',
+  'Universidad Don Bosco (UDB)',
+  'Universidad Evangélica de El Salvador (UEES)',
+  'Universidad Católica de El Salvador (UNICAES)',
+  'Universidad Pedagógica de El Salvador (UPES)',
+  'Universidad Luterana Salvadoreña (ULS)',
+  'Universidad Salvadoreña Alberto Masferrer (USAM)',
+  'Escuela Superior de Economía y Negocios (ESEN)',
+  'Instituto Tecnológico Centroamericano (ITCA-FEPADE)',
+  'Otra universidad',
+];
