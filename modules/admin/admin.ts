@@ -23,16 +23,16 @@ export async function aiStatus() {
   return {
     providers: Object.values(providers).map((p) => ({ id: p.id, label: p.label, configured: p.configured() })),
     routes: await getSetting('ai.routes', defaultRoutes()), daily_limit: await getSetting('ai.daily_limit', DEFAULT_DAILY),
-    disabled_agents: await getSetting<string[]>('ai.disabled_agents', []), agents: AGENT_IDS,
+    disabled_agents: await getSetting<string[]>('ai.disabled_agents', []), agents: AGENT_IDS, paused: await getSetting('ai.paused', false),
     usage: await q(`SELECT provider,model,count(*)::int AS calls,count(*) FILTER (WHERE NOT ok)::int AS failed,sum(input_tokens)::int AS input,sum(output_tokens)::int AS output,
       sum(cost_usd)::float AS cost,bool_or(ok AND cost_usd IS NULL) AS cost_unknown,round(avg(latency_ms) FILTER (WHERE ok))::int AS latency FROM ai_usage WHERE created_at>now()-interval '30 days' GROUP BY 1,2 ORDER BY calls DESC`),
     errors: await q('SELECT provider,model,purpose,error,created_at FROM ai_usage WHERE NOT ok ORDER BY created_at DESC LIMIT 10'),
   };
 }
 const RouteList = z.array(z.object({ provider: z.string().refine((p) => p in providers, 'unknown provider'), model: z.string().trim().min(1).max(120) })).min(1).max(12);
-export const AiConfig = z.object({ routes: z.object({ fast: RouteList, deep: RouteList }), daily_limit: z.number().int().min(1).max(10000), disabled_agents: z.array(z.enum(AGENT_IDS as [string, ...string[]])).max(AGENT_IDS.length - 1) });
+export const AiConfig = z.object({ routes: z.object({ fast: RouteList, deep: RouteList }), daily_limit: z.number().int().min(1).max(10000), disabled_agents: z.array(z.enum(AGENT_IDS as [string, ...string[]])).max(AGENT_IDS.length - 1), paused: z.boolean().default(false) });
 export async function saveAi(me: Me, c: z.infer<typeof AiConfig>) {
-  await setSetting('ai.routes', c.routes); await setSetting('ai.daily_limit', c.daily_limit); await setSetting('ai.disabled_agents', c.disabled_agents);
+  await setSetting('ai.routes', c.routes); await setSetting('ai.daily_limit', c.daily_limit); await setSetting('ai.disabled_agents', c.disabled_agents); await setSetting('ai.paused', c.paused);
   await audit('admin.ai_config', { userId: me.id, severity: 'warning' });
 }
 export const listUsers = (text: string) => q(

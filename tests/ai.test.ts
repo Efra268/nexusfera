@@ -87,6 +87,16 @@ describe('orchestrator', () => {
     await a.ok('DELETE', `/ai/chats/${id}`);
     expect((await a.call('GET', `/ai/chats/${id}`)).status).toBe(404);
   });
+  it('the pause switch stops Nexus for everyone until it is turned off', async () => {
+    script = () => ({ text: 'ok' });
+    await setSetting('ai.paused', true);
+    try {
+      expect((await a.ok('GET', '/me')).ai).toBe(false);
+      expect((await a.call('POST', '/ai/rewrite', { text: 'hola', mode: 'improve' })).data.error).toBe('ai_paused');
+      expect((await a.call('POST', '/ai/chat', { text: 'hola', agents: ['stem'] })).data.error).toBe('ai_paused');
+    } finally { await setSetting('ai.paused', false); }
+    expect((await a.ok('GET', '/me')).ai).toBe(true);
+  });
   it('remembers the conversation, and nobody else can open it', async () => {
     script = (b) => (isPlan(b) ? { text: '{}' } : { text: 'Encantado, Ana' });
     const id = (await ask(a, { text: 'Me llamo Ana', agents: ['humanities'] })).of('conversation')[0].id;

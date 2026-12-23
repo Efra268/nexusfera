@@ -60,4 +60,4 @@ const ECONOMY: Route[] = [{ provider: 'openai', model: 'gpt-6-luna' }, { provide
 export const defaultRoutes = (): RoutingTable => (process.env.AI_ECONOMY === '1' ? { fast: ECONOMY, deep: ECONOMY } : DEFAULT_ROUTES);
 export const routesFor = async (tier: Tier) =>
   (await getSetting<RoutingTable>('ai.routes', defaultRoutes()))[tier].filter((r) => providers[r.provider]?.configured());
-export const aiAvailable = async () => (await routesFor('fast')).length > 0;
+export const aiAvailable = async () => !(await getSetting('ai.paused', false)) && (await routesFor('fast')).length > 0;

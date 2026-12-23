@@ -25,7 +25,15 @@ async function referenceText(me: Me, about?: About): Promise<string | undefined>
   return `POST by @${p.author.handle}: ${p.body}${p.media.length ? '\n[It has images or video you cannot see]' : ''}${p.poll ? `\nPOLL: ${p.poll.map((o) => `${o.label} (${o.votes})`).join(', ')}` : ''}${p.repost ? `\nQUOTING @${p.repost.author.handle}: ${p.repost.body}` : ''}${comments.length ? `\n\nCOMMENTS\n${comments.map((c) => `@${c.handle}: ${c.body}`).join('\n')}` : ''}`;
 }
 export type ChatEvent = CoreEvent | { type: 'conversation'; id: string; title: string };
+/** At most a few Nexus runs per person at once, so nobody can open many streams to overload the service. */
+const running = new Map<string, number>();
+const MAX_RUNS = 3;
 export async function chat(me: Me, i: { text: string; conversationId?: string; about?: About; agents?: AgentId[] }, signal: AbortSignal): Promise<AsyncGenerator<ChatEvent>> {
+  if ((running.get(me.id) ?? 0) >= MAX_RUNS) throw new AppError(429, 'ai_busy');
+  running.set(me.id, (running.get(me.id) ?? 0) + 1);
+  let released = false;
+  const release = () => { if (!released) { released = true; running.set(me.id, Math.max(0, (running.get(me.id) ?? 1) - 1)); } };
+  try {
   await spendAi(me);
   const reference = await referenceText(me, i.about);
   let id = i.conversationId, title = '';
@@ -63,8 +71,9 @@ export async function chat(me: Me, i: { text: string; conversationId?: string; a
           compact(conversationId, me.id).catch((err) => console.error('[context]', err.message));
         } else yield e;
       }
-    } finally { await save(); } // keep what was written if the reader closed the page or the model stopped
+    } finally { await save(); release(); } // keep what was written if the reader closed the page or the model stopped
   })();
+  } catch (e) { release(); throw e; }
 }
 const stripRef = (s: string) => s.replace(/\n\n<reference>[\s\S]*<\/reference>$/, '');
 export const listChats = (me: Me) => q('SELECT id,title,updated_at FROM ai_conversations WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 60', [me.id]);
