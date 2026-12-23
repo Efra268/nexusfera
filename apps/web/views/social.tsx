@@ -1,5 +1,5 @@
 'use client';
-import { Lock, Search as SearchIcon } from 'lucide-react';
+import { Bookmark, Heart, Lock, MessageCircle, Plus, Search as SearchIcon, Share2, UserPlus, VolumeX, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,7 +10,7 @@ import { REACTIONS } from '@/components/Post';
 import { Seal, SealNote } from '@/components/Seal';
 import { ReportDialog } from '@/components/Report';
 import { useNexus } from '@/components/Nexus';
-import { Avatar, Dialog, Empty, Load, Mark, TopicOrb } from '@/components/ui';
+import { Avatar, Dialog, Empty, Load, Mark, RichText, TopicOrb } from '@/components/ui';
 import { ago, api, useApi, useApp, usePolling } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
@@ -105,19 +105,58 @@ function Members({ slug, role }: { slug: string; role: string | null }) {
 }
 export function Videos() {
   const { t, fail } = useApp();
-  const nexus = useNexus();
   const q = useApi<Post[]>('/videos');
   const root = useRef<HTMLUListElement>(null);
+  const [make, setMake] = useState(false), [comments, setComments] = useState<Post | null>(null);
   useEffect(() => {
     if (!root.current) return;
-    const o = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target as HTMLVideoElement; if (e.isIntersecting) { v.muted = true; v.play().catch(() => {}); } else v.pause(); }), { threshold: .7 });
+    const o = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target as HTMLVideoElement; if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }), { threshold: .6 });
     root.current.querySelectorAll('video').forEach((v) => o.observe(v));
     return () => o.disconnect();
   }, [q.data?.length]);
-  return <Load q={q}>{(d) => d.length ? <ul className="reel" ref={root} tabIndex={0} aria-label={t('videos')}>{d.map((p) => <li key={p.id}><video src={`/api/media/${p.media.find((m) => m.kind === 'video')!.id}`} loop playsInline controls preload="metadata" />
-    <div className="cap"><Link href={`/u/${p.author.handle}`}><strong>{p.author.name}<Seal v={p.author.verified} /></strong></Link><p>{p.body}</p><div className="row" style={{ marginTop: '.3rem', marginInlineStart: '-.6rem', gap: 0 }}>
-      <button className="act" aria-pressed={!!p.my_reaction} onClick={async () => { try { const n = await api('PUT', `/posts/${p.id}/reaction`, { kind: p.my_reaction ? null : 'like' }); q.set(d.map((x) => (x.id === p.id ? n : x))); } catch (e) { fail(e); } }}>{p.my_reaction ? REACTIONS.find((r) => r[0] === p.my_reaction)?.[1] : '🤍'} {Object.values(p.reactions).reduce((a, b) => a + b, 0)} <span className="vh">{t('like')}</span></button>
-      <Link className="act" href={`/p/${p.id}`}>{t('comments')} {p.comments}</Link><button className="act" onClick={() => nexus({ about: { kind: 'post', id: p.id } })}>{t('ask_nexus')}</button></div></div></li>)}</ul> : <><div className="top"><h1>{t('videos')}</h1></div><Empty>{t('no_videos')}</Empty></>}</Load>;
+  const set = (p: Post) => q.set((d) => d && d.map((x) => (x.id === p.id ? p : x)));
+  return <>
+    <Load q={q}>{(d) => d.length ? <ul className="reel" ref={root} tabIndex={0} aria-label={t('videos')}>{d.map((p) => <VideoItem key={p.id} p={p} onChange={set} onComments={() => setComments(p)} />)}</ul>
+      : <><div className="top"><h1>{t('videos')}</h1></div><Empty>{t('no_videos')}</Empty></>}</Load>
+    <button className="fab" style={{ bottom: '5.5rem' }} onClick={() => setMake(true)}><span style={{ background: 'var(--bg)', borderRadius: '50%', padding: 4, display: 'grid' }}><Plus size={26} color="var(--ink)" /></span><b>{t('video_create')}</b></button>
+    {make && <Dialog title={t('video_create')} onClose={() => setMake(false)}><p className="mute small">{t('video_only')}</p><Composer onPost={(p) => { setMake(false); if (p.media.some((m) => m.kind === 'video')) q.set((d) => [p, ...(d ?? [])]); else fail('bad_file_type'); }} /></Dialog>}
+    {comments && <CommentsSheet post={comments} onClose={() => setComments(null)} onChange={set} />}
+  </>;
+}
+function VideoItem({ p, onChange, onComments }: { p: Post; onChange(p: Post): void; onComments(): void }) {
+  const { t, me, toast, fail } = useApp();
+  const nexus = useNexus();
+  const vid = useRef<HTMLVideoElement>(null);
+  const [muted, setMuted] = useState(true);
+  const act = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { fail(e); } };
+  const likes = Object.values(p.reactions).reduce((a, b) => a + b, 0);
+  const share = () => act(async () => { const url = `${location.origin}/p/${p.id}`; if (navigator.share) await navigator.share({ url, title: p.author.name }).catch(() => {}); else { await navigator.clipboard.writeText(url); toast(t('copied')); } });
+  const Rail = ({ icon, label, count, on, onClick }: { icon: any; label: string; count?: number; on?: boolean; onClick(): void }) =>
+    <button className={`vbtn${on ? ' on' : ''}`} aria-pressed={on} aria-label={label} title={label} onClick={onClick}>{icon}{count ? <b>{count}</b> : null}</button>;
+  return <li>
+    <video ref={vid} src={`/api/media/${p.media.find((m) => m.kind === 'video')!.id}`} loop playsInline muted={muted} preload="metadata" onClick={() => { if (vid.current) vid.current.paused ? vid.current.play() : vid.current.pause(); }} />
+    {muted && <button className="vmute" onClick={() => { setMuted(false); if (vid.current) { vid.current.muted = false; vid.current.play().catch(() => {}); } }}><VolumeX size={18} />{t('tap_unmute')}</button>}
+    <div className="vrail">
+      <Link href={`/u/${p.author.handle}`} className="vava"><Avatar p={p.author} size={48} link={false} />{!p.mine && !p.author.followed && <span className="vplus" aria-hidden><UserPlus size={13} /></span>}</Link>
+      {!p.mine && <button className="vbtn small" aria-label={t(p.author.followed ? 'unfollow' : 'follow')} onClick={() => act(async () => { await api('PUT', `/users/${p.author.id}/follow`, { on: !p.author.followed }); onChange({ ...p, author: { ...p.author, followed: !p.author.followed } }); })}>{t(p.author.followed ? 'following' : 'follow')}</button>}
+      <Rail icon={<Heart size={30} fill={p.my_reaction ? 'currentColor' : 'none'} />} label={t('like')} count={likes} on={!!p.my_reaction} onClick={() => act(async () => onChange(await api('PUT', `/posts/${p.id}/reaction`, { kind: p.my_reaction ? null : 'like' })))} />
+      <Rail icon={<MessageCircle size={29} />} label={t('comments')} count={p.comments} onClick={onComments} />
+      <Rail icon={<Bookmark size={29} fill={p.saved ? 'currentColor' : 'none'} />} label={t(p.saved ? 'unsave' : 'save')} on={p.saved} onClick={() => act(async () => { await api('PUT', `/posts/${p.id}/saved`, { on: !p.saved }); onChange({ ...p, saved: !p.saved }); })} />
+      <Rail icon={<Share2 size={28} />} label={t('share')} count={p.reposts || undefined} onClick={share} />
+      <Rail icon={<Mark size={30} />} label={t('ask_nexus')} onClick={() => nexus({ about: { kind: 'post', id: p.id } })} />
+    </div>
+    <div className="cap"><Link href={`/u/${p.author.handle}`}><strong>{p.author.name}<Seal v={p.author.verified} /></strong> <span className="small">@{p.author.handle}</span></Link>{p.body && <p><RichText text={p.body} /></p>}</div>
+  </li>;
+}
+function CommentsSheet({ post, onClose, onChange }: { post: Post; onClose(): void; onChange(p: Post): void }) {
+  const { t, me, locale, fail } = useApp();
+  const q = useApi<{ post: Post; comments: any[] }>(`/posts/${post.id}`);
+  const [text, setText] = useState(''), [busy, setBusy] = useState(false);
+  const send = async () => { if (!text.trim() || busy) return; setBusy(true); try { await api('POST', `/posts/${post.id}/comments`, { body: text }); setText(''); await q.load(); onChange({ ...post, comments: post.comments + 1 }); } catch (e) { fail(e); } finally { setBusy(false); } };
+  return <Dialog title={t('comments')} onClose={onClose}><Load q={q}>{(d) => <div className="stack">
+    {d.comments.length ? <ul className="thread" style={{ maxHeight: '45dvh', overflow: 'auto' }}>{d.comments.filter((c) => !c.parent_id).map((c) => <li key={c.id}><Avatar p={c} size={34} /><div><div className="who"><Link href={`/u/${c.handle}`}>{c.name}<Seal v={c.verified} /></Link><span className="mute small">{ago(c.created_at, locale)}</span></div><p style={{ whiteSpace: 'pre-wrap' }}><RichText text={c.body} /></p></div></li>)}</ul> : <p className="mute" style={{ textAlign: 'center', padding: 'var(--s5)' }}>{t('no_comments')}</p>}
+    <form className="row" style={{ alignItems: 'flex-end' }} onSubmit={(e) => { e.preventDefault(); send(); }}><Avatar p={me} size={34} link={false} /><textarea className="grow" rows={1} style={{ minHeight: '2.6rem' }} maxLength={2000} value={text} placeholder={t('comment')} aria-label={t('comment')} onChange={(e) => setText(e.target.value)} /><button className="btn main" disabled={!text.trim() || busy}>{t('comment')}</button></form>
+  </div>}</Load></Dialog>;
 }
 const CATS: [string, Key][] = [['', 'all'], ['world', 'world'], ['science', 'science_n'], ['technology', 'technology_n'], ['economy', 'economy'], ['culture', 'culture'], ['sports', 'sports_n']];
 export function News() {

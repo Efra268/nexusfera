@@ -75,6 +75,14 @@ try {
     const webm = await ada.evaluate(async () => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d')!; let n = 0; const i = setInterval(() => { g.fillStyle = `hsl(${n++ * 9} 80% 50%)`; g.fillRect(0, 0, 320, 240); }, 40); const r = new MediaRecorder(c.captureStream(25), { mimeType: 'video/webm' }); const parts: Blob[] = []; r.ondataavailable = (e) => parts.push(e.data); r.start(); await new Promise((x) => setTimeout(x, 900)); await new Promise((x) => { r.onstop = x; r.stop(); }); clearInterval(i); const b = new Uint8Array(await new Blob(parts).arrayBuffer()); return btoa(String.fromCharCode(...b)); });
     await ada.locator('.composer input[type=file]').setInputFiles({ name: 'a.webm', mimeType: 'video/webm', buffer: Buffer.from(webm, 'base64') }); await ada.locator('.composer video').waitFor(); await ada.getByLabel('¿Qué quieres compartir?').fill('Un vídeo corto'); await btn(ada, 'Publicar').click(); await post(ada, 'Un vídeo corto').locator('video').waitFor();
     await ada.goto(`${U}/videos`); await ada.waitForFunction(() => { const v = document.querySelector('.reel video') as any; return v && v.currentTime > 0.1; }); });
+  await step('videos work like a short-video feed: like, save, comment and create', async () => {
+    const reel = ada.locator('.reel > li').first();
+    await reel.getByRole('button', { name: 'Me gusta' }).click(); await reel.locator('.vbtn.on').first().waitFor();
+    await reel.getByRole('button', { name: 'Guardar' }).click(); await ada.waitForTimeout(200);
+    await reel.getByRole('button', { name: 'Comentarios' }).click(); const sheet = ada.getByRole('dialog'); await sheet.getByPlaceholder('Comentar').fill('¡Gran vídeo!'); await sheet.getByRole('button', { name: 'Comentar' }).click(); await sheet.getByText('¡Gran vídeo!').waitFor(); await ada.keyboard.press('Escape');
+    await ada.screenshot({ path: `${shots}/videos-reel.png` });
+    await ada.getByRole('button', { name: 'Crear vídeo' }).click(); await ada.getByRole('dialog').getByText(/Solo se admiten vídeos/).waitFor(); await ada.keyboard.press('Escape');
+  });
   await step('latest feed, react, save, quote and repost (phone)', async () => {
     await sam.goto(`${U}/home`); await sam.getByRole('tab', { name: 'General' }).click(); const x = post(sam, 'Sunlight takes'); await x.waitFor();
     await x.getByLabel(/^Reaccionar/).click(); await x.getByRole('button', { name: /Me enseña/ }).click(); await x.getByText('💡').first().waitFor();
