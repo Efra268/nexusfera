@@ -1,6 +1,6 @@
 # Seguridad
 
-Revisión hecha durante el desarrollo. **No sustituye a una auditoría externa** y no permite afirmar que la plataforma sea segura en producción.
+Revisión hecha durante el desarrollo, con una batería de 24 ataques automáticos que se repite en cada cambio (`tests/security.test.ts`). **No sustituye a una auditoría externa** y no permite afirmar que la plataforma sea segura en producción.
 
 | Riesgo | Medida | Comprobado con |
 |---|---|---|
