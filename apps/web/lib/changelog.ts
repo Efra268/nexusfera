@@ -5,6 +5,18 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-23',
+    title: ['Nexus IA renovada, Aprender y más seguridad', 'Nexus AI revamped, Learn and more security', 'Nexus IA renouvelée, Apprendre et plus de sécurité'],
+    items: [
+      ['Nexus IA ahora responde bien hasta las preguntas más complejas, y si un modelo falla, cambia solo a otro.', 'Nexus AI now answers even the most complex questions, and switches model on its own if one fails.', 'Nexus IA répond désormais même aux questions complexes, et change de modèle tout seul en cas d’échec.'],
+      ['Nuevos especialistas en Nexus: Salud, Derecho, Relaciones Internacionales y Economía.', 'New Nexus specialists: Health, Law, International Relations and Economics.', 'Nouveaux spécialistes Nexus : Santé, Droit, Relations internationales et Économie.'],
+      ['En Aprender puedes subir tus apuntes o PDF y estudiar con ejercicios hechos a partir de ellos.', 'In Learn you can upload your notes or PDFs and study with exercises made from them.', 'Dans Apprendre, importez vos notes ou PDF et révisez avec des exercices tirés de ceux-ci.'],
+      ['Tu perfil ahora incluye ocupación y, si eres estudiante, tu universidad.', 'Your profile now includes occupation and, for students, your university.', 'Votre profil inclut désormais la profession et, pour les étudiants, l’université.'],
+      ['Más temas en Aprender y Noticias, incluida política e internacional.', 'More topics in Learn and News, including politics and world affairs.', 'Plus de thèmes dans Apprendre et Actualités, dont la politique et l’international.'],
+      ['Seguridad de datos reforzada: enlaces más seguros y protección extra del navegador.', 'Hardened data security: safer links and extra browser protection.', 'Sécurité des données renforcée : liens plus sûrs et protection navigateur supplémentaire.'],
+    ],
+  },
+  {
+    date: '2026-12-23',
     title: ['Seguridad y novedades', 'Security and what’s new', 'Sécurité et nouveautés'],
     items: [
       ['Esta sección de Novedades: cada mejora de NEXUSFERA se muestra aquí.', 'This What’s new section: every NEXUSFERA improvement shows up here.', 'Cette section Nouveautés : chaque amélioration de NEXUSFERA y apparaît.'],
