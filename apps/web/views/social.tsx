@@ -158,7 +158,7 @@ function CommentsSheet({ post, onClose, onChange }: { post: Post; onClose(): voi
     <form className="row" style={{ alignItems: 'flex-end' }} onSubmit={(e) => { e.preventDefault(); send(); }}><Avatar p={me} size={34} link={false} /><textarea className="grow" rows={1} style={{ minHeight: '2.6rem' }} maxLength={2000} value={text} placeholder={t('comment')} aria-label={t('comment')} onChange={(e) => setText(e.target.value)} /><button className="btn main" disabled={!text.trim() || busy}>{t('comment')}</button></form>
   </div>}</Load></Dialog>;
 }
-const CATS: [string, Key][] = [['', 'all'], ['world', 'world'], ['science', 'science_n'], ['technology', 'technology_n'], ['economy', 'economy'], ['culture', 'culture'], ['sports', 'sports_n']];
+const CATS: [string, Key][] = [['', 'all'], ['world', 'world'], ['politics', 'politics_n'], ['science', 'science_n'], ['technology', 'technology_n'], ['economy', 'economy'], ['culture', 'culture'], ['sports', 'sports_n']];
 export function News() {
   const { t, locale } = useApp();
   const nexus = useNexus();

@@ -1,7 +1,7 @@
 import { XMLParser } from 'fast-xml-parser';
 
 /** Reads the publishers' feeds. It knows nothing about the database, so a scheduled job can run it on its own. */
-export const CATEGORIES = ['world', 'science', 'technology', 'economy', 'culture', 'sports'] as const;
+export const CATEGORIES = ['world', 'politics', 'science', 'technology', 'economy', 'culture', 'sports'] as const;
 type Source = { name: string; url: string; lang: 'es' | 'en' | 'fr'; category: (typeof CATEGORIES)[number] };
 // Public RSS feeds. We store headline, short summary and link, and always send the reader to the publisher.
 export const SOURCES: Source[] = [
@@ -48,6 +48,15 @@ export const SOURCES: Source[] = [
   { name: 'Le Monde', url: 'https://www.lemonde.fr/culture/rss_full.xml', lang: 'fr', category: 'culture' },
   { name: 'France 24', url: 'https://www.france24.com/fr/culture/rss', lang: 'fr', category: 'culture' },
   { name: 'Le Monde', url: 'https://www.lemonde.fr/sport/rss_full.xml', lang: 'fr', category: 'sports' },
+  // Política y relaciones internacionales
+  { name: 'El País', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/internacional/portada', lang: 'es', category: 'politics' },
+  { name: 'El País', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/espana/portada', lang: 'es', category: 'politics' },
+  { name: 'RFI', url: 'https://www.rfi.fr/es/rss', lang: 'es', category: 'politics' },
+  { name: 'BBC News', url: 'https://feeds.bbci.co.uk/news/politics/rss.xml', lang: 'en', category: 'politics' },
+  { name: 'The Guardian', url: 'https://www.theguardian.com/politics/rss', lang: 'en', category: 'politics' },
+  { name: 'Al Jazeera', url: 'https://www.aljazeera.com/xml/rss/all.xml', lang: 'en', category: 'politics' },
+  { name: 'France 24', url: 'https://www.france24.com/fr/france/rss', lang: 'fr', category: 'politics' },
+  { name: 'RFI', url: 'https://www.rfi.fr/fr/rss', lang: 'fr', category: 'politics' },
 ];
 const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const decode = (s: string) => s.replace(/&(#x?[\da-f]+|\w+);/gi, (m, e: string) => {
