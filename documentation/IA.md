@@ -5,6 +5,9 @@ Hace falta una **clave de API**, distinta de las suscripciones ChatGPT Plus, Cla
 | Proveedor | Variable | Dónde se obtiene | Estado |
 |---|---|---|---|
 | OpenRouter (muchos modelos, algunos gratis) | `OPENROUTER_API_KEY` | openrouter.ai | **Probado con respuestas reales** |
+| Groq (gratis, muy rápido) | `GROQ_API_KEY` | console.groq.com/keys | Adaptador probado; clave gratuita |
+| NVIDIA NIM (gratis, modelos grandes) | `NVIDIA_API_KEY` | build.nvidia.com | Adaptador probado; clave gratuita |
+| LLM7 (sin clave, de reserva) | `LLM7_ENABLED=1` | api.llm7.io | Compartido y de mejor esfuerzo: puede dejar de funcionar |
 | OpenAI | `OPENAI_API_KEY` | platform.openai.com | Programado, sin probar con clave |
 | Pasarela de IA de Netlify | ninguna: la pone Netlify | incluida en el plan | **Probada en vivo** |
 | Anthropic | `ANTHROPIC_API_KEY` | platform.claude.com | Programado, sin probar con clave |
@@ -14,7 +17,8 @@ Hace falta una **clave de API**, distinta de las suscripciones ChatGPT Plus, Cla
 
 Al poner la primera clave de un proveedor sin probar, haz una pregunta y mira **Administración, IA y costes**: si el nombre de un modelo no es correcto, ahí aparece el error y ahí se corrige, sin tocar código.
 
-- **Elección de modelo.** Dos listas ordenadas: tareas rápidas y razonamiento. Se usa el primero disponible y, si falla, el siguiente.
+- **Elección de modelo.** Dos listas ordenadas: tareas rápidas y razonamiento. Se usa el primero disponible y, si falla, el siguiente. Si pones una clave gratuita de Groq o NVIDIA, Nexus las usa automáticamente como alternativas.
+- **Mejoras de Nexus.** Cada respuesta indica qué modelo la generó; si se corta por longitud puedes pulsar «Continuar», y «Regenerar» rehace la última respuesta.
 - **Modelos gratuitos.** Sirven para probar, no para abrir al público: cupo diario pequeño y saturación frecuente. Una pregunta con tres especialistas tardó 32 segundos.
 - **Costes.** Se registran tokens, coste, tiempo y fallos. Contrasta los precios de `core/model-router/config.ts` con cada proveedor. Hay un límite diario por persona.
 - **Privacidad.** Se envía la pregunta, el historial de esa conversación y la publicación o noticia abierta. No se envían los mensajes privados. Algunos modelos gratuitos pueden entrenar con lo enviado: revisa sus condiciones.

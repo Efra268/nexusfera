@@ -87,9 +87,14 @@ export function Chat({ conversationId, about, prompt, onConversation }: { conver
             {m.busy && !m.agents ? t('thinking') : Object.entries(m.agents ?? {}).map(([a, s]) => <span key={a} className={s}><Orb color={AGENTS.find((x) => x[0] === a)?.[1] ?? 'var(--mute)'} />{t(`ag_${a}` as Key)}</span>)}
           </div>
           <Markdown text={m.content} />
-          {m.warn && <p className="small mute">{t(m.warn)}</p>}
+          {m.warn && m.warn !== 'stopped' && <p className="small mute">{t(m.warn)}</p>}
           {m.error && <p className="bad" role="alert">{errorText(t, m.error)}</p>}
-          {m.error && !busy && i === turns.length - 1 && <button className="btn slim" onClick={() => send(turns[i - 1].content)}>{t('retry')}</button>}
+          {!m.busy && i === turns.length - 1 && turns[i - 1]?.role === 'user' && <div className="row" style={{ gap: '.4rem', flexWrap: 'wrap', marginTop: '.4rem' }}>
+            {(m.error || m.warn === 'stopped') ? <button className="btn slim" onClick={() => send(turns[i - 1].content)}>{t('retry')}</button>
+              : <>{m.warn === 'truncated' && <button className="btn slim" onClick={() => send(t('continue_prompt'))}>{t('continue_')}</button>}
+                <button className="btn slim" onClick={() => send(turns[i - 1].content)}>{t('regenerate')}</button></>}
+          </div>}
+          {m.model && !m.busy && !m.error && <p className="mute" style={{ fontSize: '.72rem', marginTop: '.3rem' }}>{t('answered_by', { m: m.model })}</p>}
         </article>)}
       </div>
       <div className="ask">
