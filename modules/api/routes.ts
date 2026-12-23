@@ -142,6 +142,8 @@ route('POST /learn/quizzes', 'user', 'Generate exercises', z.object({ subject: t
 route('GET /learn/quizzes/:id', 'user', 'Open exercises', null, (c) => edu.getQuiz(c.me, c.p.id));
 route('POST /learn/quizzes/:id', 'user', 'Submit answers and get the correction', z.object({ answers: z.array(z.number().int().min(0).max(3)).max(10) }), (c) => edu.submitQuiz(c.me, c.p.id, c.body.answers));
 route('GET /news', 'user', 'Headlines and when they were last updated. lang, category', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category'))));
+// Public, so a free external scheduler (e.g. cron-job.org) can keep news fresh even when nobody is online. Safe to call often: the 15-minute lock does the rest.
+route('GET /cron/refresh', 'public', 'Refresh news and run daily upkeep; for an external scheduler', null, async () => { const added = await news.refreshIfStale().catch(() => 0); background.run(maintainSometimes()); return { ok: true, added }; });
 route('GET /news/:id/compare', 'user', 'Similar articles from other publishers', null, (c) => news.compare(c.p.id));
 
 // Moderation and administration
