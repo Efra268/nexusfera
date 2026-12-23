@@ -39,11 +39,12 @@ function Overview() {
 function Users() {
   const { t, me, locale, fail } = useApp();
   const [text, setText] = useState(''), [act, setAct] = useState<{ id: string; action: 'suspend' | 'ban' | 'reinstate' } | null>(null);
-  const [badge, setBadge] = useState<any>(null);
+  const [badge, setBadge] = useState<any>(null), [role, setRole] = useState<{ u: any; role: string } | null>(null);
   const q = useApi<any[]>(`/admin/users?q=${encodeURIComponent(text)}`);
-  return <div className="pad stack"><input type="search" value={text} placeholder={t('find_person')} aria-label={t('find_person')} onChange={(e) => setText(e.target.value)} /><Load q={q}>{(d) => <div className="scroll"><table className="data"><thead><tr><th>{t('user')}</th><th>{t('email')}</th><th>{t('status')}</th><th>{t('role')}</th><th /></tr></thead><tbody>{d.map((u) => <tr key={u.id}><td>{u.name}<Seal v={u.verified} /><br /><span className="mute">@{u.handle}</span></td><td>{u.email}</td><td className={u.status === 'active' ? '' : 'bad'}>{t(u.status as Key)}{u.status === 'suspended' && u.suspended_until && <><br /><span className="small">{t('until', { d: new Date(u.suspended_until).toLocaleDateString(locale) })}</span></>}</td>
-    <td>{u.id === me.id ? u.role : <select aria-label={`${t('role')} @${u.handle}`} style={{ width: 'auto', padding: '.3rem' }} value={u.role} onChange={async (e) => { try { await api('PUT', `/admin/users/${u.id}/role`, { role: e.target.value }); q.load(); } catch (x) { fail(x); } }}><option value="user">{t('user')}</option><option value="moderator">{t('moderator')}</option><option value="admin">{t('admin')}</option></select>}</td>
+  return <div className="pad stack"><input type="search" value={text} placeholder={t('find_person')} aria-label={t('find_person')} onChange={(e) => setText(e.target.value)} /><Load q={q}>{(d) => <div className="scroll"><table className="data"><thead><tr><th>{t('user')}</th><th>{t('email')}</th><th>{t('status')}</th><th>{t('role')}</th><th /></tr></thead><tbody>{d.map((u) => <tr key={u.id}><td>{u.name}<Seal v={u.verified} /><br /><span className="mute">@{u.handle}</span><br /><span className="small mute">{t('joined', { d: new Date(u.created_at).toLocaleDateString(locale) })} · {u.last_seen_at ? t('last_seen', { d: ago(u.last_seen_at, locale) }) : t('never_seen')}</span></td><td>{u.email}</td><td className={u.status === 'active' ? '' : 'bad'}>{t(u.status as Key)}{u.status === 'suspended' && u.suspended_until && <><br /><span className="small">{t('until', { d: new Date(u.suspended_until).toLocaleDateString(locale) })}</span></>}</td>
+    <td>{u.id === me.id ? u.role : <select aria-label={`${t('role')} @${u.handle}`} style={{ width: 'auto', padding: '.3rem' }} value={u.role} onChange={(e) => { if (e.target.value !== u.role) setRole({ u, role: e.target.value }); }}><option value="user">{t('user')}</option><option value="moderator">{t('moderator')}</option><option value="admin">{t('admin')}</option></select>}</td>
     <td><span className="row" style={{ gap: '.4rem' }}><button className="btn slim" onClick={() => setBadge(u)}>{t('v_badge')}</button>{u.id !== me.id && <>{u.status === 'active' ? <><button className="btn slim" onClick={() => setAct({ id: u.id, action: 'suspend' })}>{t('suspend')}</button><button className="btn slim risk" onClick={() => setAct({ id: u.id, action: 'ban' })}>{t('ban')}</button></> : <button className="btn slim" onClick={() => setAct({ id: u.id, action: 'reinstate' })}>{t('reinstate')}</button>}</>}</span></td></tr>)}</tbody></table></div>}</Load>
+    {role && <RoleDialog u={role.u} role={role.role} onClose={() => setRole(null)} onDone={q.load} />}
     {badge && <BadgeDialog u={badge} onClose={() => setBadge(null)} onDone={q.load} />}
     {act && <Decide title={t(`a_${act.action}` as Key)} label={t(act.action)} days={act.action === 'suspend'} onClose={() => setAct(null)} onDone={async (note, days) => { await api('POST', `/admin/users/${act.id}/sanction`, { action: act.action, note, days }); q.load(); }} />}</div>;
 }
@@ -63,6 +64,16 @@ function AiPanel() {
       <label className="field">{t('daily_limit')}<input type="number" min={1} max={10000} value={v.limit} onChange={(e) => set({ ...v, limit: +e.target.value })} /></label>
       <div className="field">{t('active_agents')}<div className="chips">{d.agents.map((a: string) => <button type="button" key={a} className="chip" aria-pressed={!v.off.includes(a)} onClick={() => set({ ...v, off: v.off.includes(a) ? v.off.filter((x: string) => x !== a) : [...v.off, a] })}>{t(`ag_${a}` as Key)}</button>)}</div></div>
       <button className="btn main" style={{ justifySelf: 'start' }}>{t('save_changes')}</button></form></div>; }}</Load>;
+}
+function RoleDialog({ u, role, onClose, onDone }: { u: any; role: string; onClose(): void; onDone(): void }) {
+  const { t, fail, toast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const risky = role === 'admin' || role === 'moderator' || u.role === 'admin';
+  return <Dialog title={t('role_change')} onClose={onClose}><div className="stack">
+    <p>{t('role_to', { h: u.handle })}</p>
+    <p className="note"><strong>{t((role === 'user' ? 'user' : role === 'moderator' ? 'moderator' : 'admin') as Key)}</strong> — {t(`role_can_${role}` as Key)}</p>
+    <div className="row end"><button className="btn" onClick={onClose}>{t('cancel')}</button><button className={`btn ${risky ? 'risk' : 'main'}`} disabled={busy} onClick={async () => { setBusy(true); try { await api('PUT', `/admin/users/${u.id}/role`, { role }); toast(t('changes_saved')); onDone(); onClose(); } catch (x) { fail(x); setBusy(false); } }}>{t('role_change')}</button></div>
+  </div></Dialog>;
 }
 function BadgeDialog({ u, onClose, onDone }: { u: any; onClose(): void; onDone(): void }) {
   const { t, fail, toast } = useApp();
