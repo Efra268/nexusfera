@@ -25,5 +25,5 @@ services:
         value: "200"
       - key: OPENAI_EMBEDDING_MODEL
         value: "off"
-      # Files: Render's free disk is temporary. For permanent photos/videos, add Cloudflare R2
-      # and a storage adapter later; MEDIA_STORAGE is left unset so uploads use local disk for now.
+      # Files: photos/videos are stored in the Postgres database by default (MEDIA_STORAGE=db),
+      # so they survive Render restarts. For a bigger/cheaper store later, add Cloudflare R2.
