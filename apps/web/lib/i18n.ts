@@ -2,7 +2,7 @@ export type Locale = 'es' | 'en' | 'fr';
 export const LOCALES: Record<Locale, string> = { es: 'Español', en: 'English', fr: 'Français' };
 // key: [español, English, français]
 const T = {
-  home: ['Inicio', 'Home', 'Accueil'], nexus: ['Nexus', 'Nexus', 'Nexus'], learn: ['Aprender', 'Learn', 'Apprendre'], videos: ['Vídeos', 'Videos', 'Vidéos'],
+  home: ['Inicio', 'Home', 'Accueil'], nexus: ['Nexus', 'Nexus', 'Nexus'], learn: ['Aprender', 'Learn', 'Apprendre'], videos: ['Vídeos', 'Videos', 'Vidéos'], whats_new: ['Novedades', 'What’s new', 'Nouveautés'],
   messages: ['Mensajes', 'Messages', 'Messages'], communities: ['Comunidades', 'Communities', 'Communautés'], news: ['Noticias', 'News', 'Actualités'], notifications: ['Avisos', 'Notifications', 'Notifications'],
   saved: ['Guardado', 'Saved', 'Enregistrés'], profile: ['Perfil', 'Profile', 'Profil'], settings: ['Ajustes', 'Settings', 'Réglages'], admin: ['Administración', 'Administration', 'Administration'], moderation: ['Moderación', 'Moderation', 'Modération'], search: ['Buscar', 'Search', 'Rechercher'], more: ['Más', 'More', 'Plus'],
   // landing
