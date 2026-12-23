@@ -46,6 +46,15 @@ export async function decrypt(userId: string, peerPublicKey: string, payload: st
   return new TextDecoder().decode(pt);
 }
 export const isEncrypted = (s: string) => s.startsWith('e1:');
+/**
+ * A security code both people can compare out of band (in person, by call). Same for both sides.
+ * If it matches, no one swapped a key in the middle; if the other person's code differs, something is wrong.
+ */
+export async function safetyNumber(publicA: string, publicB: string): Promise<string> {
+  const [x, y] = [publicA, publicB].sort();
+  const h = new DataView(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x + y)));
+  return Array.from({ length: 12 }, (_, i) => String(h.getUint16(i * 2)).padStart(5, '0')).join(' ');
+}
 /** Publishes this device's public key if the account has none yet, or a different one. */
 export async function ensurePublished(userId: string, current: string | null, put: (publicKey: string) => Promise<unknown>) {
   const mine = await exportPublic(userId);
