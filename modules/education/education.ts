@@ -4,13 +4,16 @@ import { askAi, extractJson } from '@nexusfera/core/model-router/router';
 import { AppError } from '@nexusfera/security/guard';
 import type { Me } from '../auth/auth';
 import { spendAi } from '../ai/quota';
+import { materialText } from './materials';
 
 export const Quiz = z.object({ questions: z.array(z.object({
   question: z.string().min(1).max(1000), options: z.array(z.string().min(1).max(400)).length(4), answer: z.number().int().min(0).max(3), explanation: z.string().min(1).max(1500),
 })).min(3).max(10) });
 const NAMES: Record<string, string> = { es: 'Spanish', en: 'English', fr: 'French' };
 
-export async function createQuiz(me: Me, i: { subject: string; topic: string; level: string }) {
+export async function createQuiz(me: Me, i: { subject: string; topic: string; level: string; materialId?: string }) {
+  const mat = i.materialId ? await materialText(me, i.materialId) : null; // validates ownership before spending AI
+  const source = mat ? `\n\nStudy material to base the exercises on — use ONLY the facts in it, do not add outside knowledge:\n"""\n${mat.text.slice(0, 12000)}\n"""` : '';
   await spendAi(me);
   let last: unknown;
   for (let n = 0; n < 2; n++) {
@@ -19,7 +22,7 @@ export async function createQuiz(me: Me, i: { subject: string; topic: string; le
         tier: 'deep', purpose: 'quiz', userId: me.id,
         system: `You write accurate multiple-choice exercises. Exactly 5 questions, 4 options each, one correct. Solve each question yourself before fixing the answer, and vary the position of the correct option. Use $...$ for maths. ${me.age < 18 ? 'The student is a minor: age-appropriate content only.' : ''}
 Reply with JSON only: {"questions":[{"question":"","options":["","","",""],"answer":0,"explanation":""}]}. "answer" is the index 0-3. In JSON strings, write each LaTeX backslash as a double backslash.`,
-        messages: [{ role: 'user', content: `Subject: ${i.subject}\nTopic: ${i.topic}\nLevel: ${i.level}\nLanguage: ${NAMES[me.locale]}` }],
+        messages: [{ role: 'user', content: `Subject: ${i.subject}\nTopic: ${i.topic}\nLevel: ${i.level}\nLanguage: ${NAMES[me.locale]}${source}` }],
       });
       const quiz = Quiz.parse(extractJson(text));
       const row = await one('INSERT INTO quizzes(user_id,subject,topic,level,questions) VALUES ($1,$2,$3,$4,$5) RETURNING id', [me.id, i.subject, i.topic, i.level, JSON.stringify(quiz.questions)]);

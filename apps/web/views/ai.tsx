@@ -1,7 +1,7 @@
 'use client';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Chat, useNexus } from '@/components/Nexus';
 import { Markdown } from '@/components/Markdown';
 import { Load, TopicOrb } from '@/components/ui';
@@ -32,6 +32,8 @@ export function Learn() {
   const router = useRouter(), id = useSearchParams().get('quiz');
   const q = useApi<{ subjects: any[]; recent: any[]; streak: number }>(id ? null : '/learn');
   const [f, set] = useState({ subject: 'Matemática', topic: '', level: 'basic' }), [busy, setBusy] = useState(false);
+  const mats = useApi<any[]>(id ? null : '/learn/materials');
+  const matFile = useRef<HTMLInputElement>(null);
   if (id) return <QuizView id={id} />;
   return <><div className="top"><h1>{t('learn_title')}</h1></div>
     <form className="pad stack" style={{ paddingTop: 0 }} onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { router.push(`/learn?quiz=${(await api<Quiz>('POST', '/learn/quizzes', f)).id}`); } catch (x) { fail(x); } finally { setBusy(false); } }}>
@@ -40,6 +42,14 @@ export function Learn() {
         <label className="field grow">{t('level')}<select value={f.level} onChange={(e) => set({ ...f, level: e.target.value })}>{(['basic', 'intermediate', 'advanced'] as const).map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></label></div>
       {ai ? <button className="btn main" style={{ justifySelf: 'start' }} disabled={busy} aria-busy={busy}>{t(busy ? 'making_quiz' : 'make_quiz')}</button> : <p className="note">{t('ai_off')}</p>}
     </form>
+    <section className="pad rule stack">
+      <div className="row"><h2 className="grow">{t('my_materials')}</h2>
+        <input ref={matFile} type="file" hidden accept=".pdf,.txt,.md,text/plain,text/markdown,application/pdf" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (!x) return; setBusy(true); (async () => { try { await api('POST', `/learn/materials?subject=${encodeURIComponent(f.subject)}&title=${encodeURIComponent((x.name.replace(/\.[^.]+$/, '') || 'Material').slice(0, 120))}`, x); await mats.load(); } catch (err) { fail(err); } finally { setBusy(false); } })(); }} />
+        <button type="button" className="btn slim" disabled={busy} onClick={() => matFile.current?.click()}><Plus size={16} />{t('upload_material')}</button>
+      </div>
+      <p className="note">{t('materials_help')}</p>
+      {mats.data?.length ? <ul className="items">{mats.data.map((m) => <li key={m.id}><div className="row grow" style={{ gap: '.5rem', alignItems: 'center' }}><TopicOrb topic={m.subject} /><span className="grow">{m.title}<br /><span className="small mute">{m.subject}</span></span>{ai && <button type="button" className="btn slim" disabled={busy} onClick={async () => { setBusy(true); try { router.push(`/learn?quiz=${(await api<Quiz>('POST', '/learn/quizzes', { subject: m.subject, topic: m.title, level: f.level, material_id: m.id })).id}`); } catch (err) { fail(err); } finally { setBusy(false); } }}>{t('study_this')}</button>}<button type="button" className="icon" aria-label={t('del_material')} title={t('del_material')} onClick={async () => { try { await api('DELETE', `/learn/materials/${m.id}`); await mats.load(); } catch (err) { fail(err); } }}><Trash2 size={18} /></button></div></li>)}</ul> : <p className="mute">{t('no_materials')}</p>}
+    </section>
     <Load q={q}>{(d) => <><section className="pad rule stack"><div className="row"><h2 className="grow">{t('progress')}</h2>{d.streak > 0 && <span><strong>{d.streak}</strong> {t('streak')}</span>}</div>
       {d.subjects.length ? d.subjects.map((s) => <div key={s.subject}><div className="row small"><TopicOrb topic={s.subject} /><strong className="grow">{known(s.subject) ? t(`t_${s.subject}` as Key) : s.subject}</strong><span className="mute">{t('average')} {s.average}%</span></div><div className="meter" style={{ '--c': topicColor(s.subject), marginTop: '.4rem' } as any}><i style={{ width: `${s.average}%` }} /></div></div>) : <p className="mute">{t('no_progress')}</p>}</section>
       {!!d.recent.length && <section className="rule"><h2 className="pad" style={{ paddingBottom: '.5rem' }}>{t('recent_quizzes')}</h2><ul className="items">{d.recent.map((r) => <li key={r.id}><button onClick={() => router.push(`/learn?quiz=${r.id}`)}><TopicOrb topic={r.subject} /><span className="grow">{r.topic}<br /><span className="small mute">{t(r.level as Key)}, {ago(r.created_at, locale)}</span></span><strong>{r.score === null ? <span className="mute small">{t('pending')}</span> : `${r.score}%`}</strong></button></li>)}</ul></section>}</>}</Load></>;
