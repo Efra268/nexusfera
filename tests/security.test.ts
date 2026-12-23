@@ -38,6 +38,17 @@ describe('CSRF', () => {
     expect((await a.ok('POST', '/posts', { body: 'legítimo' })).id).toBeDefined();
   });
 });
+describe('CORS', () => {
+  it('allows our own origin and a preflight, and gives foreign origins no access', async () => {
+    const pre = await a.raw('OPTIONS', '/me');
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('access-control-allow-origin')).toBe('http://nx.test');
+    const ours = await a.raw('GET', '/me', undefined, { origin: 'http://nx.test' });
+    expect(ours.headers.get('access-control-allow-origin')).toBe('http://nx.test');
+    const evil = await a.raw('GET', '/me', undefined, { origin: 'https://evil.test' });
+    expect(evil.headers.get('access-control-allow-origin')).toBeNull();
+  });
+});
 describe('injection', () => {
   it('SQL and oversized input are inert', async () => {
     expect((await a.call('GET', `/users/${encodeURIComponent("' OR '1'='1")}`)).status).toBe(404);

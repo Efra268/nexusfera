@@ -165,19 +165,29 @@ export const readToken = (cookies: string | null) => cookies?.match(new RegExp(`
 /** TRUST_PROXY=1 reads X-Forwarded-For; a header name reads that header. Unset, the address is unknown and per-IP limits rest. */
 const clientIp = (r: Request) => { const t = process.env.TRUST_PROXY; return (t ? r.headers.get(t === '1' ? 'x-forwarded-for' : t)?.split(',').at(-1)?.trim() : null) ?? ''; };
 
-/** Every API request passes here: origin check, session, role, limits, validation, errors. */
+/** Only our own site and explicitly approved app origins (CORS_ORIGINS, e.g. the mobile app) may call the API from a browser. */
+const corsAllow = (req: Request, url: URL): string | null => {
+  const o = req.headers.get('origin');
+  if (!o || !URL.canParse(o)) return null;
+  const host = process.env.APP_URL ? new URL(process.env.APP_URL).host : req.headers.get('host') ?? url.host;
+  const extra = (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  return new URL(o).host === host || extra.includes(o) ? o : null;
+};
+const corsHeaders = (o: string | null): Record<string, string> => (o ? { 'access-control-allow-origin': o, 'access-control-allow-credentials': 'true', vary: 'Origin' } : {});
+
+/** Every API request passes here: CORS, origin check, session, role, limits, validation, errors. */
 export async function handleApi(req: Request): Promise<Response> {
+  const url = new URL(req.url);
+  const allowed = corsAllow(req, url);
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...corsHeaders(allowed), 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' } });
+  const res = await (async (): Promise<Response> => {
   try {
-    const url = new URL(req.url);
     const parts = url.pathname.replace(/^\/api\//, '').split('/').map(decodeURIComponent);
     const p: Record<string, string> = {};
     const r = compiled.find((r) => r.method === req.method && r.parts.length === parts.length && r.parts.every((s, i) => (s[0] === ':' ? ((p[s.slice(1)] = parts[i]), true) : s === parts[i])));
     if (!r) throw new AppError(404, 'not_found');
-    // CSRF: browsers always attach Origin to cross-site writes, and it must be ours.
-    if (req.method !== 'GET') {
-      const origin = req.headers.get('origin'), host = process.env.APP_URL ? new URL(process.env.APP_URL).host : req.headers.get('host') ?? url.host;
-      if (!origin || !URL.canParse(origin) || new URL(origin).host !== host) throw new AppError(403, 'bad_origin');
-    }
+    // CSRF + CORS: a write must carry an Origin we allow (our own site or an approved app origin); no Origin is rejected.
+    if (req.method !== 'GET' && !allowed) throw new AppError(403, 'bad_origin');
     if (p.id && !id.safeParse(p.id).success) throw new AppError(404, 'not_found');
     const token = readToken(req.headers.get('cookie')), ip = clientIp(req);
     let me: auth.Me | null = null;
@@ -207,5 +217,8 @@ export async function handleApi(req: Request): Promise<Response> {
     console.error('[api]', req.method, new URL(req.url).pathname, e);
     return json({ error: 'server' }, 500);
   }
+  })();
+  for (const [k, v] of Object.entries(corsHeaders(allowed))) res.headers.set(k, v);
+  return res;
 }
 export const health = async () => { await one('SELECT 1 AS ok'); return json({ ok: true }); };
