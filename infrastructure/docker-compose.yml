@@ -15,7 +15,19 @@ services:
     environment:
       DATABASE_URL: postgres://nexusfera:${POSTGRES_PASSWORD}@db:5432/nexusfera
     volumes: [uploads:/data/uploads]
-    ports: ["127.0.0.1:3000:3000"]   # put an HTTPS proxy (Caddy, nginx...) in front
+    expose: ["3000"]
     depends_on: { db: { condition: service_healthy } }
     restart: unless-stopped
-volumes: { db: {}, uploads: {} }
+  # Automatic HTTPS. Point your domain's DNS to the server, set DOMAIN in .env, open ports 80 and 443.
+  caddy:
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env, e.g. nexusfera.com}
+    volumes:
+      - ./infrastructure/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web]
+    restart: unless-stopped
+volumes: { db: {}, uploads: {}, caddy_data: {}, caddy_config: {} }

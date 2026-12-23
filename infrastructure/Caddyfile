@@ -1,0 +1,6 @@
+# Caddy gets and renews a free HTTPS certificate automatically for your domain,
+# and forwards traffic to the app. Set DOMAIN in .env (e.g. nexusfera.com).
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}

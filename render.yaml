@@ -1,0 +1,29 @@
+# NEXUSFERA on Render. In Render: New → Blueprint → pick this repo. It builds the Docker image
+# from infrastructure/Dockerfile. Create a Neon Postgres first and paste its URL into DATABASE_URL.
+# Secrets are NOT stored here: set them in the Render dashboard (marked sync:false below).
+services:
+  - type: web
+    name: nexusfera
+    runtime: docker
+    dockerfilePath: ./infrastructure/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: APP_URL
+        sync: false # e.g. https://nexusfera.onrender.com (set after the first deploy, then redeploy)
+      - key: DATABASE_URL
+        sync: false # from Neon: postgresql://...  (a Postgres with the pgvector extension)
+      - key: OPENROUTER_API_KEY
+        sync: false # or GROQ_API_KEY / GEMINI_API_KEY / etc. — at least one for Nexus
+      - key: AI_SITE_DAILY
+        value: "200"
+      - key: OPENAI_EMBEDDING_MODEL
+        value: "off"
+      # Files: Render's free disk is temporary. For permanent photos/videos, add Cloudflare R2
+      # and a storage adapter later; MEDIA_STORAGE is left unset so uploads use local disk for now.
