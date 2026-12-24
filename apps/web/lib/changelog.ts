@@ -5,6 +5,13 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Mira quién sigue a quién', 'See who follows who', 'Vois qui suit qui'],
+    items: [
+      ['Toca “seguidores” o “seguidos” en cualquier perfil para ver la lista de personas, con su insignia, y seguir o dejar de seguir desde ahí.', 'Tap “followers” or “following” on any profile to see the list of people, with their badge, and follow or unfollow right there.', 'Touche « abonnés » ou « abonnements » sur un profil pour voir la liste, avec les badges, et suivre ou ne plus suivre directement.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Cinco idiomas nuevos en la interfaz', 'Five new interface languages', 'Cinq nouvelles langues d’interface'],
     items: [
       ['NEXUSFERA ya habla portugués, italiano, alemán, ruso y árabe, además de español, inglés y francés.', 'NEXUSFERA now speaks Portuguese, Italian, German, Russian and Arabic, on top of Spanish, English and French.', 'NEXUSFERA parle désormais portugais, italien, allemand, russe et arabe, en plus de l’espagnol, l’anglais et le français.'],

@@ -20,6 +20,18 @@ export async function follow(me: Me, id: string, on: boolean) {
   const added = await q('INSERT INTO follows(follower_id,followee_id) SELECT $1,id FROM users WHERE id=$2 ON CONFLICT DO NOTHING RETURNING followee_id', [me.id, id]);
   if (added.length) await notify(id, me.id, 'follow', `/u/${me.handle}`);
 }
+/** The people who follow a user, or the people a user follows, newest first. Viewer-aware (follow state) and hides anyone in a block either way. */
+export async function followList(me: Me, handle: string, rel: 'followers' | 'following') {
+  const target = await one('SELECT user_id FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.handle=$1 AND u.status<>$3 AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id=p.user_id AND b.blocked_id=$2)', [handle.toLowerCase(), me.id, 'banned']);
+  if (!target) throw new AppError(404, 'not_found');
+  const join = rel === 'followers' ? 'JOIN follows f ON f.follower_id=p.user_id AND f.followee_id=$2' : 'JOIN follows f ON f.followee_id=p.user_id AND f.follower_id=$2';
+  return q(
+    `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.avatar_id,p.verified,p.user_id=$1 AS mine,
+       EXISTS (SELECT 1 FROM follows WHERE follower_id=$1 AND followee_id=p.user_id) AS followed
+     FROM profiles p JOIN users u ON u.id=p.user_id ${join}
+     WHERE u.status='active' AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=p.user_id AND b.blocked_id=$1) OR (b.blocker_id=$1 AND b.blocked_id=p.user_id))
+     ORDER BY f.created_at DESC LIMIT 200`, [me.id, target.user_id]);
+}
 export async function block(me: Me, id: string, on: boolean) {
   if (id === me.id) throw new AppError(400, 'own_profile');
   if (!on) return void (await q('DELETE FROM blocks WHERE blocker_id=$1 AND blocked_id=$2', [me.id, id]));

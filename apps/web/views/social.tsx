@@ -21,6 +21,7 @@ export function Profile({ handle }: { handle: string }) {
   const router = useRouter();
   const q = useApi<{ profile: any; posts: Post[] }>(`/users/${encodeURIComponent(handle)}`);
   const [report, setReport] = useState(false);
+  const [list, setList] = useState<null | 'followers' | 'following'>(null);
   const act = async (f: () => Promise<unknown>) => { try { await f(); await q.load(); } catch (e) { fail(e); } };
   return <Load q={q}>{({ profile: p, posts }) => <>
     <div style={{ height: '7rem', background: 'var(--arc)' }} />
@@ -31,13 +32,24 @@ export function Profile({ handle }: { handle: string }) {
       {p.verified && <SealNote v={p.verified} />}
       {p.bio && <p style={{ whiteSpace: 'pre-wrap' }}>{p.bio}</p>}
       {(p.occupation || p.university) && <p className="row wrap small mute" style={{ gap: '.3rem 1.2rem' }}>{p.occupation && <span className="row" style={{ gap: '.4rem' }}><Briefcase size={15} />{p.occupation}</span>}{p.university && <span className="row" style={{ gap: '.4rem' }}><GraduationCap size={15} />{p.university}</span>}</p>}
-      <p><strong>{p.followers}</strong> <span className="mute">{t('followers')}</span> &ensp; <strong>{p.following}</strong> <span className="mute">{t('follows')}</span></p>
+      <p className="row" style={{ gap: '1.3rem' }}><button type="button" className="count" onClick={() => setList('followers')}><strong>{p.followers}</strong> <span className="mute">{t('followers')}</span></button><button type="button" className="count" onClick={() => setList('following')}><strong>{p.following}</strong> <span className="mute">{t('follows')}</span></button></p>
       {!!p.interests.length && <div className="row wrap small" style={{ gap: '.3rem 1rem' }}>{p.interests.map((x: string) => <span key={x} className="row" style={{ gap: '.4rem' }}><TopicOrb topic={x} />{t(`t_${x}` as Key)}</span>)}</div>}
       {!p.mine && <div className="row">{p.blocked && <p className="small mute grow">{t('blocked_note')}</p>}<button className="btn slim" onClick={() => act(() => api('PUT', `/users/${p.id}/block`, { on: !p.blocked }))}>{t(p.blocked ? 'unblock' : 'block')}</button><button className="btn slim" onClick={() => setReport(true)}>{t('report')}</button></div>}
     </div>
     <div className="rule">{posts.length ? <PostList posts={posts} set={(f) => q.set((d) => d && { ...d, posts: f(d.posts) })} /> : <Empty>{t('no_posts')}</Empty>}</div>
     {report && <ReportDialog kind="user" id={p.id} onClose={() => setReport(false)} />}
+    {list && <FollowList handle={p.handle} rel={list} onClose={() => setList(null)} />}
   </>}</Load>;
+}
+/** Who follows someone, or who they follow — the list behind the profile counts. */
+function FollowList({ handle, rel, onClose }: { handle: string; rel: 'followers' | 'following'; onClose(): void }) {
+  const { t, fail } = useApp();
+  const q = useApi<any[]>(`/users/${encodeURIComponent(handle)}/${rel}`);
+  return <Dialog title={t(rel === 'followers' ? 'followers' : 'follows')} onClose={onClose}>
+    <Load q={q}>{(d) => d.length ? <ul className="items">{d.map((p) => <li key={p.id} className="row" style={{ paddingInlineEnd: '.25rem', gap: 0 }}>
+      <Link className="grow" style={{ minWidth: 0 }} href={`/u/${p.handle}`} onClick={onClose}><Avatar p={p} size={44} link={false} /><span className="grow clip"><strong>{p.name}<Seal v={p.verified} /></strong> <span className="mute">@{p.handle}</span>{p.bio && <><br /><span className="small mute clip">{p.bio}</span></>}</span></Link>
+      {!p.mine && <button className={`btn slim${p.followed ? '' : ' main'}`} onClick={async () => { try { await api('PUT', `/users/${p.id}/follow`, { on: !p.followed }); q.set(d.map((x) => (x.id === p.id ? { ...x, followed: !p.followed } : x))); } catch (e) { fail(e); } }}>{t(p.followed ? 'unfollow' : 'follow')}</button>}</li>)}</ul> : <Empty>{t(rel === 'followers' ? 'no_followers' : 'no_following')}</Empty>}</Load>
+  </Dialog>;
 }
 type Tab = 'people' | 'posts' | 'communities';
 export function Search() {
