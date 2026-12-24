@@ -9,7 +9,8 @@ import { LOCALES, type Key } from '@/lib/i18n';
 import { TIMEZONES } from '@/lib/timezones';
 import { TOPICS } from '@/lib/topics';
 
-const FRAMES = ['none', 'christmas', 'gold', 'snow', 'evergreen', 'newyear'] as const;
+const FRAMES = ['none', 'christmas', 'gold', 'snow', 'evergreen', 'newyear', 'aura', 'royal'] as const;
+const PLUS_FRAMES = ['aura', 'royal'];
 import { UNIVERSITIES } from '@/lib/academics';
 import { countryOptions } from '@/lib/countries';
 
@@ -34,7 +35,7 @@ export function Settings() {
       {student && <label className="field">{t('university')}<select value={f.university} onChange={(e) => set({ ...f, university: e.target.value })}><option value="">{t('choose_university')}</option>{UNIVERSITIES.map((u) => <option key={u} value={u}>{u}</option>)}</select></label>}
       <label className="field">{t('language')}<select value={f.locale} onChange={(e) => set({ ...f, locale: e.target.value as any })}>{Object.entries(LOCALES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       <label className="field">{t('region')}<select value={f.timezone} onChange={(e) => set({ ...f, timezone: e.target.value })}>{zones.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select><small>{t('region_hint')}</small></label>
-      <div className="field">{t('profile_frame')}<div className="chips">{FRAMES.filter((x) => x !== 'christmas' || xmasLive()).map((x) => <button type="button" key={x} className="chip" aria-pressed={f.frame === x} onClick={() => set({ ...f, frame: x })}><Avatar p={{ ...me, frame: x }} size={30} link={false} />{t(`fr_${x}` as Key)}</button>)}</div><small>{t('frame_hint')}</small></div>
+      <div className="field">{t('profile_frame')}<div className="chips">{FRAMES.filter((x) => (x !== 'christmas' || xmasLive()) && (!PLUS_FRAMES.includes(x) || me.plus)).map((x) => <button type="button" key={x} className="chip" aria-pressed={f.frame === x} onClick={() => set({ ...f, frame: x })}><Avatar p={{ ...me, frame: x }} size={30} link={false} />{t(`fr_${x}` as Key)}</button>)}</div><small>{t('frame_hint')}</small></div>
       <div className="field">{t('interests')}<div className="chips">{TOPICS.slice(1).map((x) => <button type="button" key={x} className="chip" aria-pressed={f.interests.includes(x)} onClick={() => set({ ...f, interests: f.interests.includes(x) ? f.interests.filter((y) => y !== x) : [...f.interests, x] })}><TopicOrb topic={x} />{t(`t_${x}`)}</button>)}</div></div>
       <h2>{t('privacy')}</h2>
       <label className="check"><input type="checkbox" checked={f.private} onChange={(e) => set({ ...f, private: e.target.checked })} /><span>{t('private_account')}<small>{t('private_account_hint')}</small></span></label>
@@ -49,9 +50,17 @@ export function Settings() {
     <VerificationSection />
     <section className="pad rule stack"><h2>{t('plus_title')}</h2>
       {me.plus
-        ? <p><strong>{t('plus_active')}</strong>{me.plus_until && <> · {t('plus_until_label')} {new Date(me.plus_until).toLocaleDateString(me.locale)}</>}</p>
+        ? <p><strong style={{ color: 'var(--main)' }}>⭐ {t('plus_active')}</strong>{me.plus_until && <> · {t('plus_until_label')} {new Date(me.plus_until).toLocaleDateString(me.locale)}</>}</p>
         : <p className="mute">{t('plus_free')}</p>}
-      <p className="small mute">{t('plus_perk_ai')} {t('plus_soon')}</p>
+      <ul className="small" style={{ margin: 0, paddingInlineStart: '1.1rem', lineHeight: 1.9 }}>
+        <li>{t('plus_inc_ai')}</li>
+        <li>{t('plus_inc_frames')}</li>
+        <li>{t('plus_inc_badge')}</li>
+      </ul>
+      {!me.plus && <div className="row wrap" style={{ alignItems: 'center', gap: '.7rem' }}>
+        <strong>{t('plus_price')}</strong><span className="small mute">{t('plus_price_year')}</span>
+        <button type="button" className="btn main" onClick={() => toast(t('plus_soon'))}>{t('plus_join')}</button>
+      </div>}
     </section>
     <PushSection />
     <InstallSection />

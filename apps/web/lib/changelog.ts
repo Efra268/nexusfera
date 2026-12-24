@@ -7,6 +7,15 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Nexusfera Plus: insignia y marcos', 'Nexusfera Plus: badge and frames', 'Nexusfera Plus : badge et cadres'],
+    items: [
+      ['Quienes tengan Plus lucen una insignia ⭐ junto a su nombre en toda la app, para que se note.', 'Plus members show a ⭐ badge next to their name across the app, so it stands out.', 'Les membres Plus affichent un badge ⭐ à côté de leur nom partout dans l’app.'],
+      ['Marcos de perfil exclusivos y animados (aura dorada y realeza), solo para Plus. Elígelos en Ajustes.', 'Exclusive animated profile frames (golden aura and royal), for Plus only. Pick them in Settings.', 'Cadres de profil exclusifs et animés (aura dorée et royal), réservés à Plus. À choisir dans les Réglages.'],
+      ['Y tu perfil muestra “Miembro Plus” para todo el mundo. Nexusfera Plus costará US$3.99 al mes; muy pronto.', 'And your profile shows “Plus member” to everyone. Nexusfera Plus will cost US$3.99/month; coming very soon.', 'Et ton profil affiche « Membre Plus » pour tous. Nexusfera Plus coûtera 3,99 $US/mois ; très bientôt.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Preparando Nexusfera Plus', 'Nexusfera Plus is coming', 'Nexusfera Plus arrive'],
     items: [
       ['Estamos preparando Nexusfera Plus. En Ajustes puedes ver tu estado; de momento se activa manualmente.', 'We’re preparing Nexusfera Plus. You can see your status in Settings; for now it’s enabled manually.', 'Nous préparons Nexusfera Plus. Vous voyez votre statut dans Réglages ; pour l’instant activé manuellement.'],

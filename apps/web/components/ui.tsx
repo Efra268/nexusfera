@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Fragment, useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, type ReactNode } from 'react';
 import { useApp, xmasLive } from '@/lib/client';
 import { errorText } from '@/lib/i18n';
 import { topicColor } from '@/lib/topics';
@@ -46,6 +46,16 @@ export function Avatar({ p, size = 44, link = true, online, ring }: { p: { handl
     : face;
   const ringed = ring ? <span className={`sring sring-${ring}`}>{inner}</span> : inner;
   return link && p.handle ? <Link href={`/u/${p.handle}`} tabIndex={-1} aria-hidden="true" style={{ textDecoration: 'none', alignSelf: 'start' }}>{ringed}</Link> : ringed;
+}
+/** The Nexusfera Plus mark, shown beside a member's name so everyone sees they are Plus. */
+export function PlusBadge({ size = 15 }: { size?: number }) {
+  const { t } = useApp();
+  const id = useId();
+  return <svg className="plus-badge" width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={t('plus_badge')} style={{ verticalAlign: '-2px', marginInlineStart: '.25rem' }}>
+    <title>{t('plus_badge')}</title>
+    <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ffe9a8" /><stop offset=".5" stopColor="#f0b429" /><stop offset="1" stopColor="#b26a00" /></linearGradient></defs>
+    <path fill={`url(#${id})`} stroke="#8a5a00" strokeWidth=".5" d="M12 2.2l2.9 5.88 6.5.95-4.7 4.58 1.1 6.47L12 17.6l-5.8 3.05 1.1-6.47-4.7-4.58 6.5-.95z" />
+  </svg>;
 }
 /** Plain text with working links, mentions and hashtags. Never renders HTML. */
 export function RichText({ text }: { text: string }) {

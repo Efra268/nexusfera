@@ -1,11 +1,12 @@
 import { one, q } from '@nexusfera/database/client';
 import { AppError } from '@nexusfera/security/guard';
 import type { Me } from '../auth/auth';
+import { isPlus } from '../plus/plus';
 import { notify } from './notifications';
 
 export async function profile(viewer: string, handle: string) {
   const p = await one(
-    `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.country,p.occupation,p.university,p.interests,p.avatar_id,p.verified,u.created_at,p.user_id=$1 AS mine,
+    `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.country,p.occupation,p.university,p.interests,p.avatar_id,p.verified,u.created_at,(u.plus_until>now()) AS plus,p.user_id=$1 AS mine,
       p.private,p.followers_public,p.following_public,p.frame,p.cover_id,p.seasons,
       (p.show_presence AND p.last_seen_at>now()-interval '2 minutes') AS online,
       (SELECT count(*)::int FROM follows WHERE followee_id=p.user_id AND NOT pending) AS followers,(SELECT count(*)::int FROM follows WHERE follower_id=p.user_id AND NOT pending) AS following,
@@ -75,7 +76,9 @@ export async function block(me: Me, id: string, on: boolean) {
   await q('DELETE FROM follows WHERE (follower_id=$1 AND followee_id=$2) OR (follower_id=$2 AND followee_id=$1)', [me.id, id]);
 }
 /** The avatar frames a user may choose; the first set is Christmas-themed. */
-export const FRAMES = ['none', 'christmas', 'gold', 'snow', 'evergreen', 'newyear'] as const;
+export const FRAMES = ['none', 'christmas', 'gold', 'snow', 'evergreen', 'newyear', 'aura', 'royal'] as const;
+/** Frames only Nexusfera Plus members may wear; they animate and stand out from the rest. */
+export const PLUS_FRAMES = ['aura', 'royal'] as const;
 /** Built-in profile covers served from /covers/<name>.svg, usable without uploading an image. */
 export const PRESET_COVERS = ['xmas'];
 const isTimezone = (tz: string) => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; } };
@@ -88,6 +91,7 @@ export async function updateProfile(me: Me, i: Partial<Pick<Me, 'name' | 'bio' |
   }
   if (i.timezone !== undefined && !isTimezone(i.timezone)) throw new AppError(400, 'bad_timezone');
   if (i.frame !== undefined && !FRAMES.includes(i.frame as any)) throw new AppError(400, 'bad_frame');
+  if (i.frame && PLUS_FRAMES.includes(i.frame as any) && !(await isPlus(me.id))) throw new AppError(403, 'plus_only');
   const n = { ...me, ...i };
   // A badge vouches for a name. Under another name it could be used to impersonate, so it has to be asked for again.
   await q('UPDATE profiles SET name=$2,bio=$3,country=$4,locale=$5,interests=$6,show_presence=$7,read_receipts=$8,avatar_id=$9,occupation=$11,university=$12,private=$13,followers_public=$14,following_public=$15,timezone=$16,frame=$17,cover_id=$18,verified=CASE WHEN $10 THEN verified END WHERE user_id=$1',

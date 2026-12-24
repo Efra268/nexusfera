@@ -12,7 +12,7 @@ import { validateSticker } from './stickers';
 
 export type Post = {
   id: string; body: string; lang: string; topic: string; tags: string[]; created_at: string; scheduled: string | null; edited: boolean; mine: boolean;
-  author: { id: string; handle: string; name: string; avatar_id: string | null; verified: Verified | null; followed: boolean };
+  author: { id: string; handle: string; name: string; avatar_id: string | null; verified: Verified | null; frame?: string | null; plus?: boolean; followed: boolean };
   pinned: boolean | null;
   community: { slug: string; name: string } | null;
   media: { id: string; kind: 'image' | 'video' | 'audio'; transcript?: string | null }[];
@@ -37,6 +37,7 @@ export async function hydrate(viewer: string, ids: string[], nested = false): Pr
   const rows = await q(
     `SELECT p.id,p.body,p.lang,p.topic,p.tags,p.created_at,CASE WHEN p.scheduled_at>now() THEN p.scheduled_at END AS scheduled,p.edited_at IS NOT NULL AS edited,p.repost_of,p.author_id=$1 AS mine,p.id=a.pinned_post AS pinned,
       json_build_object('id',a.user_id,'handle',a.handle,'name',a.name,'avatar_id',a.avatar_id,'verified',a.verified,'frame',a.frame,
+        'plus',(SELECT u2.plus_until>now() FROM users u2 WHERE u2.id=a.user_id),
         'followed',EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=a.user_id)) AS author,
       (SELECT json_build_object('slug',c.slug,'name',c.name) FROM communities c WHERE c.id=p.community_id) AS community,
       COALESCE((SELECT json_agg(json_build_object('id',m.id,'kind',m.kind,'transcript',m.transcript) ORDER BY pm.position) FROM post_media pm JOIN media m ON m.id=pm.media_id WHERE pm.post_id=p.id),'[]') AS media,

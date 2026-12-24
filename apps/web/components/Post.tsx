@@ -10,7 +10,7 @@ import { Composer } from './Composer';
 import { useNexus } from './Nexus';
 import { Seal } from './Seal';
 import { ReportDialog } from './Report';
-import { Avatar, Dialog, Mark, Menu, RichText, TopicOrb } from './ui';
+import { Avatar, Dialog, Mark, Menu, PlusBadge, RichText, TopicOrb } from './ui';
 
 export const REACTIONS: [string, string, Key][] = [['like', '❤️', 'like'], ['insight', '💡', 'insight'], ['love', '🤩', 'love'], ['laugh', '😄', 'laugh'], ['disagree', '🤔', 'disagree']];
 const Media = ({ items }: { items: Post['media'] }) => items.length ? <div className={`pics n${items.length}`}>{items.map((m) => m.kind === 'image' ? <a key={m.id} href={`/api/media/${m.id}`} target="_blank" rel="noreferrer"><img src={`/api/media/${m.id}`} alt="" loading="lazy" /></a> : m.kind === 'audio' ? <AudioNote key={m.id} id={m.id} transcript={m.transcript} /> : <video key={m.id} src={`/api/media/${m.id}`} controls playsInline preload="metadata" />)}</div> : null;
@@ -35,7 +35,7 @@ export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?
     <div style={{ gridColumn: 1 }}><Avatar p={p.author} /></div>
     <div style={{ minWidth: 0, gridColumn: 2 }}>
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <div className="who grow"><Link href={`/u/${p.author.handle}`}>{p.author.name}<Seal v={p.author.verified} /></Link><span className="mute">@{p.author.handle}</span><Link className="mute" href={`/p/${p.id}`}><time dateTime={p.created_at} title={new Date(p.created_at).toLocaleString(locale)}>{ago(p.created_at, locale)}</time></Link>{p.edited && <span className="mute" title={t('edited')}> · {t('edited')}</span>}{p.scheduled && <span className="chip" style={{ marginInlineStart: '.4rem' }}><CalendarClock size={13} /> {t('scheduled')} {new Date(p.scheduled).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}</span>}
+        <div className="who grow"><Link href={`/u/${p.author.handle}`}>{p.author.name}<Seal v={p.author.verified} />{p.author.plus && <PlusBadge />}</Link><span className="mute">@{p.author.handle}</span><Link className="mute" href={`/p/${p.id}`}><time dateTime={p.created_at} title={new Date(p.created_at).toLocaleString(locale)}>{ago(p.created_at, locale)}</time></Link>{p.edited && <span className="mute" title={t('edited')}> · {t('edited')}</span>}{p.scheduled && <span className="chip" style={{ marginInlineStart: '.4rem' }}><CalendarClock size={13} /> {t('scheduled')} {new Date(p.scheduled).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}</span>}
           {p.community && <Link className="mute" href={`/c/${p.community.slug}`}>{p.community.name}</Link>}{!r && p.topic !== 'general' && <span className="mute row" style={{ gap: '.35rem' }}><TopicOrb topic={p.topic} />{t(`t_${p.topic}` as Key)}</span>}</div>
         <Menu label={t('more')} icon={<Ellipsis size={19} />}>
           <button onClick={() => act(async () => { await navigator.clipboard.writeText(`${location.origin}/p/${p.id}`); toast(t('copied')); })}>{t('copy_link')}</button>

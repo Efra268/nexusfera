@@ -29,4 +29,17 @@ describe('Nexusfera Plus (base entitlement)', () => {
     const [a, b] = [await person(), await person()];
     expect((await a.call('PUT', `/admin/users/${b.id}/plus`, { days: 30 })).status).toBe(403);
   });
+
+  it('gates exclusive frames to Plus members and shows plus on the profile', async () => {
+    const boss = await admin();
+    const u = await person();
+    const handle = (await u.ok('GET', '/me')).me.handle;
+    expect((await u.call('PATCH', '/me', { frame: 'aura' })).status).toBe(403);
+
+    await boss.ok('PUT', `/admin/users/${u.id}/plus`, { days: 10 });
+    await u.ok('PATCH', '/me', { frame: 'aura' });
+    const prof = (await u.ok('GET', `/users/${handle}`)).profile;
+    expect(prof.plus).toBe(true);
+    expect(prof.frame).toBe('aura');
+  });
 });
