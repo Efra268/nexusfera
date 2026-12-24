@@ -1,6 +1,6 @@
 import type { AgentId } from '@nexusfera/agents/registry';
 
-export const TOPICS = ['general', 'math', 'science', 'technology', 'health', 'history', 'philosophy', 'literature', 'languages', 'religion', 'economics', 'politics', 'arts', 'entertainment', 'sports'] as const;
+export const TOPICS = ['general', 'math', 'science', 'technology', 'health', 'history', 'philosophy', 'literature', 'languages', 'religion', 'economics', 'politics', 'arts', 'entertainment', 'sports', 'school', 'highschool', 'university'] as const;
 export type Topic = (typeof TOPICS)[number];
 export const LEARNING_TOPICS: Topic[] = ['math', 'science', 'technology', 'health', 'history', 'philosophy', 'literature', 'languages', 'economics'];
 
@@ -20,6 +20,9 @@ const STEMS: Record<Exclude<Topic, 'general'>, string> = {
   arts: 'arte art pintura painting peinture musica music musique diseno design fotograf photograph escultura sculpture arquitect architect',
   entertainment: 'pelicula movie film cine cinema serie videojuego videogame game actor concierto concert humor',
   sports: 'deporte sport futbol football soccer baloncesto basketball tenis tennis atlet athlet olimpi olympi maraton marathon',
+  school: 'escuela school ecole colegio kinder parvularia primaria secundaria maestra maestro alumno aula recreo uniforme_escolar centro_educativo educacion_basica nino_de_escuela',
+  highschool: 'bachillerato bachiller highschool high_school lycee preparatoria prepa instituto educacion_media selectividad graduacion colegial',
+  university: 'universidad university universite facultad campus carrera_universitaria tesis catedra universitario licenciatura posgrado postgrado maestria doctorado beca estudiante_universitario',
 };
 const table = Object.entries(STEMS).map(([t, s]) => [t as Topic, s.split(' ').map((x) => x.replace(/_/g, ' '))] as const);
 const plain = (s: string) => ' ' + s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ';
