@@ -12,12 +12,18 @@ export async function overview() {
   const totals = await one(`SELECT (SELECT count(*)::int FROM users) AS users,(SELECT count(*)::int FROM profiles WHERE last_seen_at>now()-interval '1 day') AS active_day,
     (SELECT count(*)::int FROM posts WHERE created_at>now()-interval '1 day') AS posts_day,(SELECT count(*)::int FROM messages WHERE created_at>now()-interval '1 day') AS messages_day,
     (SELECT count(*)::int FROM reports WHERE status='open') AS open_reports,(SELECT count(*)::int FROM appeals WHERE status='open') AS open_appeals,(SELECT count(*)::int FROM verification_requests WHERE status='open') AS open_verifications,
-    (SELECT count(*)::int FROM audit_log WHERE event='login.failed' AND created_at>now()-interval '1 day') AS failed_logins`);
+    (SELECT count(*)::int FROM audit_log WHERE event='login.failed' AND created_at>now()-interval '1 day') AS failed_logins,
+    (SELECT count(*)::int FROM app_installs) AS app_installs`);
   return {
     totals, database: { engine: (await engine()).kind, latency_ms: Math.round(performance.now() - t) },
     signups: await q(`SELECT d::date AS day,(SELECT count(*)::int FROM users WHERE created_at::date=d::date) AS n FROM generate_series(now()-interval '13 days',now(),'1 day') d ORDER BY 1`),
     alerts: await q(`SELECT a.id,a.event,a.severity,a.detail,a.created_at,p.handle FROM audit_log a LEFT JOIN profiles p ON p.user_id=a.user_id WHERE a.severity<>'info' ORDER BY a.created_at DESC LIMIT 40`),
   };
+}
+/** Records one app install (PWA), reported by the client; user_id is null when the installer was not signed in. */
+export async function recordInstall(platform: string | null, userId: string | null) {
+  await q('INSERT INTO app_installs(user_id,platform) VALUES ($1,$2)', [userId, platform ? platform.slice(0, 20) : null]);
+  return { ok: true };
 }
 export async function aiStatus() {
   return {

@@ -5,6 +5,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Instala NEXUSFERA y sube archivos más grandes', 'Install NEXUSFERA and upload bigger files', 'Installe NEXUSFERA et importe des fichiers plus grands'],
+    items: [
+      ['Arriba verás un acceso para descargar NEXUSFERA como app; se abre en su propia ventana, con su icono, y funciona como cualquier aplicación.', 'A shortcut at the top lets you install NEXUSFERA as an app; it opens in its own window, with its own icon, like any app.', 'Un raccourci en haut te permet d’installer NEXUSFERA comme une app ; elle s’ouvre dans sa propre fenêtre, avec son icône.'],
+      ['En Aprender ahora puedes subir archivos de hasta 50 MB (antes 10 MB).', 'In Learn you can now upload files up to 50 MB (previously 10 MB).', 'Dans Apprendre, tu peux maintenant importer des fichiers jusqu’à 50 Mo (au lieu de 10 Mo).'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Estudia desde tus diapositivas', 'Study from your slides', 'Révise à partir de tes diapositives'],
     items: [
       ['En Aprender ya puedes subir diapositivas de PowerPoint (.pptx), además de documentos de Word (.docx) y OpenDocument (.odp/.odt), no solo PDF o apuntes.', 'In Learn you can now upload PowerPoint slides (.pptx), as well as Word (.docx) and OpenDocument (.odp/.odt) files, not just PDFs or notes.', 'Dans Apprendre, tu peux maintenant importer des diapositives PowerPoint (.pptx), ainsi que des fichiers Word (.docx) et OpenDocument (.odp/.odt), pas seulement des PDF ou des notes.'],

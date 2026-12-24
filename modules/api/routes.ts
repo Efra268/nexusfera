@@ -153,6 +153,7 @@ route('POST /learn/quizzes/:id', 'user', 'Submit answers and get the correction'
 route('GET /news', 'user', 'Headlines and when they were last updated. lang, category, national, region', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category')), c.query.get('national') ? (c.me.country || '') : null, isRegion(c.query.get('region') ?? '') ? c.query.get('region')! : null));
 // Public, so a free external scheduler (e.g. cron-job.org) can keep news fresh even when nobody is online. Safe to call often: the 15-minute lock does the rest.
 route('GET /cron/refresh', 'public', 'Refresh news and run daily upkeep; for an external scheduler', null, async () => { const added = await news.refreshIfStale().catch(() => 0); background.run(maintainSometimes()); return { ok: true, added }; });
+route('POST /metrics/install', 'public', 'Record that the app was installed (PWA), reported by the client', z.object({ platform: z.string().max(20).optional() }), async (c) => { await rateLimit(`install:${c.ip}`, 30, 3600); return admin.recordInstall(c.body.platform ?? null, c.me?.id ?? null); });
 route('GET /news/:id/compare', 'user', 'Similar articles from other publishers', null, (c) => news.compare(c.p.id));
 
 // Moderation and administration
