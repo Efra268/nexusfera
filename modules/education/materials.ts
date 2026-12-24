@@ -2,7 +2,7 @@ import { one, q } from '@nexusfera/database/client';
 import { AppError, rateLimit } from '@nexusfera/security/guard';
 import type { Me } from '../auth/auth';
 
-export const MAX_MATERIAL = 50 * 1024 * 1024; // 50 MiB per file
+export const MAX_MATERIAL = (Number(process.env.AI_MAX_UPLOAD_MB) || 50) * 1024 * 1024; // max per study file; cap bills via AI_MAX_UPLOAD_MB
 const MAX_CHARS = 60_000; // how much extracted text we keep per material
 const isPdf = (b: Uint8Array) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46; // "%PDF"
 const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04; // "PK\x03\x04": pptx, docx, odp…

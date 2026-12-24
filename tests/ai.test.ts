@@ -157,6 +157,11 @@ describe('model router', () => {
     await c.ok('POST', '/ai/rewrite', { text: 'hola', mode: 'improve' });
     expect((await c.call('POST', '/ai/rewrite', { text: 'hola', mode: 'improve' })).data.error).toBe('ai_daily_limit');
     await setSetting('ai.nexus_limit', 500);
+    // Token backstop: a zero token budget blocks even a fresh account's first call.
+    const d = await person();
+    await setSetting('ai.nexus_tokens', 0);
+    expect((await d.call('POST', '/ai/rewrite', { text: 'hola', mode: 'improve' })).data.error).toBe('ai_token_limit');
+    await setSetting('ai.nexus_tokens', 200000);
   });
 });
 

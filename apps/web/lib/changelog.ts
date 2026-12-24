@@ -7,6 +7,15 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Más rápida y estable', 'Faster and more stable', 'Plus rapide et plus stable'],
+    items: [
+      ['Las tareas pesadas ahora corren en segundo plano, así la app responde más rápido.', 'Heavy tasks now run in the background, so the app responds faster.', 'Les tâches lourdes s’exécutent en arrière-plan, l’app répond plus vite.'],
+      ['Las publicaciones programadas ya avisan a quienes mencionas cuando se publican.', 'Scheduled posts now notify the people you mention when they go live.', 'Les publications programmées préviennent les personnes mentionnées à leur publication.'],
+      ['Las noticias se cargan más rápido y la IA tiene topes que evitan sobrecostes.', 'News loads faster and AI has safeguards that prevent overuse.', 'Les actus se chargent plus vite et l’IA a des garde-fous contre les abus.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Más uso de IA y se renueva cada 6 horas', 'More AI use, renewing every 6 hours', 'Plus d’IA, renouvelée toutes les 6 heures'],
     items: [
       ['Tu cupo de IA ahora se renueva cada 6 horas (antes era diario).', 'Your AI allowance now renews every 6 hours (it used to be daily).', 'Ton quota d’IA se renouvelle désormais toutes les 6 heures (c’était quotidien).'],

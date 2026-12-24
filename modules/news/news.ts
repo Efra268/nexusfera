@@ -1,4 +1,5 @@
 import { one, q, toVector } from '@nexusfera/database/client';
+import { cached } from '@nexusfera/core/cache/cache';
 import { background } from '@nexusfera/core/event-system/bus';
 import { embed } from '@nexusfera/integrations/embeddings';
 import { AppError } from '@nexusfera/security/guard';
@@ -50,12 +51,17 @@ const COLS = 'id,url,source,title,summary,lang,category,is_opinion,published_at,
 // ('' matches nothing, i.e. user has no country set); else the usual topical/world list.
 export async function listNews(lang: string | null, category: string | null, country: string | null = null, region: string | null = null) {
   await freshen();
-  const articles = region
-    ? await q(`SELECT ${COLS} FROM news_articles WHERE category='national' AND region=$1 ORDER BY published_at DESC LIMIT 60`, [region])
-    : country !== null
-    ? await q(`SELECT ${COLS} FROM news_articles WHERE category='national' AND country=$1 ORDER BY published_at DESC LIMIT 60`, [country])
-    : await q(`SELECT ${COLS} FROM news_articles WHERE category<>'national' AND ($1::text IS NULL OR lang=$1) AND ($2::text IS NULL OR category=$2) ORDER BY published_at DESC LIMIT 60`, [lang, category]);
-  return { articles, updated_at: (await one(`SELECT updated_at FROM settings WHERE key='news.refreshed'`))?.updated_at ?? null };
+  // Identical for every viewer with the same filters and only changes when news refreshes,
+  // so a short shared cache avoids repeating the same query on every request.
+  const key = `news:${lang ?? ''}:${category ?? ''}:${country ?? ''}:${region ?? ''}`;
+  return cached(key, 120, async () => {
+    const articles = region
+      ? await q(`SELECT ${COLS} FROM news_articles WHERE category='national' AND region=$1 ORDER BY published_at DESC LIMIT 60`, [region])
+      : country !== null
+      ? await q(`SELECT ${COLS} FROM news_articles WHERE category='national' AND country=$1 ORDER BY published_at DESC LIMIT 60`, [country])
+      : await q(`SELECT ${COLS} FROM news_articles WHERE category<>'national' AND ($1::text IS NULL OR lang=$1) AND ($2::text IS NULL OR category=$2) ORDER BY published_at DESC LIMIT 60`, [lang, category]);
+    return { articles, updated_at: (await one(`SELECT updated_at FROM settings WHERE key='news.refreshed'`))?.updated_at ?? null };
+  });
 }
 export async function getArticle(id: string) {
   const a = await one(`SELECT ${COLS} FROM news_articles WHERE id=$1`, [id]);

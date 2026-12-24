@@ -1,5 +1,7 @@
 import { getSetting } from '@nexusfera/core/model-router/config';
 import { rateLimit, AppError } from '@nexusfera/security/guard';
+import { q } from '@nexusfera/database/client';
+import { track } from '@nexusfera/core/observe/log';
 
 /**
  * AI usage is budgeted per account in a fixed window that resets every 6 hours.
@@ -13,6 +15,13 @@ export const WINDOW = 6 * 3600; // every 6 hours the allowance resets
 export const DEFAULT_NEXUS = 40; // general NexusIA uses per window
 export const DEFAULT_LEARN = 200; // study (Aprender) uses per window — plenty for studying
 
+// Token backstops per window, enforced alongside the per-request counts so one heavy user
+// (huge prompts/files) cannot run up the bill. Generous: normal use never reaches them.
+export const DEFAULT_NEXUS_TOKENS = 200_000;
+export const DEFAULT_LEARN_TOKENS = 1_000_000;
+// AI purposes that belong to the Learn pool; everything else counts against NexusIA.
+const LEARN_PURPOSES = ['quiz', 'summary', 'guide'];
+
 export type AiKind = 'nexus' | 'learn';
 
 export async function spendAi(me: { id: string }, kind: AiKind = 'nexus') {
@@ -25,5 +34,17 @@ export async function spendAi(me: { id: string }, kind: AiKind = 'nexus') {
     : await getSetting('ai.nexus_limit', DEFAULT_NEXUS);
   try { await rateLimit(`ai-${kind}:${me.id}`, limit, WINDOW); }
   catch { throw new AppError(429, 'ai_daily_limit'); }
+  // Token backstop: cap total tokens consumed in this pool over the window.
+  const tokenCap = kind === 'learn'
+    ? await getSetting('ai.learn_tokens', DEFAULT_LEARN_TOKENS)
+    : await getSetting('ai.nexus_tokens', DEFAULT_NEXUS_TOKENS);
+  const op = kind === 'learn' ? '= ANY($2)' : '<> ALL($2)';
+  const [used] = await q<{ t: string }>(
+    `SELECT COALESCE(SUM(input_tokens + output_tokens), 0)::bigint AS t FROM ai_usage
+     WHERE user_id = $1 AND created_at > now() - interval '6 hours' AND purpose ${op}`,
+    [me.id, LEARN_PURPOSES],
+  );
+  if (Number(used?.t ?? 0) >= tokenCap) throw new AppError(429, 'ai_token_limit');
   if (site) try { await rateLimit('ai-site-day', site, 86400); } catch { throw new AppError(429, 'ai_site_limit'); }
+  track('ai.used', { kind });
 }

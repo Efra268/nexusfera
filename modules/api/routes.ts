@@ -7,6 +7,7 @@ import { one } from '@nexusfera/database/client';
 import { AppError, rateLimit } from '@nexusfera/security/guard';
 import { background } from '@nexusfera/core/event-system/bus';
 import { drainJobs } from '@nexusfera/core/jobs/queue';
+import { captureError } from '@nexusfera/core/observe/log';
 import { seedRecurringJobs } from '../jobs/handlers';
 import * as admin from '../admin/admin';
 import { maintainSometimes } from '../autopilot/autopilot';
@@ -252,7 +253,7 @@ export async function handleApi(req: Request): Promise<Response> {
     if (e instanceof AppError) return json({ error: e.code }, e.status);
     if (e instanceof AiUnavailable) return json({ error: `ai_${e.reason}` }, 503);
     if (e instanceof URIError) return json({ error: 'not_found' }, 404);
-    console.error('[api]', req.method, new URL(req.url).pathname, e);
+    captureError(e, { scope: 'api', method: req.method, path: new URL(req.url).pathname });
     return json({ error: 'server' }, 500);
   }
   })();
