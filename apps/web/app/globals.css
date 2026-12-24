@@ -51,6 +51,9 @@ ul, ol { padding: 0; list-style: none; }
 .fr-gold { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #d4af37, 0 0 0 7px #a67c00; }
 .fr-snow { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #aed6f1, 0 0 0 8px #5dade2; }
 .fr-evergreen { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #145a32, 0 0 0 8px #d4af37; }
+.fr-newyear { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #d4af37, 0 0 0 8px #7d3cff; }
+.nyw { position: relative; display: inline-block; vertical-align: top; }
+.nyr { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); background: linear-gradient(140deg, #f7d354, #d4af37); color: #2a2000; font-weight: 800; letter-spacing: .3px; line-height: 1; padding: 2px 5px; border-radius: 7px; box-shadow: 0 1px 3px rgba(0,0,0,.4); white-space: nowrap; }
 .btn.risk { color: var(--danger); } .btn.slim { min-height: 2.1rem; padding: .2rem .85rem; font-size: .875rem; }
 .icon { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; border: 0; background: none; border-radius: 50%; color: var(--mute); }
 .icon:hover:not(:disabled) { background: var(--well); color: var(--ink); }

@@ -74,7 +74,7 @@ export async function block(me: Me, id: string, on: boolean) {
   await q('DELETE FROM follows WHERE (follower_id=$1 AND followee_id=$2) OR (follower_id=$2 AND followee_id=$1)', [me.id, id]);
 }
 /** The avatar frames a user may choose; the first set is Christmas-themed. */
-export const FRAMES = ['none', 'christmas', 'gold', 'snow', 'evergreen'] as const;
+export const FRAMES = ['none', 'christmas', 'gold', 'snow', 'evergreen', 'newyear'] as const;
 const isTimezone = (tz: string) => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; } };
 export async function updateProfile(me: Me, i: Partial<Pick<Me, 'name' | 'bio' | 'country' | 'occupation' | 'university' | 'locale' | 'interests' | 'show_presence' | 'read_receipts' | 'private' | 'followers_public' | 'following_public' | 'timezone' | 'frame'>> & { avatar_id?: string | null }) {
   if (i.avatar_id && !(await one(`SELECT 1 FROM media WHERE id=$1 AND owner_id=$2 AND kind='image' AND received=parts`, [i.avatar_id, me.id]))) throw new AppError(400, 'bad_media');

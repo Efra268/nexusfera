@@ -8,7 +8,7 @@ import { LOCALES, type Key } from '@/lib/i18n';
 import { TIMEZONES } from '@/lib/timezones';
 import { TOPICS } from '@/lib/topics';
 
-const FRAMES = ['none', 'christmas', 'gold', 'snow', 'evergreen'] as const;
+const FRAMES = ['none', 'christmas', 'gold', 'snow', 'evergreen', 'newyear'] as const;
 import { UNIVERSITIES } from '@/lib/academics';
 import { countryOptions } from '@/lib/countries';
 

@@ -13,7 +13,8 @@ export function Avatar({ p, size = 44, link = true }: { p: { handle?: string | n
   const style = { width: size, height: size, fontSize: size * .4, background: `linear-gradient(140deg, hsl(${hue} 80% 40%), hsl(${hue + 45} 75% 32%))` };
   const fr = p.frame && p.frame !== 'none' ? ` fr fr-${p.frame}` : '';
   const face = p.avatar_id ? <img className={`avatar${fr}`} src={`/api/media/${p.avatar_id}`} alt="" style={{ width: size, height: size }} /> : <span className={`avatar${fr}`} style={style}>{(p.name || p.handle || '?').trim().slice(0, 1).toUpperCase()}</span>;
-  return link && p.handle ? <Link href={`/u/${p.handle}`} tabIndex={-1} aria-hidden="true" style={{ textDecoration: 'none', alignSelf: 'start' }}>{face}</Link> : face;
+  const inner = p.frame === 'newyear' ? <span className="nyw" style={{ width: size, height: size }}>{face}<b className="nyr" style={{ fontSize: Math.max(7, size * .22) }}>2027</b></span> : face;
+  return link && p.handle ? <Link href={`/u/${p.handle}`} tabIndex={-1} aria-hidden="true" style={{ textDecoration: 'none', alignSelf: 'start' }}>{inner}</Link> : inner;
 }
 /** Plain text with working links, mentions and hashtags. Never renders HTML. */
 export function RichText({ text }: { text: string }) {
