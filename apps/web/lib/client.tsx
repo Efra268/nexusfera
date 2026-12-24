@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Me } from '@nexusfera/modules/auth/auth';
 import { dirOf, errorText, translator, type Locale, type Tr } from './i18n';
+import { playTone } from './sound';
 
 export class ApiError extends Error { constructor(public code: string, public fields: string[] = []) { super(code); } }
 export async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
@@ -61,6 +62,13 @@ export function AppProvider({ initial, children }: { initial: { me: Me; ai: bool
   useEffect(() => { document.documentElement.lang = state.me.locale; document.documentElement.dir = dirOf(state.me.locale); }, [state.me.locale]);
   useEffect(() => { displayTz = state.me.timezone || undefined; }, [state.me.timezone]);
   usePolling(refresh, 20_000);
+  // A gentle chime when a new alert arrives while the app is open; background push uses the OS sound.
+  const prevBadges = useRef<number | null>(null);
+  useEffect(() => {
+    const total = state.badges.notifications + state.badges.messages;
+    if (prevBadges.current !== null && total > prevBadges.current && typeof document !== 'undefined' && !document.hidden) playTone();
+    prevBadges.current = total;
+  }, [state.badges.notifications, state.badges.messages]);
   const toast = useCallback((text: string) => setNote({ text, id: Date.now() }), []);
   useEffect(() => { if (note) { const i = setTimeout(() => setNote(null), 5000); return () => clearTimeout(i); } }, [note]);
   const value = useMemo<App>(() => ({ ...state, t, locale: state.me.locale, refresh, toast, fail: (e) => toast(errorText(t, e instanceof ApiError ? e.code : 'server')) }), [state, t, refresh, toast]);

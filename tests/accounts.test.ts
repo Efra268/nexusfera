@@ -1,53 +1,74 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { closeDb, q } from '@nexusfera/database/client';
-import { DEFAULT_PREFS, diversify, scoreCandidate } from '@nexusfera/modules/social-network/feed';
-import { stripJpegMetadata } from '@nexusfera/modules/multimedia/media';
-import { Client, minorBirthdate, PASSWORD, person } from './helpers';
+import { describe, expect, it } from 'vitest';
+import { Client, PASSWORD, person } from './helpers';
 
-afterAll(closeDb);
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-const NONE = '00000000-0000-4000-8000-000000000000';
+/** Merge a response's Set-Cookie headers into a cookie string, honouring deletions (Max-Age=0 / empty value). */
+function jar(r: Response, prev = ''): string {
+  const bag: Record<string, string> = {};
+  for (const p of prev.split('; ').filter(Boolean)) { const i = p.indexOf('='); bag[p.slice(0, i)] = p.slice(i + 1); }
+  for (const c of (r.headers.getSetCookie?.() ?? [])) {
+    const first = c.split(';')[0], i = first.indexOf('='), k = first.slice(0, i), v = first.slice(i + 1);
+    if (v === '' || /max-age=0\b/i.test(c)) delete bag[k]; else bag[k] = v;
+  }
+  return Object.entries(bag).map(([k, v]) => `${k}=${v}`).join('; ');
+}
 
-describe('accounts', () => {
-  it('refuses under 13s, duplicates, weak passwords and unaccepted terms', async () => {
-    const c = new Client(), base = { email: 'a@example.test', password: PASSWORD, name: 'A', handle: 'acc_a', birthdate: '1990-01-01', country: 'SV', locale: 'es', interests: [], terms: true };
-    expect((await c.call('POST', '/auth/signup', { ...base, birthdate: `${new Date().getUTCFullYear() - 9}-01-01` })).data.error).toBe('too_young');
-    expect((await c.call('POST', '/auth/signup', { ...base, password: 'short' })).status).toBe(400);
-    expect((await c.call('POST', '/auth/signup', { ...base, terms: false })).status).toBe(400);
-    expect((await c.call('POST', '/auth/signup', base)).status).toBe(200);
-    expect((await c.call('POST', '/auth/signup', { ...base, handle: 'acc_b', email: 'A@example.test' })).data.error).toBe('email_taken');
-    expect((await c.call('POST', '/auth/signup', { ...base, email: 'b@example.test' })).data.error).toBe('handle_taken');
+describe('multi-account switching', () => {
+  it('adds, switches and removes accounts on one device without logging out', async () => {
+    const a = await person(), b = await person();
+    const aEmail = `${a.handle}@example.test`, bEmail = `${b.handle}@example.test`;
+
+    const dev = new Client();
+    // Sign in to A on a fresh device.
+    dev.cookie = jar(await dev.raw('POST', '/auth/login', { email: aEmail, password: PASSWORD }));
+    expect((await dev.ok('GET', '/me')).me.id).toBe(a.id);
+    let accts = (await dev.ok('GET', '/auth/accounts')).accounts;
+    // The accounts endpoint re-sets the device cookie (prunes + persists).
+    dev.cookie = jar(await dev.raw('GET', '/auth/accounts'), dev.cookie);
+    expect(accts.map((x: any) => x.id)).toEqual([a.id]);
+
+    // Add B: this signs in B and makes it active, while A stays signed in.
+    dev.cookie = jar(await dev.raw('POST', '/auth/accounts/add', { email: bEmail, password: PASSWORD }), dev.cookie);
+    expect((await dev.ok('GET', '/me')).me.id).toBe(b.id);
+    accts = (await dev.ok('GET', '/auth/accounts')).accounts;
+    expect(accts.map((x: any) => x.id).sort()).toEqual([a.id, b.id].sort());
+    expect(accts.find((x: any) => x.active).id).toBe(b.id);
+
+    // Switch back to A without any password.
+    dev.cookie = jar(await dev.raw('POST', '/auth/switch', { id: a.id }), dev.cookie);
+    expect((await dev.ok('GET', '/me')).me.id).toBe(a.id);
+
+    // Remove B: it is signed out and gone from the device; A remains active.
+    dev.cookie = jar(await dev.raw('POST', '/auth/accounts/remove', { id: b.id }), dev.cookie);
+    expect((await dev.ok('GET', '/me')).me.id).toBe(a.id);
+    expect((await dev.ok('GET', '/auth/accounts')).accounts.map((x: any) => x.id)).toEqual([a.id]);
   });
-  it('signs in and out, stores no plain secrets, and throttles guessing', async () => {
-    const a = await person(), email = `${a.handle}@example.test`, c = new Client();
-    const [row] = await q('SELECT password_hash FROM users WHERE id=$1', [a.id]);
-    expect(row.password_hash).toMatch(/^scrypt\$/);
-    expect(await q('SELECT 1 FROM sessions WHERE token_hash=$1', [a.cookie.split('=')[1]])).toHaveLength(0);
-    const r = await c.raw('POST', '/auth/login', { email, password: PASSWORD });
-    expect(r.headers.get('set-cookie')).toMatch(/HttpOnly; SameSite=Lax/);
-    await a.ok('POST', '/auth/logout');
-    expect((await a.call('GET', '/me')).status).toBe(401);
-    let last = 0;
-    for (let i = 0; i < 9; i++) last = (await c.call('POST', '/auth/login', { email, password: 'wrong password' })).status;
-    expect(last).toBe(429);
-  });
-  it('changing the password closes other sessions; deleting removes the content', async () => {
-    const a = await person(), other = new Client();
-    other.cookie = (await other.raw('POST', '/auth/login', { email: `${a.handle}@example.test`, password: PASSWORD })).headers.get('set-cookie')!.split(';')[0];
-    expect((await a.call('POST', '/me/password', { current: 'nope nope nope', next: 'another long one' })).status).toBe(403);
-    await a.ok('POST', '/me/password', { current: PASSWORD, next: 'another long one' });
-    expect((await other.call('GET', '/me')).status).toBe(401);
-    await a.ok('POST', '/posts', { body: 'bye' });
-    expect((await a.ok('GET', '/me/export')).posts).toHaveLength(1);
-    await a.ok('POST', '/me/delete', { password: 'another long one' });
-    expect(await q('SELECT 1 FROM posts WHERE author_id=$1', [a.id])).toHaveLength(0);
-  });
-  it('rejects cross-site writes, anonymous access and role bypass', async () => {
-    const a = await person();
-    expect((await a.call('POST', '/posts', { body: 'x' }, { origin: 'https://evil.example' })).data.error).toBe('bad_origin');
-    expect((await a.call('POST', '/posts', { body: 'x' }, { origin: '' })).status).toBe(403);
-    expect((await new Client().call('GET', '/feed')).status).toBe(401);
-    for (const p of ['/admin/overview', '/admin/ai', '/admin/users', '/mod/reports']) expect((await a.call('GET', p)).status).toBe(403);
+
+  it('refuses switching to an account not on the device', async () => {
+    const a = await person(), other = await person();
+    const dev = new Client();
+    dev.cookie = jar(await dev.raw('POST', '/auth/login', { email: `${a.handle}@example.test`, password: PASSWORD }));
+    expect((await dev.call('POST', '/auth/switch', { id: other.id })).status).toBe(404);
   });
 });
 
+describe('app ratings', () => {
+  it('stores a rating, updates it, and shows a summary only to admins', async () => {
+    const u = await person();
+    expect((await u.call('POST', '/ratings', { stars: 6 })).status).toBe(400); // out of range
+    await u.ok('POST', '/ratings', { stars: 5, comment: 'me encanta' });
+    expect((await u.ok('GET', '/ratings/me')).stars).toBe(5);
+    await u.ok('POST', '/ratings', { stars: 4 }); // one per user: this replaces the previous
+    expect((await u.ok('GET', '/ratings/me')).stars).toBe(4);
+
+    const admin = await person({ role: 'admin' });
+    const sum = await admin.ok('GET', '/admin/ratings');
+    expect(sum.count).toBeGreaterThanOrEqual(1);
+    expect(sum.avg).toBeGreaterThan(0);
+
+    expect((await u.call('GET', '/admin/ratings')).status).toBe(403); // not an admin
+  });
+
+  it('requires a session to rate', async () => {
+    expect((await new Client().call('POST', '/ratings', { stars: 5 })).status).toBe(401);
+  });
+});

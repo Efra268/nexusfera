@@ -77,6 +77,28 @@ export async function userByToken(token?: string): Promise<Me | null> {
 }
 export const logout = (token: string) => q('DELETE FROM sessions WHERE token_hash=$1', [sha256(token)]);
 
+export type DeviceAccount = { token: string; id: string; handle: string; name: string; avatar_id: string | null; verified: Verified | null };
+/**
+ * Resolves the session tokens stored on one device into their accounts, in the given order,
+ * deduplicated by user and dropping any token that is unknown or expired. Powers account switching:
+ * the device holds several valid session tokens at once and chooses which one is active.
+ */
+export async function accountsFor(tokens: string[]): Promise<DeviceAccount[]> {
+  const uniq = [...new Set(tokens)].filter(Boolean).slice(0, 8);
+  if (!uniq.length) return [];
+  const rows = await q(
+    `SELECT s.token_hash, u.id, p.handle, p.name, p.avatar_id, p.verified
+     FROM sessions s JOIN users u ON u.id=s.user_id JOIN profiles p ON p.user_id=u.id
+     WHERE s.token_hash = ANY($1) AND s.expires_at>now()`, [uniq.map(sha256)]);
+  const byHash = new Map(rows.map((r: any) => [r.token_hash, r]));
+  const seen = new Set<string>(), out: DeviceAccount[] = [];
+  for (const token of uniq) {
+    const r = byHash.get(sha256(token));
+    if (r && !seen.has(r.id)) { seen.add(r.id); out.push({ token, id: r.id, handle: r.handle, name: r.name, avatar_id: r.avatar_id, verified: r.verified }); }
+  }
+  return out;
+}
+
 async function confirm(me: Me, password: string) {
   await rateLimit(`confirm:${me.id}`, 8, 900);
   const u = await one('SELECT password_hash FROM users WHERE id=$1', [me.id]);

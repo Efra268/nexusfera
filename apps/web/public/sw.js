@@ -13,7 +13,7 @@ self.addEventListener('push', (e) => {
   const title = d.title || 'NEXUSFERA';
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || '', icon: '/brand/emblem.webp', badge: '/brand/emblem.webp',
-    tag: 'nexusfera', renotify: true, data: { url: d.url || '/' },
+    tag: 'nexusfera', renotify: true, vibrate: [90, 40, 90], data: { url: d.url || '/' },
   }));
 });
 self.addEventListener('notificationclick', (e) => {

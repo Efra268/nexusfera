@@ -2,6 +2,8 @@
 import { VerificationSection } from '@/components/Seal';
 import { InstallSection } from '@/components/Pwa';
 import { PushSection } from '@/components/Push';
+import { RateButton } from '@/components/RatePrompt';
+import { getTone, playTone, setTone, TONES, type Tone } from '@/lib/sound';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar, Dialog, Empty, Load, TopicOrb } from '@/components/ui';
 import { api, coverUrl, uploadFile, useApi, useApp, xmasLive } from '@/lib/client';
@@ -15,6 +17,19 @@ import { UNIVERSITIES } from '@/lib/academics';
 import { countryOptions } from '@/lib/countries';
 
 export const setTheme = (v: string) => { document.cookie = `nx_theme=${v};path=/;max-age=31536000;samesite=lax`; document.documentElement.dataset.theme = v === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : v; };
+
+function SoundSection() {
+  const { t } = useApp();
+  const [tone, setToneState] = useState<Tone>('soft');
+  useEffect(() => setToneState(getTone()), []);
+  const pick = (x: Tone) => { setToneState(x); setTone(x); if (x !== 'off') playTone(x); };
+  return <section className="pad rule stack"><h2>{t('notif_sound')}</h2>
+    <div className="chips" role="radiogroup" aria-label={t('notif_sound')}>
+      {TONES.map((x) => <label key={x} className="chip"><input type="radio" name="tone" checked={tone === x} onChange={() => pick(x)} />{t(`sound_${x}` as Key)}</label>)}
+    </div>
+    <div><button type="button" className="btn slim" onClick={() => playTone(tone)} disabled={tone === 'off'}>{t('test_sound')}</button></div>
+  </section>;
+}
 export function Settings() {
   const { me, t, refresh, toast, fail } = useApp();
   const [f, set] = useState({ name: me.name, bio: me.bio, country: me.country, occupation: me.occupation, university: me.university, locale: me.locale, interests: me.interests, show_presence: me.show_presence, read_receipts: me.read_receipts, private: me.private, followers_public: me.followers_public, following_public: me.following_public, timezone: me.timezone, frame: me.frame });
@@ -63,6 +78,8 @@ export function Settings() {
       </div>}
     </section>
     <PushSection />
+    <SoundSection />
+    <section className="pad rule stack"><h2>{t('rate_app')}</h2><p className="mute">{t('rate_prompt')}</p><RateButton /></section>
     <InstallSection />
     <Standing />
     <form className="pad rule stack" onSubmit={(e) => { e.preventDefault(); run(async () => { await api('POST', '/me/password', pw); setPw({ current: '', next: '' }); }); }}><h2>{t('account')}</h2><p className="mute">{me.email}</p>

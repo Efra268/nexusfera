@@ -50,10 +50,26 @@ const locale = z.enum(['es', 'en', 'fr', 'pt', 'it', 'de', 'ru', 'ar']);
 const password = z.string().min(10).max(200);
 const handle = z.string().toLowerCase().regex(/^[a-z0-9_]{3,24}$/);
 const pct = z.number().int().min(0).max(100);
-const withCookie = (token: string) => new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json', 'set-cookie': cookie(token, auth.SESSION_DAYS * 86400) } });
 const secure = () => (process.env.APP_URL ?? '').startsWith('https://');
 export const COOKIE = 'nx_session';
+// A device can hold several valid session tokens at once (account switching). nx_session is the active
+// one; nx_accounts lists all of them, '.'-joined (base64url tokens never contain a dot). Both HttpOnly.
+const ACCOUNTS = 'nx_accounts', MAX_ACCOUNTS = 6, MAXAGE = () => auth.SESSION_DAYS * 86400;
 const cookie = (v: string, age: number) => `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure() ? '; Secure' : ''}`;
+const accountsCookie = (tokens: string[], age: number) => `${ACCOUNTS}=${[...new Set(tokens)].slice(0, MAX_ACCOUNTS).join('.')}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure() ? '; Secure' : ''}`;
+export const readAccounts = (cookies: string | null) => (cookies?.match(new RegExp(`(?:^|;\\s*)${ACCOUNTS}=([^;]+)`))?.[1] ?? '').split('.').filter(Boolean);
+const deviceTokens = (c: { req: Request; token: string }) => { const t = readAccounts(c.req.headers.get('cookie')); return t.includes(c.token) ? t : [c.token, ...t]; };
+const authJson = (token: string, tokens: string[], body: unknown = { ok: true }) => {
+  const h = new Headers({ 'content-type': 'application/json' });
+  h.append('set-cookie', cookie(token, MAXAGE())); h.append('set-cookie', accountsCookie(tokens, MAXAGE()));
+  return new Response(JSON.stringify(body), { headers: h });
+};
+const clearAuth = (body: unknown = { ok: true }) => {
+  const h = new Headers({ 'content-type': 'application/json' });
+  h.append('set-cookie', cookie('', 0)); h.append('set-cookie', accountsCookie([], 0));
+  return new Response(JSON.stringify(body), { headers: h });
+};
+const withCookie = (token: string) => authJson(token, [token]);
 const ua = (r: Request) => r.headers.get('user-agent') ?? '';
 
 // Accounts
@@ -61,7 +77,38 @@ route('POST /auth/signup', 'public', 'Create an account and sign in', z.object({
 route('POST /auth/login', 'public', 'Sign in', z.object({ email: z.string().max(200), password: z.string().max(200) }), async (c) => withCookie(await auth.login(c.body.email, c.body.password, ua(c.req), c.ip)));
 route('POST /auth/forgot', 'public', 'Email a one-time password-reset code. email, locale', z.object({ email: z.email().max(200), locale: locale.optional() }), (c) => auth.requestReset(c.body.email, c.ip, c.body.locale ?? 'es'));
 route('POST /auth/reset', 'public', 'Set a new password with the emailed code. email, code, password', z.object({ email: z.email().max(200), code: z.string().length(6), password }), async (c) => withCookie(await auth.resetPassword(c.body.email, c.body.code, c.body.password, ua(c.req), c.ip)));
-route('POST /auth/logout', 'restricted', 'Sign out', null, async (c) => { await auth.logout(c.token); return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'set-cookie': cookie('', 0) } }); });
+route('POST /auth/logout', 'restricted', 'Sign out of the active account; drop to another on this device if there is one', null, async (c) => {
+  await auth.logout(c.token);
+  const rest = await auth.accountsFor(readAccounts(c.req.headers.get('cookie')).filter((t) => t !== c.token));
+  return rest.length ? authJson(rest[0].token, rest.map((a) => a.token), { ok: true, switched: rest[0].id }) : clearAuth();
+});
+route('GET /auth/accounts', 'user', 'Accounts signed in on this device, active one marked', null, async (c) => {
+  const list = await auth.accountsFor(deviceTokens(c));
+  const body = { accounts: list.map((a) => ({ id: a.id, handle: a.handle, name: a.name, avatar_id: a.avatar_id, verified: a.verified, active: a.token === c.token })) };
+  return authJson(c.token, list.map((a) => a.token), body); // persist the pruned list, keeping the current account active
+});
+route('POST /auth/accounts/add', 'user', 'Sign in to another account on this device without leaving this one', z.object({ email: z.string().max(200), password: z.string().max(200) }), async (c) => {
+  const valid = await auth.accountsFor(deviceTokens(c));
+  if (valid.length >= MAX_ACCOUNTS) throw new AppError(409, 'max_accounts');
+  const token = await auth.login(c.body.email, c.body.password, ua(c.req), c.ip);
+  const list = await auth.accountsFor([...valid.map((a) => a.token), token]);
+  return authJson(token, list.map((a) => a.token));
+});
+route('POST /auth/switch', 'user', 'Switch the active account to another one on this device', z.object({ id }), async (c) => {
+  const list = await auth.accountsFor(deviceTokens(c));
+  const target = list.find((a) => a.id === c.body.id);
+  if (!target) throw new AppError(404, 'not_found');
+  return authJson(target.token, list.map((a) => a.token), { ok: true, switched: target.id });
+});
+route('POST /auth/accounts/remove', 'user', 'Remove an account from this device and sign it out', z.object({ id }), async (c) => {
+  const list = await auth.accountsFor(deviceTokens(c));
+  const target = list.find((a) => a.id === c.body.id);
+  if (!target) throw new AppError(404, 'not_found');
+  await auth.logout(target.token);
+  const rest = list.filter((a) => a.id !== c.body.id);
+  if (target.token !== c.token) return authJson(c.token, rest.map((a) => a.token));
+  return rest.length ? authJson(rest[0].token, rest.map((a) => a.token), { ok: true, switched: rest[0].id }) : clearAuth({ ok: true, switched: null });
+});
 route('GET /me', 'restricted', 'Own profile, unread counts and AI availability', null, async (c) => { background.run(maintainSometimes()); background.run(drainJobs({ budget: 5 }).then(() => {})); return { me: c.me, badges: await badges(c.me.id), ai: await aiAvailable() }; });
 route('PATCH /me', 'user', 'Edit own profile and privacy', z.object({ name: line(60, 1), bio: line(300), country: z.string().refine((c) => c === '' || isCountry(c), 'bad_country'), occupation: line(80), university: line(120), locale, interests: z.array(topic).max(15), show_presence: z.boolean(), read_receipts: z.boolean(), private: z.boolean(), followers_public: z.boolean(), following_public: z.boolean(), timezone: z.string().max(60), frame: z.string().max(20), avatar_id: id.nullable(), cover_id: z.union([id, z.string().regex(/^preset:[a-z]{1,40}$/)]).nullable() }).partial(), (c) => people.updateProfile(c.me, c.body));
 route('GET /season/greeting', 'user', 'A personalised season greeting (a gift; no AI quota spent)', null, (c) => season.greeting(c.me));
@@ -211,6 +258,8 @@ route('POST /metrics/install', 'public', 'Record that the app was installed (PWA
 route('GET /news/:id/compare', 'user', 'Similar articles from other publishers', null, (c) => news.compare(c.p.id));
 // Beta feedback: a bug report or idea in one click, with the client's context (route, language, PWA/web + version).
 route('POST /feedback', 'user', 'Send beta feedback: a bug or an idea', feedback.FeedbackIn, (c) => feedback.submit(c.me, c.body));
+route('POST /ratings', 'user', 'Rate the app (1–5 stars) with an optional comment', feedback.RatingIn, (c) => feedback.rate(c.me, c.body));
+route('GET /ratings/me', 'user', 'My current app rating, if any', null, (c) => feedback.myRating(c.me));
 
 // Moderation and administration
 route('GET /mod/reports', 'moderator', 'Report queue. status', null, (c) => safety.queue(z.enum(['open', 'actioned', 'dismissed']).catch('open').parse(c.query.get('status'))));
@@ -219,6 +268,7 @@ route('GET /mod/appeals', 'moderator', 'Open appeals', null, () => safety.openAp
 route('POST /mod/appeals/:id', 'moderator', 'Decide an appeal', z.object({ accept: z.boolean() }), (c) => safety.resolveAppeal(c.me, c.p.id, c.body.accept));
 route('GET /admin/overview', 'admin', 'Totals, health and security alerts', null, () => admin.overview());
 route('GET /admin/feedback', 'admin', 'Beta feedback inbox', null, () => feedback.listFeedback());
+route('GET /admin/ratings', 'admin', 'App rating summary and recent comments', null, () => feedback.ratingSummary());
 route('GET /admin/users', 'admin', 'Find people. q', null, (c) => admin.listUsers((c.query.get('q') ?? '').trim().slice(0, 100)));
 route('PUT /admin/users/:id/role', 'admin', 'Change role', z.object({ role: z.enum(['user', 'moderator', 'admin']) }), (c) => admin.setRole(c.me, c.p.id, c.body.role));
 route('PUT /admin/users/:id/plus', 'admin', 'Grant or extend Nexusfera Plus by days (0 removes it)', z.object({ days: z.number().int().min(0).max(3650) }), (c) => plus.grantPlus(c.me, c.p.id, c.body.days));

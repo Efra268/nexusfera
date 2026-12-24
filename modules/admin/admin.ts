@@ -19,6 +19,7 @@ export async function overview() {
     (SELECT count(*)::int FROM app_installs) AS app_installs`);
   return {
     totals, database: { engine: (await engine()).kind, latency_ms: Math.round(performance.now() - t) },
+    rating: await one(`SELECT round(avg(stars)::numeric,2)::float AS avg, count(*)::int AS count FROM app_ratings`),
     // Which integrations are live vs. running in a degraded/in-memory fallback. Booleans and mode names only — never a key or secret.
     integrations: {
       email: emailConfigured(),

@@ -7,6 +7,27 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Varias cuentas, un toque', 'Several accounts, one tap', 'Plusieurs comptes, un geste'],
+    items: [
+      ['Ahora puedes tener varias cuentas en el mismo dispositivo y cambiar entre ellas sin cerrar sesión, desde el menú.', 'You can now keep several accounts on one device and switch between them without signing out, from the menu.', 'Tu peux désormais garder plusieurs comptes sur un appareil et passer de l’un à l’autre sans te déconnecter, depuis le menu.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
+    title: ['Notificaciones con sonido', 'Notifications with sound', 'Notifications avec son'],
+    items: [
+      ['Las notificaciones llegan a tu dispositivo con vibración, y dentro de la app suena un tono agradable que puedes elegir o silenciar en Ajustes.', 'Notifications reach your device with a gentle buzz, and inside the app a pleasant tone plays — pick it or mute it in Settings.', 'Les notifications arrivent sur ton appareil avec une vibration, et dans l’app un son agréable se joue — choisis-le ou coupe-le dans les Réglages.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
+    title: ['Califica la app', 'Rate the app', 'Évalue l’app'],
+    items: [
+      ['Cuéntanos qué te parece NEXUSFERA con una calificación de estrellas, desde el aviso o desde Ajustes.', 'Tell us what you think of NEXUSFERA with a star rating, from the prompt or from Settings.', 'Dis-nous ce que tu penses de NEXUSFERA avec une note en étoiles, depuis l’invite ou les Réglages.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Inicio más fluido', 'Smoother start', 'Démarrage plus fluide'],
     items: [
       ['Arreglamos un parpadeo al abrir la pantalla de registro: ahora carga limpia y rápida.', 'Fixed a flicker on the sign-up screen so it loads clean and fast.', "Correction d'un scintillement sur l'écran d'inscription : il se charge net et vite."],
