@@ -5,6 +5,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Cinco idiomas nuevos en la interfaz', 'Five new interface languages', 'Cinq nouvelles langues d’interface'],
+    items: [
+      ['NEXUSFERA ya habla portugués, italiano, alemán, ruso y árabe, además de español, inglés y francés.', 'NEXUSFERA now speaks Portuguese, Italian, German, Russian and Arabic, on top of Spanish, English and French.', 'NEXUSFERA parle désormais portugais, italien, allemand, russe et arabe, en plus de l’espagnol, l’anglais et le français.'],
+      ['El árabe se muestra de derecha a izquierda en toda la app. Elige tu idioma al crear la cuenta o en Ajustes.', 'Arabic displays right-to-left throughout the app. Pick your language when signing up or in Settings.', 'L’arabe s’affiche de droite à gauche dans toute l’app. Choisissez votre langue à l’inscription ou dans Réglages.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Noticias por región y muchos más países', 'News by region and many more countries', 'Actualités par région et beaucoup plus de pays'],
     items: [
       ['Nuevo selector “Regiones” en Noticias: Hispanoamérica, Norteamérica, Europa, África, Asia y Oceanía.', 'New “Regions” picker in News: Hispanic America, North America, Europe, Africa, Asia and Oceania.', 'Nouveau sélecteur « Régions » dans Actualités : Amérique hispanique, du Nord, Europe, Afrique, Asie et Océanie.'],
