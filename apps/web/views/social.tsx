@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Post } from '@nexusfera/modules/social-network/posts';
 import { REGIONS } from '@nexusfera/core/countries';
+import { countryName } from '@/lib/countries';
 import { Composer } from '@/components/Composer';
 import { PostList } from '@/components/PostList';
 import { REACTIONS } from '@/components/Post';
@@ -28,7 +29,7 @@ export function Profile({ handle }: { handle: string }) {
     <div className="pad stack" style={{ marginTop: '-4.4rem' }}>
       <div className="row" style={{ alignItems: 'flex-end' }}><span style={{ border: '5px solid var(--bg)', borderRadius: '50%', background: 'var(--bg)' }}><Avatar p={p} size={100} link={false} online={p.online} /></span><span className="grow" />
         {p.mine ? <Link className="btn" href="/settings">{t('edit_profile')}</Link> : <div className="row wrap end">{!p.blocked && <><button className="btn" onClick={() => act(async () => router.push(`/messages?c=${(await api('POST', '/conversations', { kind: 'direct', members: [p.id] })).id}`))}>{t('message')}</button><button className={`btn${p.followed || p.requested ? '' : ' main'}`} onClick={() => act(() => api('PUT', `/users/${p.id}/follow`, { on: !(p.followed || p.requested) }))}>{t(p.requested ? 'requested' : p.followed ? 'unfollow' : 'follow')}</button></>}</div>}</div>
-      <div><h1>{p.name}<Seal v={p.verified} />{p.plus && <PlusBadge size={20} />}</h1><p className="mute">@{p.handle}{p.country && `, ${p.country}`}{p.online && <> · <span style={{ color: '#2ecc71', fontWeight: 600 }}>● {t('online')}</span></>}</p>{p.plus && <p style={{ marginTop: '.45rem' }}><span className="season-badge" style={{ background: 'linear-gradient(90deg,#f0b429,#b26a00)', color: '#fff' }}>⭐ {t('plus_member')}</span></p>}{(p.seasons ?? []).includes('xmas2026') && <p style={{ marginTop: '.45rem' }}><span className="season-badge">🎄 {t('season_badge_xmas')}</span></p>}</div>
+      <div><h1>{p.name}<Seal v={p.verified} />{p.plus && <PlusBadge size={20} />}</h1><p className="mute">@{p.handle}{p.country && `, ${countryName(p.country, locale)}`}{p.online && <> · <span style={{ color: '#2ecc71', fontWeight: 600 }}>● {t('online')}</span></>}</p>{p.plus && <p style={{ marginTop: '.45rem' }}><span className="season-badge" style={{ background: 'linear-gradient(90deg,#f0b429,#b26a00)', color: '#fff' }}>⭐ {t('plus_member')}</span></p>}{(p.seasons ?? []).includes('xmas2026') && <p style={{ marginTop: '.45rem' }}><span className="season-badge">🎄 {t('season_badge_xmas')}</span></p>}</div>
       {p.verified && <SealNote v={p.verified} />}
       {p.bio && <p style={{ whiteSpace: 'pre-wrap' }}>{p.bio}</p>}
       {(p.occupation || p.university) && <p className="row wrap small mute" style={{ gap: '.3rem 1.2rem' }}>{p.occupation && <span className="row" style={{ gap: '.4rem' }}><Briefcase size={15} />{p.occupation}</span>}{p.university && <span className="row" style={{ gap: '.4rem' }}><GraduationCap size={15} />{p.university}</span>}</p>}

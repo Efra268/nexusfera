@@ -7,6 +7,13 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Tu país, en tu idioma', 'Your country, in your language', 'Ton pays, dans ta langue'],
+    items: [
+      ['En los perfiles, el país ahora aparece con su nombre traducido a tu idioma (en los 8 idiomas de la app), en lugar del código.', 'On profiles, the country now shows its name translated into your language (in all 8 app languages), instead of the code.', 'Sur les profils, le pays s’affiche désormais avec son nom traduit dans ta langue (dans les 8 langues de l’app), au lieu du code.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Más segura, y notas de voz arregladas', 'More secure, voice notes fixed', 'Plus sûre, notes vocales corrigées'],
     items: [
       ['Reforzamos la seguridad del sitio con una política de contenido (CSP) y más protecciones de cabeceras.', 'We hardened the site with a Content Security Policy and stronger header protections.', 'Nous avons renforcé la sécurité du site avec une politique de contenu (CSP) et des en-têtes plus stricts.'],
