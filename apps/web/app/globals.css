@@ -53,6 +53,10 @@ ul, ol { padding: 0; list-style: none; }
 .fr-evergreen { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #145a32, 0 0 0 8px #d4af37; }
 .fr-newyear { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #d4af37, 0 0 0 8px #7d3cff; }
 .avw { position: relative; display: inline-block; vertical-align: top; }
+.fr-xmas-deco { position: absolute; inset: -14%; width: 128%; height: 128%; pointer-events: none; overflow: visible; }
+.fr-xmas-deco .lights { animation: xtwinkle 2.8s ease-in-out infinite; transform-origin: center; }
+@keyframes xtwinkle { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .fr-xmas-deco .lights { animation: none; } }
 .nyr { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); background: linear-gradient(140deg, #f7d354, #d4af37); color: #2a2000; font-weight: 800; letter-spacing: .3px; line-height: 1; padding: 2px 5px; border-radius: 7px; box-shadow: 0 1px 3px rgba(0,0,0,.4); white-space: nowrap; }
 /* Online / offline presence dot */
 .dot { position: absolute; right: 2%; bottom: 2%; border-radius: 50%; background: #9aa3ad; box-shadow: 0 0 0 2px var(--bg); }

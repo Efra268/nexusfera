@@ -8,14 +8,40 @@ import { topicColor } from '@/lib/topics';
 export const Mark = ({ size = 30 }: { size?: number }) => <img src={size < 30 ? '/brand/orb.webp' : '/brand/mark.webp'} width={size} height={size} alt="" />;
 export const Orb = ({ color }: { color: string }) => <i className="orb" style={{ '--c': color } as any} aria-hidden="true" />;
 export const TopicOrb = ({ topic }: { topic: string }) => <Orb color={topicColor(topic)} />;
+const XMAS_LIGHTS = Array.from({ length: 22 }, (_, i) => {
+  const a = (i / 22) * Math.PI * 2 - Math.PI / 2;
+  return { x: 50 + 40 * Math.cos(a), y: 50 + 40 * Math.sin(a), warm: i % 2 === 0 };
+});
+/** A decorative golden Christmas frame (glowing lights + a bow), drawn over a round avatar; scales with the avatar. */
+function XmasFrame() {
+  return <svg className="fr-xmas-deco" viewBox="0 0 100 100" aria-hidden="true">
+    <defs>
+      <linearGradient id="xgRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fbe9a0" /><stop offset=".45" stopColor="#e6c04b" /><stop offset=".78" stopColor="#c7971f" /><stop offset="1" stopColor="#8a6a12" /></linearGradient>
+      <filter id="xgGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.15" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+    </defs>
+    <circle cx="50" cy="50" r="42.3" fill="none" stroke="#6f520d" strokeWidth="0.9" opacity=".7" />
+    <circle cx="50" cy="50" r="40" fill="none" stroke="url(#xgRing)" strokeWidth="4.2" />
+    <circle cx="50" cy="50" r="37.7" fill="none" stroke="#fff6cf" strokeWidth="0.7" opacity=".55" />
+    <g className="lights" filter="url(#xgGlow)">{XMAS_LIGHTS.map((l, i) => <circle key={i} cx={l.x} cy={l.y} r={l.warm ? 1.7 : 1.3} fill={l.warm ? '#fff7d6' : '#ffd24a'} />)}</g>
+    <g filter="url(#xgGlow)">
+      <path d="M50 89 L40 85 L40 94 Z" fill="#cf2e2e" />
+      <path d="M50 89 L60 85 L60 94 Z" fill="#cf2e2e" />
+      <circle cx="50" cy="89.4" r="2.5" fill="#f0c04a" />
+      <ellipse cx="45" cy="83.6" rx="3" ry="1.6" fill="#1e8449" transform="rotate(-25 45 83.6)" />
+      <ellipse cx="55" cy="83.6" rx="3" ry="1.6" fill="#1e8449" transform="rotate(25 55 83.6)" />
+      <circle cx="50" cy="82.8" r="1.3" fill="#e74c3c" />
+    </g>
+  </svg>;
+}
 export function Avatar({ p, size = 44, link = true, online, ring }: { p: { handle?: string | null; name?: string | null; avatar_id?: string | null; frame?: string | null }; size?: number; link?: boolean; online?: boolean | null; ring?: 'unseen' | 'seen' | null }) {
   const hue = 188 + ([...(p.handle ?? 'x')].reduce((a, c) => a + c.charCodeAt(0) * 7, 0) % 140);
   const style = { width: size, height: size, fontSize: size * .4, background: `linear-gradient(140deg, hsl(${hue} 80% 40%), hsl(${hue + 45} 75% 32%))` };
-  const fr = p.frame && p.frame !== 'none' ? ` fr fr-${p.frame}` : '';
+  const xmas = p.frame === 'christmas';
+  const fr = p.frame && p.frame !== 'none' && !xmas ? ` fr fr-${p.frame}` : '';
   const face = p.avatar_id ? <img className={`avatar${fr}`} src={`/api/media/${p.avatar_id}`} alt="" style={{ width: size, height: size }} /> : <span className={`avatar${fr}`} style={style}>{(p.name || p.handle || '?').trim().slice(0, 1).toUpperCase()}</span>;
   const dot = online != null;
-  const inner = p.frame === 'newyear' || dot
-    ? <span className="avw" style={{ width: size, height: size }}>{face}{p.frame === 'newyear' && <b className="nyr" style={{ fontSize: Math.max(7, size * .22) }}>2027</b>}{dot && <i className={`dot${online ? ' on' : ''}`} style={{ width: Math.max(9, size * .26), height: Math.max(9, size * .26) }} aria-hidden="true" />}</span>
+  const inner = xmas || p.frame === 'newyear' || dot
+    ? <span className="avw" style={{ width: size, height: size }}>{face}{xmas && <XmasFrame />}{p.frame === 'newyear' && <b className="nyr" style={{ fontSize: Math.max(7, size * .22) }}>2027</b>}{dot && <i className={`dot${online ? ' on' : ''}`} style={{ width: Math.max(9, size * .26), height: Math.max(9, size * .26) }} aria-hidden="true" />}</span>
     : face;
   const ringed = ring ? <span className={`sring sring-${ring}`}>{inner}</span> : inner;
   return link && p.handle ? <Link href={`/u/${p.handle}`} tabIndex={-1} aria-hidden="true" style={{ textDecoration: 'none', alignSelf: 'start' }}>{ringed}</Link> : ringed;
