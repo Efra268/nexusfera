@@ -7,6 +7,13 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Pequeños ajustes', 'Small refinements', 'Petits ajustements'],
+    items: [
+      ['Pulimos los comentarios y los avisos: ya no suena dos veces una notificación si tienes la app abierta, y el menú de menciones y la foto se comportan mejor.', 'Polished comments and alerts: a notification no longer sounds twice when the app is open, and the mentions menu and photo behave better.', 'Commentaires et alertes peaufinés : une notification ne sonne plus deux fois quand l’app est ouverte, et le menu de mentions et la photo se comportent mieux.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Comenta con fotos y menciones', 'Comment with photos and mentions', 'Commente avec photos et mentions'],
     items: [
       ['Ahora puedes adjuntar una foto a tus comentarios y etiquetar a otras personas escribiendo @ con sugerencias automáticas.', 'You can now attach a photo to your comments and mention people by typing @ with live suggestions.', 'Tu peux maintenant joindre une photo à tes commentaires et mentionner des personnes en tapant @ avec des suggestions.'],
