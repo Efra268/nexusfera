@@ -12,7 +12,7 @@ import { Seal, SealNote } from '@/components/Seal';
 import { ReportDialog } from '@/components/Report';
 import { useNexus } from '@/components/Nexus';
 import { Avatar, Dialog, Empty, Load, Mark, RichText, TopicOrb } from '@/components/ui';
-import { ago, api, coverUrl, useApi, useApp, usePolling } from '@/lib/client';
+import { ago, api, coverUrl, useApi, useApp, usePolling, xmasLive } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
 
@@ -24,7 +24,7 @@ export function Profile({ handle }: { handle: string }) {
   const [list, setList] = useState<null | 'followers' | 'following'>(null);
   const act = async (f: () => Promise<unknown>) => { try { await f(); await q.load(); } catch (e) { fail(e); } };
   return <Load q={q}>{({ profile: p, posts }) => <>
-    <div className="cover" style={p.cover_id ? { backgroundImage: `url(${coverUrl(p.cover_id)})` } : undefined} />
+    <div className="cover" style={p.cover_id && !(p.cover_id === 'preset:xmas' && !xmasLive()) ? { backgroundImage: `url(${coverUrl(p.cover_id)})` } : undefined} />
     <div className="pad stack" style={{ marginTop: '-4.4rem' }}>
       <div className="row" style={{ alignItems: 'flex-end' }}><span style={{ border: '5px solid var(--bg)', borderRadius: '50%', background: 'var(--bg)' }}><Avatar p={p} size={100} link={false} online={p.online} /></span><span className="grow" />
         {p.mine ? <Link className="btn" href="/settings">{t('edit_profile')}</Link> : <div className="row wrap end">{!p.blocked && <><button className="btn" onClick={() => act(async () => router.push(`/messages?c=${(await api('POST', '/conversations', { kind: 'direct', members: [p.id] })).id}`))}>{t('message')}</button><button className={`btn${p.followed || p.requested ? '' : ' main'}`} onClick={() => act(() => api('PUT', `/users/${p.id}/follow`, { on: !(p.followed || p.requested) }))}>{t(p.requested ? 'requested' : p.followed ? 'unfollow' : 'follow')}</button></>}</div>}</div>

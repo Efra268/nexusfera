@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
-import { useApp } from '@/lib/client';
+import { useApp, xmasLive } from '@/lib/client';
 import { errorText } from '@/lib/i18n';
 import { topicColor } from '@/lib/topics';
 
@@ -36,12 +36,13 @@ function XmasFrame() {
 export function Avatar({ p, size = 44, link = true, online, ring }: { p: { handle?: string | null; name?: string | null; avatar_id?: string | null; frame?: string | null }; size?: number; link?: boolean; online?: boolean | null; ring?: 'unseen' | 'seen' | null }) {
   const hue = 188 + ([...(p.handle ?? 'x')].reduce((a, c) => a + c.charCodeAt(0) * 7, 0) % 140);
   const style = { width: size, height: size, fontSize: size * .4, background: `linear-gradient(140deg, hsl(${hue} 80% 40%), hsl(${hue + 45} 75% 32%))` };
-  const xmas = p.frame === 'christmas';
-  const fr = p.frame && p.frame !== 'none' && !xmas ? ` fr fr-${p.frame}` : '';
+  const frame = p.frame === 'christmas' && !xmasLive() ? null : p.frame; // the Christmas gift stays hidden until its day
+  const xmas = frame === 'christmas';
+  const fr = frame && frame !== 'none' && !xmas ? ` fr fr-${frame}` : '';
   const face = p.avatar_id ? <img className={`avatar${fr}`} src={`/api/media/${p.avatar_id}`} alt="" style={{ width: size, height: size }} /> : <span className={`avatar${fr}`} style={style}>{(p.name || p.handle || '?').trim().slice(0, 1).toUpperCase()}</span>;
   const dot = online != null;
-  const inner = xmas || p.frame === 'newyear' || dot
-    ? <span className="avw" style={{ width: size, height: size }}>{face}{xmas && <XmasFrame />}{p.frame === 'newyear' && <b className="nyr" style={{ fontSize: Math.max(7, size * .22) }}>2027</b>}{dot && <i className={`dot${online ? ' on' : ''}`} style={{ width: Math.max(9, size * .26), height: Math.max(9, size * .26) }} aria-hidden="true" />}</span>
+  const inner = xmas || frame === 'newyear' || dot
+    ? <span className="avw" style={{ width: size, height: size }}>{face}{xmas && <XmasFrame />}{frame === 'newyear' && <b className="nyr" style={{ fontSize: Math.max(7, size * .22) }}>2027</b>}{dot && <i className={`dot${online ? ' on' : ''}`} style={{ width: Math.max(9, size * .26), height: Math.max(9, size * .26) }} aria-hidden="true" />}</span>
     : face;
   const ringed = ring ? <span className={`sring sring-${ring}`}>{inner}</span> : inner;
   return link && p.handle ? <Link href={`/u/${p.handle}`} tabIndex={-1} aria-hidden="true" style={{ textDecoration: 'none', alignSelf: 'start' }}>{ringed}</Link> : ringed;
