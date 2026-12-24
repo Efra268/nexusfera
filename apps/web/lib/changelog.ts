@@ -5,6 +5,15 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Noticias de tu país y temas para estudiantes', 'News from your country and student topics', 'Actualités de ton pays et thèmes étudiants'],
+    items: [
+      ['Nueva pestaña “Nacional” en Noticias: titulares de medios de tu propio país.', 'New “National” tab in News: headlines from your own country’s outlets.', 'Nouvel onglet « National » dans Actualités : les titres des médias de ton pays.'],
+      ['Nuevos temas para estudiantes: Escuela, Bachillerato y Universidad, para publicar y filtrar lo tuyo.', 'New student topics: School, High school and University, to post and filter what’s yours.', 'Nouveaux thèmes étudiants : École, Lycée et Université, pour publier et filtrer.'],
+      ['Al crear tu cuenta eliges tu país; así personalizamos tus noticias y tu experiencia.', 'When you sign up you choose your country, so we can tailor your news and experience.', 'À l’inscription tu choisis ton pays, pour personnaliser tes actualités et ton expérience.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Nexus IA renovada, Aprender y más seguridad', 'Nexus AI revamped, Learn and more security', 'Nexus IA renouvelée, Apprendre et plus de sécurité'],
     items: [
       ['Nexus IA ahora responde bien hasta las preguntas más complejas, y si un modelo falla, cambia solo a otro.', 'Nexus AI now answers even the most complex questions, and switches model on its own if one fails.', 'Nexus IA répond désormais même aux questions complexes, et change de modèle tout seul en cas d’échec.'],

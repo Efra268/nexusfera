@@ -7,6 +7,7 @@ import { api, uploadFile, useApi, useApp } from '@/lib/client';
 import { LOCALES, type Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
 import { UNIVERSITIES } from '@/lib/academics';
+import { countryOptions } from '@/lib/countries';
 
 export const setTheme = (v: string) => { document.cookie = `nx_theme=${v};path=/;max-age=31536000;samesite=lax`; document.documentElement.dataset.theme = v === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : v; };
 export function Settings() {
@@ -21,7 +22,7 @@ export function Settings() {
       <h2>{t('profile')}</h2><div className="row"><Avatar p={me} size={72} link={false} /><input ref={file} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (x) run(async () => { const m = await uploadFile(x); await api('PATCH', '/me', { avatar_id: m.id }); await refresh(); }); }} /><button type="button" className="btn" onClick={() => file.current?.click()}>{t('change_photo')}</button>{me.avatar_id && <button type="button" className="btn" onClick={() => run(async () => { await api('PATCH', '/me', { avatar_id: null }); await refresh(); })}>{t('remove')}</button>}</div>
       <label className="field">{t('name')}<input required maxLength={60} value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />{me.verified && me.role !== 'admin' && <small>{t('v_name_change')}</small>}</label>
       <label className="field">{t('bio')}<textarea rows={3} maxLength={300} value={f.bio} onChange={(e) => set({ ...f, bio: e.target.value })} /></label>
-      <label className="field">{t('country')}<input maxLength={60} value={f.country} onChange={(e) => set({ ...f, country: e.target.value })} /></label>
+      <label className="field">{t('country')}<select value={f.country} onChange={(e) => set({ ...f, country: e.target.value })}><option value="">{t('country_pick')}</option>{countryOptions(me.locale).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
       <label className="field">{t('occupation')}<input maxLength={80} placeholder={t('occupation_ph')} value={f.occupation} onChange={(e) => set({ ...f, occupation: e.target.value })} /></label>
       <label className="check"><input type="checkbox" checked={student} onChange={(e) => { setStudent(e.target.checked); if (!e.target.checked) set({ ...f, university: '' }); }} /><span>{t('is_student')}</span></label>
       {student && <label className="field">{t('university')}<select value={f.university} onChange={(e) => set({ ...f, university: e.target.value })}><option value="">{t('choose_university')}</option>{UNIVERSITIES.map((u) => <option key={u} value={u}>{u}</option>)}</select></label>}

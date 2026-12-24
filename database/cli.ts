@@ -14,7 +14,7 @@ async function demo() {
   const { createCommunity, joinCommunity } = await import('@nexusfera/modules/communities/communities');
   const { startConversation, sendMessage } = await import('@nexusfera/modules/messaging/messaging');
   const person = async (handle: string, name: string, bio: string, locale: 'es' | 'en' | 'fr', interests: string[]): Promise<Me> => {
-    const token = await signup({ email: `demo.${handle}@example.com`, password: DEMO_PASSWORD, name: `${name} (demo)`, handle: `demo_${handle}`, birthdate: '1990-05-10', locale, interests }, 'cli', '');
+    const token = await signup({ email: `demo.${handle}@example.com`, password: DEMO_PASSWORD, name: `${name} (demo)`, handle: `demo_${handle}`, birthdate: '1990-05-10', country: 'SV', locale, interests }, 'cli', '');
     const me = (await userByToken(token))!;
     await updateProfile(me, { bio: `Cuenta de demostración. ${bio}` } as any);
     return me;

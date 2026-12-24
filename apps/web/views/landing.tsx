@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
+import { countryOptions } from '@/lib/countries';
 import { Mark, TopicOrb } from '@/components/ui';
 import { ApiError, api } from '@/lib/client';
 import { errorText, LOCALES, translator, type Locale } from '@/lib/i18n';
@@ -8,7 +9,7 @@ import { TOPICS } from '@/lib/topics';
 
 export function Landing({ locale: first }: { locale: Locale }) {
   const [locale, setLocale] = useState(first), [mode, setMode] = useState<'signup' | 'login'>('signup');
-  const [f, set] = useState({ name: '', handle: '', email: '', password: '', birthdate: '', interests: [] as string[], terms: false });
+  const [f, set] = useState({ name: '', handle: '', email: '', password: '', birthdate: '', country: '', interests: [] as string[], terms: false });
   const [error, setError] = useState<ApiError | null>(null), [busy, setBusy] = useState(false);
   const t = translator(locale), up = mode === 'signup';
   const bad = (k: string) => (error?.fields.includes(k) || error?.code === `${k}_taken` || (k === 'birthdate' && ['too_young', 'bad_birthdate'].includes(error?.code ?? ''))) || undefined;
@@ -26,6 +27,7 @@ export function Landing({ locale: first }: { locale: Locale }) {
         <label className="field">{t('email')}<input {...text('email')} type="email" autoComplete="email" /></label>
         <label className="field">{t('password')}<input {...text('password')} type="password" minLength={up ? 10 : undefined} autoComplete={up ? 'new-password' : 'current-password'} />{up && <small>{t('password_hint')}</small>}</label>
         {up && <><label className="field">{t('birthdate')}<input {...text('birthdate')} type="date" min="1905-01-01" max={new Date().toISOString().slice(0, 10)} /><small>{t('birthdate_hint')}</small></label>
+          <label className="field">{t('country')}<select required aria-invalid={bad('country')} value={f.country} onChange={(e) => set({ ...f, country: e.target.value })}><option value="" disabled>{t('country_pick')}</option>{countryOptions(locale).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
           <details><summary>{t('interests')}</summary><div className="chips" style={{ marginTop: '.7rem' }}>{TOPICS.slice(1).map((x) => <button type="button" key={x} className="chip" aria-pressed={f.interests.includes(x)} onClick={() => set({ ...f, interests: f.interests.includes(x) ? f.interests.filter((y) => y !== x) : [...f.interests, x] })}><TopicOrb topic={x} />{t(`t_${x}`)}</button>)}</div></details>
           <label className="check"><input type="checkbox" required checked={f.terms} onChange={(e) => set({ ...f, terms: e.target.checked })} /><span>{t('accept')} <Link href="/terms" target="_blank">{t('terms')}</Link>{t('and_sep')}<Link href="/privacidad" target="_blank">{t('privacy_policy')}</Link></span></label></>}
         {error && <p className="bad" role="alert">{errorText(t, error.code)}</p>}

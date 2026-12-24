@@ -22,7 +22,7 @@ async function openSession(userId: string, ua: string) {
   await q('INSERT INTO sessions(token_hash,user_id,user_agent,expires_at) VALUES ($1,$2,$3,now()+make_interval(days=>$4))', [sha256(token), userId, ua.slice(0, 200), SESSION_DAYS]);
   return token;
 }
-export async function signup(i: { email: string; password: string; name: string; handle: string; birthdate: string; locale: string; interests: string[] }, ua: string, ip: string) {
+export async function signup(i: { email: string; password: string; name: string; handle: string; birthdate: string; country: string; locale: string; interests: string[] }, ua: string, ip: string) {
   if (ip) await rateLimit(`signup:${ip}`, 10, 3600); // unknown behind an undeclared proxy: see TRUST_PROXY
   const age = ageOn(i.birthdate);
   if (!(age >= 0 && age < 120)) throw new AppError(400, 'bad_birthdate');
@@ -30,7 +30,7 @@ export async function signup(i: { email: string; password: string; name: string;
   const hash = await hashPassword(i.password);
   const id = await tx(async (t) => {
     const [u] = await t('INSERT INTO users(email,password_hash,birthdate) VALUES ($1,$2,$3) RETURNING id', [i.email.toLowerCase(), hash, i.birthdate]);
-    await t('INSERT INTO profiles(user_id,handle,name,locale,interests) VALUES ($1,$2,$3,$4,$5)', [u.id, i.handle, i.name, i.locale, i.interests]);
+    await t('INSERT INTO profiles(user_id,handle,name,country,locale,interests) VALUES ($1,$2,$3,$4,$5,$6)', [u.id, i.handle, i.name, i.country, i.locale, i.interests]);
     await t(`INSERT INTO consents(user_id,kind,version) VALUES ($1,'terms',$2)`, [u.id, TERMS_VERSION]);
     return u.id as string;
   }).catch((e) => {

@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RUN = [sys.executable, str(ROOT / "nexusfera.py")]
 STATE = ROOT / ".data" / "servidor.json"
 web = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-person = {"email": f"launcher{int(time.time())}@example.test", "password": "correct horse battery", "name": "Prueba", "handle": f"l{int(time.time())}", "birthdate": "1990-05-05", "locale": "es", "interests": [], "terms": True}
+person = {"email": f"launcher{int(time.time())}@example.test", "password": "correct horse battery", "name": "Prueba", "handle": f"l{int(time.time())}", "birthdate": "1990-05-05", "country": "SV", "locale": "es", "interests": [], "terms": True}
 
 def ok(name): print("ok  ", name, flush=True)
 def wait(condition, what, seconds=90):

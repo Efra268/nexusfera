@@ -86,7 +86,7 @@ describe('deeper isolation', () => {
     expect((await b.call('POST', '/posts', { media: [m.id] })).status).toBe(400);
     expect((await b.call('PUT', `/media/${m.id}/parts/1`, PNG)).status).toBe(404);
     const y = new Date().getFullYear() - 12;
-    expect((await new (a.constructor as any)().call('POST', '/auth/signup', { email: `k${Date.now()}@e.test`, password: 'correct horse x', name: 'K', handle: `k${Date.now()}`, birthdate: `${y}-01-01`, locale: 'es', interests: [], terms: true })).data.error).toBe('too_young');
+    expect((await new (a.constructor as any)().call('POST', '/auth/signup', { email: `k${Date.now()}@e.test`, password: 'correct horse x', name: 'K', handle: `k${Date.now()}`, birthdate: `${y}-01-01`, country: 'SV', locale: 'es', interests: [], terms: true })).data.error).toBe('too_young');
   });
 });
 

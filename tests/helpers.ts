@@ -28,7 +28,7 @@ export const PASSWORD = 'correct horse battery';
 export async function person(o: { birthdate?: string; interests?: string[]; role?: string; name?: string } = {}) {
   const c = new Client();
   c.handle = `t${run}${++n}`;
-  const r = await c.raw('POST', '/auth/signup', { email: `${c.handle}@example.test`, password: PASSWORD, name: o.name ?? c.handle, handle: c.handle, birthdate: o.birthdate ?? '1990-05-05', locale: 'es', interests: o.interests ?? [], terms: true });
+  const r = await c.raw('POST', '/auth/signup', { email: `${c.handle}@example.test`, password: PASSWORD, name: o.name ?? c.handle, handle: c.handle, birthdate: o.birthdate ?? '1990-05-05', country: 'SV', locale: 'es', interests: o.interests ?? [], terms: true });
   if (r.status !== 200) throw new Error(await r.text());
   c.cookie = r.headers.get('set-cookie')!.split(';')[0];
   c.id = (await c.ok('GET', '/me')).me.id;

@@ -161,20 +161,20 @@ function CommentsSheet({ post, onClose, onChange }: { post: Post; onClose(): voi
 }
 const CATS: [string, Key][] = [['', 'all'], ['world', 'world'], ['politics', 'politics_n'], ['science', 'science_n'], ['technology', 'technology_n'], ['economy', 'economy'], ['culture', 'culture'], ['sports', 'sports_n']];
 export function News() {
-  const { t, locale } = useApp();
+  const { t, locale, me } = useApp();
   const nexus = useNexus();
-  const [lang, setLang] = useState<string>(locale), [cat, setCat] = useState(''), [cmp, setCmp] = useState<any>(null);
-  const path = `/news?lang=${lang}&category=${cat}`;
+  const [lang, setLang] = useState<string>(locale), [cat, setCat] = useState(''), [national, setNational] = useState(false), [cmp, setCmp] = useState<any>(null);
+  const path = national ? '/news?national=1' : `/news?lang=${lang}&category=${cat}`;
   const q = useApi<{ articles: any[]; updated_at: string | null }>(path), [next, setNext] = useState<any>(null);
   useEffect(() => setNext(null), [path]);
   const have = q.data?.articles, look = useCallback(async () => { if (!have) return; try { const d = await api('GET', path); const ids = new Set(have.map((a) => a.id)), n = d.articles.filter((a: any) => !ids.has(a.id)).length; if (n) setNext({ ...d, n }); else q.set(d); } catch { /* the next look tries again */ } }, [path, have]);
   usePolling(look, 180_000);
   return <><div className="top"><h1>{t('news')}</h1><select style={{ width: 'auto' }} aria-label={t('language')} value={lang} onChange={(e) => setLang(e.target.value)}><option value="es">Español</option><option value="en">English</option><option value="fr">Français</option><option value="all">{t('all')}</option></select></div>
-    <div className="tabs" role="tablist">{CATS.map(([c, k]) => <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)}>{t(k)}</button>)}</div>
+    <div className="tabs" role="tablist"><button role="tab" aria-selected={national} onClick={() => setNational(true)}>{t('national')}</button>{CATS.map(([c, k]) => <button key={c} role="tab" aria-selected={!national && cat === c} onClick={() => { setNational(false); setCat(c); }}>{t(k)}</button>)}</div>
     {next && <div className="fresh"><button className="btn main" onClick={() => { q.set(next); setNext(null); scrollTo({ top: 0, behavior: 'smooth' }); }}>{t('news_new', { n: next.n })}</button></div>}
     <p className="pad small mute" style={{ paddingBottom: 0 }}>{q.data?.updated_at && `${t('news_updated', { d: ago(q.data.updated_at, locale) })} `}{t('news_note')}</p>
     <Load q={q}>{({ articles: d }) => d.length ? d.map((a) => <article key={a.id} className="story" lang={a.lang}><p className="small mute"><strong>{a.source}</strong>, <time dateTime={a.published_at}>{ago(a.published_at, locale)}</time>{a.is_opinion && <> <span className="chip" style={{ padding: '0 .5rem', fontSize: '.78rem' }}>{t('opinion')}</span></>}</p><h2><a href={a.url} target="_blank" rel="noopener noreferrer">{a.title}</a></h2><p className="mute">{a.summary}</p>
-      <div className="row wrap" style={{ marginTop: '.8rem', gap: '.5rem' }}><button className="btn slim" onClick={() => nexus({ about: { kind: 'article', id: a.id } })}><Mark size={18} />{t('ask_nexus')}</button><button className="btn slim" onClick={() => setCmp(a)}>{t('compare')}</button><a className="btn slim" href={a.url} target="_blank" rel="noopener noreferrer">{t('read_at', { s: a.source })}</a></div></article>) : <Empty>{t('no_news')}</Empty>}</Load>
+      <div className="row wrap" style={{ marginTop: '.8rem', gap: '.5rem' }}><button className="btn slim" onClick={() => nexus({ about: { kind: 'article', id: a.id } })}><Mark size={18} />{t('ask_nexus')}</button><button className="btn slim" onClick={() => setCmp(a)}>{t('compare')}</button><a className="btn slim" href={a.url} target="_blank" rel="noopener noreferrer">{t('read_at', { s: a.source })}</a></div></article>) : <Empty>{national ? (me.country ? t('no_country_news') : t('set_country_news')) : t('no_news')}</Empty>}</Load>
     {cmp && <Compare a={cmp} onClose={() => setCmp(null)} />}</>;
 }
 function Compare({ a, onClose }: { a: any; onClose(): void }) {

@@ -36,7 +36,7 @@ export async function saveAi(me: Me, c: z.infer<typeof AiConfig>) {
   await audit('admin.ai_config', { userId: me.id, severity: 'warning' });
 }
 export const listUsers = (text: string) => q(
-  `SELECT u.id,u.email,u.role,u.status,u.suspended_until,u.created_at,p.handle,p.name,p.verified,p.last_seen_at FROM users u JOIN profiles p ON p.user_id=u.id WHERE $1='' OR p.handle ILIKE '%'||$1||'%' OR p.name ILIKE '%'||$1||'%' OR lower(u.email)=lower($1) ORDER BY u.created_at DESC LIMIT 60`, [text.replace(/[\\%_]/g, '\\$&')]);
+  `SELECT u.id,u.email,u.role,u.status,u.suspended_until,u.created_at,p.handle,p.name,p.verified,p.last_seen_at,p.country FROM users u JOIN profiles p ON p.user_id=u.id WHERE $1='' OR p.handle ILIKE '%'||$1||'%' OR p.name ILIKE '%'||$1||'%' OR lower(u.email)=lower($1) ORDER BY u.created_at DESC LIMIT 60`, [text.replace(/[\\%_]/g, '\\$&')]);
 export async function setRole(me: Me, id: string, role: string) {
   if (id === me.id) throw new AppError(400, 'own_role');
   if (!(await q('UPDATE users SET role=$2 WHERE id=$1 RETURNING id', [id, role])).length) throw new AppError(404, 'not_found');

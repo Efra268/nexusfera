@@ -1,8 +1,9 @@
 import { XMLParser } from 'fast-xml-parser';
 
 /** Reads the publishers' feeds. It knows nothing about the database, so a scheduled job can run it on its own. */
-export const CATEGORIES = ['world', 'politics', 'science', 'technology', 'economy', 'culture', 'sports'] as const;
-type Source = { name: string; url: string; lang: 'es' | 'en' | 'fr'; category: (typeof CATEGORIES)[number] };
+export const CATEGORIES = ['world', 'politics', 'science', 'technology', 'economy', 'culture', 'sports', 'national'] as const;
+// country: ISO-3166 alpha-2 of the publisher's country, set only on national ('national' category) sources.
+type Source = { name: string; url: string; lang: 'es' | 'en' | 'fr'; category: (typeof CATEGORIES)[number]; country?: string };
 // Public RSS feeds. We store headline, short summary and link, and always send the reader to the publisher.
 export const SOURCES: Source[] = [
   { name: 'Noticias ONU', url: 'https://news.un.org/feed/subscribe/es/news/all/rss.xml', lang: 'es', category: 'world' },
@@ -57,6 +58,20 @@ export const SOURCES: Source[] = [
   { name: 'Al Jazeera', url: 'https://www.aljazeera.com/xml/rss/all.xml', lang: 'en', category: 'politics' },
   { name: 'France 24', url: 'https://www.france24.com/fr/france/rss', lang: 'fr', category: 'politics' },
   { name: 'RFI', url: 'https://www.rfi.fr/fr/rss', lang: 'fr', category: 'politics' },
+  // National press, tagged by country (ISO-3166 alpha-2). Shown to a user only in the "National" tab, filtered by their own country.
+  { name: 'El Salvador', url: 'https://www.elsalvador.com/feed/', lang: 'es', category: 'national', country: 'SV' },
+  { name: 'ContraPunto', url: 'https://www.contrapunto.com.sv/feed', lang: 'es', category: 'national', country: 'SV' },
+  { name: 'GatoEncerrado', url: 'https://gatoencerrado.news/feed/', lang: 'es', category: 'national', country: 'SV' },
+  { name: 'Diario Co Latino', url: 'https://diariocolatino.com/feed/', lang: 'es', category: 'national', country: 'SV' },
+  { name: 'Revista Factum', url: 'https://revistafactum.com/feed/', lang: 'es', category: 'national', country: 'SV' },
+  { name: 'La Página', url: 'https://lapagina.com.sv/feed/', lang: 'es', category: 'national', country: 'SV' },
+  { name: 'La Jornada', url: 'https://www.jornada.com.mx/rss/edicion.xml', lang: 'es', category: 'national', country: 'MX' },
+  { name: 'elDiario.es', url: 'https://www.eldiario.es/rss/', lang: 'es', category: 'national', country: 'ES' },
+  { name: 'El Mundo', url: 'https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml', lang: 'es', category: 'national', country: 'ES' },
+  { name: 'Clarín', url: 'https://www.clarin.com/rss/lo-ultimo/', lang: 'es', category: 'national', country: 'AR' },
+  { name: 'El Tiempo', url: 'https://www.eltiempo.com/rss/colombia.xml', lang: 'es', category: 'national', country: 'CO' },
+  { name: 'The Guardian', url: 'https://www.theguardian.com/uk-news/rss', lang: 'en', category: 'national', country: 'GB' },
+  { name: 'Le Monde', url: 'https://www.lemonde.fr/rss/une.xml', lang: 'fr', category: 'national', country: 'FR' },
 ];
 const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const decode = (s: string) => s.replace(/&(#x?[\da-f]+|\w+);/gi, (m, e: string) => {
@@ -79,13 +94,13 @@ export function parseFeed(xml: string): Article[] {
     return [{ url, title: title.slice(0, 300), summary: textOf(i.description ?? i.summary).slice(0, 500), published: new Date(Math.min(+date, Date.now())).toISOString(), opinion: /\/(opinion|commentisfree|opinions|tribune|editorial)/i.test(url) }];
   });
 }
-export type Collected = Article & Pick<Source, 'lang' | 'category'> & { source: string };
+export type Collected = Article & Pick<Source, 'lang' | 'category'> & { source: string; country?: string };
 const OLDEST = 14 * 86400_000;
 export async function collect(sources = SOURCES): Promise<{ articles: Collected[]; failed: number }> {
   const results = await Promise.allSettled(sources.map(async (s) => {
     const r = await fetch(s.url, { signal: AbortSignal.timeout(12_000), headers: { 'user-agent': 'NexusferaNews/1.0' } });
     if (!r.ok) throw new Error(String(r.status));
-    return parseFeed((await r.text()).slice(0, 5_000_000)).slice(0, 30).map((a) => ({ ...a, source: s.name, lang: s.lang, category: s.category }));
+    return parseFeed((await r.text()).slice(0, 5_000_000)).slice(0, 30).map((a) => ({ ...a, source: s.name, lang: s.lang, category: s.category, country: s.country }));
   }));
   results.forEach((r, i) => { if (r.status === 'rejected') console.warn('[news]', sources[i].url, r.reason?.message); });
   // Section feeds come after the general ones: the same story keeps its more precise category.

@@ -31,7 +31,7 @@ const ai = await fakeAi((b) => {
 });
 // The administrator exists before the server starts, as `npm run make-admin` would leave it.
 assert.equal((await q('SELECT count(*)::int AS n FROM users'))[0].n, 0, 'This test needs an empty database');
-const boss = await signup({ email: `boss${run}@example.test`, password: PASSWORD, name: 'Olga Admin', handle: `olga${run}`, birthdate: '1980-01-01', locale: 'es', interests: [] }, 'e2e', '');
+const boss = await signup({ email: `boss${run}@example.test`, password: PASSWORD, name: 'Olga Admin', handle: `olga${run}`, birthdate: '1980-01-01', country: 'SV', locale: 'es', interests: [] }, 'e2e', '');
 await q(`UPDATE users SET role='admin' WHERE id=$1`, [(await userByToken(boss))!.id]);
 await closeDb();
 const server = spawn(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'start'], { cwd: path.join(root, 'apps/web'), env: { ...process.env, PORT: String(PORT), OPEN_MODELS_BASE_URL: `${ai.url}/v1`, OPEN_MODELS_MODEL: 'scripted' }, stdio: ['ignore', 'pipe', 'pipe'] });

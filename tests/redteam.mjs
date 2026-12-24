@@ -10,7 +10,7 @@ const req = async (m, p, body, cookie = '', extra = {}) => {
 };
 async function person(o = {}) {
   const h = `atk${run}${++n}`;
-  const r = await req('POST', '/auth/signup', { email: `${h}@e.test`, password: 'correct horse x', name: o.name ?? h, handle: h, birthdate: o.birthdate ?? '1990-05-05', locale: 'es', interests: [], terms: true });
+  const r = await req('POST', '/auth/signup', { email: `${h}@e.test`, password: 'correct horse x', name: o.name ?? h, handle: h, birthdate: o.birthdate ?? '1990-05-05', country: 'SV', locale: 'es', interests: [], terms: true });
   assert.equal(r.status, 200, 'signup ' + JSON.stringify(r.d));
   const me = await req('GET', '/me', undefined, r.cookie);
   return { h, cookie: r.cookie, id: me.d.me.id };

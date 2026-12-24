@@ -11,8 +11,8 @@ export async function storeArticles(all: Collected[]): Promise<number> {
   let added = 0;
   for (let i = 0; i < fresh.length; i += 50) {
     const rows = await Promise.all(fresh.slice(i, i + 50).map(async (a) => { const e = await embed(`${a.title}. ${a.summary}`); return { ...a, vector: toVector(e.vector), model: e.model }; }));
-    added += (await q(`INSERT INTO news_articles(url,source,title,summary,lang,category,is_opinion,published_at,embedding,embedding_model)
-      SELECT url,source,title,summary,lang,category,opinion,published,vector::vector,model FROM jsonb_to_recordset($1::jsonb) AS x(url text,source text,title text,summary text,lang text,category text,opinion boolean,published timestamptz,vector text,model text)
+    added += (await q(`INSERT INTO news_articles(url,source,title,summary,lang,category,is_opinion,published_at,country,embedding,embedding_model)
+      SELECT url,source,title,summary,lang,category,opinion,published,country,vector::vector,model FROM jsonb_to_recordset($1::jsonb) AS x(url text,source text,title text,summary text,lang text,category text,opinion boolean,published timestamptz,country text,vector text,model text)
       ON CONFLICT (url) DO NOTHING RETURNING id`, [JSON.stringify(rows)])).length;
   }
   return added;
@@ -45,10 +45,13 @@ export async function freshen() {
   const job = refreshIfStale(hosted() ? 50 : 15).catch((e) => console.error('[news]', e.message)); // on Netlify, only if the schedule failed
   if (empty) await job; else background.run(job); // the first visit waits; later ones read what is stored
 }
-const COLS = 'id,url,source,title,summary,lang,category,is_opinion,published_at';
-export async function listNews(lang: string | null, category: string | null) {
+const COLS = 'id,url,source,title,summary,lang,category,is_opinion,published_at,country';
+// country !== null asks for national news (ISO-3166 alpha-2) and ignores category; '' matches nothing (user has no country set).
+export async function listNews(lang: string | null, category: string | null, country: string | null = null) {
   await freshen();
-  const articles = await q(`SELECT ${COLS} FROM news_articles WHERE ($1::text IS NULL OR lang=$1) AND ($2::text IS NULL OR category=$2) ORDER BY published_at DESC LIMIT 60`, [lang, category]);
+  const articles = country !== null
+    ? await q(`SELECT ${COLS} FROM news_articles WHERE category='national' AND country=$1 ORDER BY published_at DESC LIMIT 60`, [country])
+    : await q(`SELECT ${COLS} FROM news_articles WHERE category<>'national' AND ($1::text IS NULL OR lang=$1) AND ($2::text IS NULL OR category=$2) ORDER BY published_at DESC LIMIT 60`, [lang, category]);
   return { articles, updated_at: (await one(`SELECT updated_at FROM settings WHERE key='news.refreshed'`))?.updated_at ?? null };
 }
 export async function getArticle(id: string) {

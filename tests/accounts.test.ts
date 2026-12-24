@@ -10,7 +10,7 @@ const NONE = '00000000-0000-4000-8000-000000000000';
 
 describe('accounts', () => {
   it('refuses under 13s, duplicates, weak passwords and unaccepted terms', async () => {
-    const c = new Client(), base = { email: 'a@example.test', password: PASSWORD, name: 'A', handle: 'acc_a', birthdate: '1990-01-01', locale: 'es', interests: [], terms: true };
+    const c = new Client(), base = { email: 'a@example.test', password: PASSWORD, name: 'A', handle: 'acc_a', birthdate: '1990-01-01', country: 'SV', locale: 'es', interests: [], terms: true };
     expect((await c.call('POST', '/auth/signup', { ...base, birthdate: `${new Date().getUTCFullYear() - 9}-01-01` })).data.error).toBe('too_young');
     expect((await c.call('POST', '/auth/signup', { ...base, password: 'short' })).status).toBe(400);
     expect((await c.call('POST', '/auth/signup', { ...base, terms: false })).status).toBe(400);
