@@ -153,10 +153,10 @@ describe('model router', () => {
   it('reports clearly when nothing answers, and enforces the daily limit', async () => {
     script = () => ({ status: 500 });
     expect((await run()).of('error')[0].code).toBe('ai_all_failed');
-    const c = await person(); await setSetting('ai.daily_limit', 1); script = () => ({ text: 'x' });
+    const c = await person(); await setSetting('ai.nexus_limit', 1); script = () => ({ text: 'x' });
     await c.ok('POST', '/ai/rewrite', { text: 'hola', mode: 'improve' });
     expect((await c.call('POST', '/ai/rewrite', { text: 'hola', mode: 'improve' })).data.error).toBe('ai_daily_limit');
-    await setSetting('ai.daily_limit', 500);
+    await setSetting('ai.nexus_limit', 500);
   });
 });
 

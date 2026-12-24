@@ -14,7 +14,7 @@ const NAMES: Record<string, string> = { es: 'Spanish', en: 'English', fr: 'Frenc
 export async function createQuiz(me: Me, i: { subject: string; topic: string; level: string; materialId?: string }) {
   const mat = i.materialId ? await materialText(me, i.materialId) : null; // validates ownership before spending AI
   const source = mat ? `\n\nStudy material to base the exercises on — use ONLY the facts in it, do not add outside knowledge:\n"""\n${mat.text.slice(0, 12000)}\n"""` : '';
-  await spendAi(me);
+  await spendAi(me, 'learn');
   let last: unknown;
   for (let n = 0; n < 2; n++) {
     try {
@@ -43,7 +43,7 @@ export const Summary = z.object({ points: z.array(z.object({
 export async function summarize(me: Me, i: { materialId: string; mode: 'points' | 'detailed' }) {
   const mat = await materialText(me, i.materialId); // validates ownership before spending AI
   if (!mat.text.trim()) throw new AppError(422, 'empty_material');
-  await spendAi(me);
+  await spendAi(me, 'learn');
   const detailed = i.mode === 'detailed';
   let last: unknown;
   for (let n = 0; n < 2; n++) {
@@ -78,7 +78,7 @@ export const Guide = z.object({
 export async function studyGuide(me: Me, i: { materialId: string }) {
   const mat = await materialText(me, i.materialId); // validates ownership before spending AI
   if (!mat.text.trim()) throw new AppError(422, 'empty_material');
-  await spendAi(me);
+  await spendAi(me, 'learn');
   let last: unknown;
   for (let n = 0; n < 2; n++) {
     try {

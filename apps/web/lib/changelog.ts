@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Más uso de IA y se renueva cada 6 horas', 'More AI use, renewing every 6 hours', 'Plus d’IA, renouvelée toutes les 6 heures'],
+    items: [
+      ['Tu cupo de IA ahora se renueva cada 6 horas (antes era diario).', 'Your AI allowance now renews every 6 hours (it used to be daily).', 'Ton quota d’IA se renouvelle désormais toutes les 6 heures (c’était quotidien).'],
+      ['NexusIA y Aprender tienen cupos separados: Aprender es mucho más amplio para que puedas estudiar sin quedarte sin consultas.', 'NexusIA and Learn have separate allowances: Learn is much larger so you can study without running out.', 'NexusIA et Apprendre ont des quotas séparés : Apprendre est bien plus large pour étudier sans manquer de requêtes.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Historias', 'Stories', 'Stories'],
     items: [
       ['Sube historias (foto o video) que duran 24 horas; tu foto de perfil se resalta con un anillo de colores cuando tienes una, como en TikTok e Instagram.', 'Share stories (photo or video) that last 24 hours; your profile photo gets a colorful ring when you have one, like on TikTok and Instagram.', 'Publie des stories (photo ou vidéo) qui durent 24 h ; ta photo de profil s’entoure d’un anneau coloré quand tu en as une, comme sur TikTok et Instagram.'],
