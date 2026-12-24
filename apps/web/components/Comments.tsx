@@ -1,27 +1,33 @@
 'use client';
-import { Heart, Languages } from 'lucide-react';
+import { Heart, ImagePlus, Languages, X } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Verified } from '@nexusfera/modules/verification/verification';
-import { ago, api, useApp } from '@/lib/client';
+import { ago, api, uploadFile, useApp } from '@/lib/client';
 import { Picker, Sticker } from './Picker';
 import { ReportDialog } from './Report';
 import { Seal } from './Seal';
 import { Avatar, RichText } from './ui';
 
-export type C = { id: string; parent_id: string | null; body: string; sticker: string | null; created_at: string; edited: boolean; mine: boolean; handle: string; name: string; avatar_id: string | null; verified: Verified | null; likes: number; liked: boolean };
+export type C = { id: string; parent_id: string | null; body: string; sticker: string | null; media_id: string | null; created_at: string; edited: boolean; mine: boolean; handle: string; name: string; avatar_id: string | null; verified: Verified | null; likes: number; liked: boolean };
+type M = { handle: string; name: string; avatar_id: string | null; verified: Verified | null };
 
 /**
- * The comment thread for a post or a video: write with emojis and stickers, reply, like, edit, delete,
- * report, and translate any comment into your configured language. Shared so posts and videos behave the same.
+ * The comment thread for a post or a video: write with emojis, stickers and a photo, @-mention people with
+ * autocomplete, reply, like, edit, delete, report, and translate any comment into your configured language.
+ * Shared so posts and videos behave the same.
  */
 export function Comments({ postId, comments, reload, onAdd, maxHeight }: { postId: string; comments: C[]; reload: () => void | Promise<unknown>; onAdd?: () => void; maxHeight?: string }) {
   const { t, me, locale, ai, fail } = useApp();
   const [text, setText] = useState(''), [to, setTo] = useState<C | null>(null), [report, setReport] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const [edit, setEdit] = useState<{ id: string; body: string } | null>(null);
   const [tr, setTr] = useState<Record<string, string>>({});
+  const [photo, setPhoto] = useState<{ id: string } | null>(null);
+  const [sugg, setSugg] = useState<M[]>([]);
+  const ta = useRef<HTMLTextAreaElement>(null), fileRef = useRef<HTMLInputElement>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const send = async () => { if (!text.trim() || busy) return; setBusy(true); try { await api('POST', `/posts/${postId}/comments`, { body: text, parentId: to?.id }); setText(''); setTo(null); await reload(); onAdd?.(); } catch (e) { fail(e); } finally { setBusy(false); } };
+  const reset = () => { setText(''); setTo(null); setPhoto(null); setSugg([]); };
+  const send = async () => { if ((!text.trim() && !photo) || busy) return; setBusy(true); try { await api('POST', `/posts/${postId}/comments`, { body: text, parentId: to?.id, mediaId: photo?.id }); reset(); await reload(); onAdd?.(); } catch (e) { fail(e); } finally { setBusy(false); } };
   const sendSticker = async (sticker: string) => { setBusy(true); try { await api('POST', `/posts/${postId}/comments`, { body: '', parentId: to?.id, sticker }); setTo(null); await reload(); onAdd?.(); } catch (e) { fail(e); } finally { setBusy(false); } };
   const like = async (c: C) => { try { await api('PUT', `/comments/${c.id}/like`, { on: !c.liked }); await reload(); } catch (e) { fail(e); } };
   const saveEdit = async () => { if (!edit) return; try { await api('PATCH', `/comments/${edit.id}`, { body: edit.body }); setEdit(null); await reload(); } catch (e) { fail(e); } };
@@ -29,14 +35,30 @@ export function Comments({ postId, comments, reload, onAdd, maxHeight }: { postI
     if (tr[c.id]) { setTr((m) => { const n = { ...m }; delete n[c.id]; return n; }); return; }
     try { const { text } = await api('POST', `/comments/${c.id}/translate`, { to: locale }); setTr((m) => ({ ...m, [c.id]: text })); } catch (e) { fail(e); }
   };
+  const pickPhoto = (f: File | undefined) => { if (!f) return; setBusy(true); uploadFile(f).then((m) => setPhoto({ id: m.id })).catch(fail).finally(() => setBusy(false)); };
+
+  // @-mention autocomplete: look at the word the caret sits in; if it starts with @, suggest people.
+  const onText = (val: string, caret: number) => {
+    setText(val);
+    const tok = val.slice(0, caret).match(/(?:^|[^\w@])@([a-z0-9_]{1,24})$/i)?.[1];
+    clearTimeout(timer.current);
+    if (tok == null) { setSugg([]); return; }
+    timer.current = setTimeout(async () => { try { setSugg(await api('GET', `/people/mention?q=${encodeURIComponent(tok)}`)); } catch { setSugg([]); } }, 180);
+  };
+  const addMention = (handle: string) => {
+    const el = ta.current; const caret = el?.selectionStart ?? text.length;
+    const before = text.slice(0, caret).replace(/@([a-z0-9_]{1,24})$/i, `@${handle} `), after = text.slice(caret);
+    setText(before + after); setSugg([]);
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(before.length, before.length); });
+  };
 
   const one = (c: C) => <><Avatar p={c} size={c.parent_id ? 28 : 36} /><div><div className="who"><Link href={`/u/${c.handle}`}>{c.name}<Seal v={c.verified} /></Link><span className="mute">{ago(c.created_at, locale)}{c.edited && ` · ${t('edited')}`}</span></div>
     {edit?.id === c.id
       ? <div className="stack" style={{ gap: '.4rem', marginTop: '.3rem' }}><textarea className="grow" rows={2} maxLength={2000} value={edit.body} onChange={(e) => setEdit({ id: c.id, body: e.target.value })} style={{ width: '100%', fontSize: '1rem' }} /><div className="row"><button className="btn slim" onClick={() => setEdit(null)}>{t('cancel')}</button><button className="btn main slim" disabled={!edit.body.trim()} onClick={saveEdit}>{t('save_changes')}</button></div></div>
-      : <>{c.body && <p style={{ whiteSpace: 'pre-wrap' }}><RichText text={tr[c.id] ?? c.body} /></p>}{c.sticker && <Sticker refr={c.sticker} size={110} />}</>}
+      : <>{c.body && <p style={{ whiteSpace: 'pre-wrap' }}><RichText text={tr[c.id] ?? c.body} /></p>}{c.media_id && <img src={`/api/media/${c.media_id}`} alt="" loading="lazy" style={{ maxWidth: 'min(100%, 300px)', maxHeight: 300, borderRadius: 12, marginTop: '.3rem' }} />}{c.sticker && <Sticker refr={c.sticker} size={110} />}</>}
     <div className="row" style={{ marginInlineStart: '-.6rem', flexWrap: 'wrap' }}>
       <button className={`act${c.liked ? ' on' : ''}`} aria-pressed={c.liked} onClick={() => like(c)}><Heart size={16} fill={c.liked ? 'currentColor' : 'none'} />{c.likes || ''}</button>
-      <button className="act" onClick={() => { setTo(c); document.getElementById('comment')?.focus(); }}>{t('reply')}</button>
+      <button className="act" onClick={() => { setTo(c); ta.current?.focus(); }}>{t('reply')}</button>
       {ai && c.body.trim() && <button className="act" onClick={() => translate(c)}><Languages size={16} />{tr[c.id] ? t('show_original') : t('translate')}</button>}
       {c.mine && <button className="act" onClick={() => setEdit({ id: c.id, body: c.body })}>{t('edit')}</button>}
       {c.mine ? <button className="act" onClick={async () => { try { await api('DELETE', `/comments/${c.id}`); await reload(); } catch (e) { fail(e); } }}>{t('delete')}</button> : <button className="act" onClick={() => setReport(c.id)}>{t('report')}</button>}
@@ -45,7 +67,16 @@ export function Comments({ postId, comments, reload, onAdd, maxHeight }: { postI
   return <>
     <form className="composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
       {to && <p className="small mute">{t('reply')}: @{to.handle} <button type="button" className="btn slim" onClick={() => setTo(null)}>{t('cancel')}</button></p>}
-      <div className="row" style={{ alignItems: 'flex-end' }}><Avatar p={me} size={36} link={false} /><Picker onEmoji={(e) => setText((x) => x + e)} onSticker={sendSticker} /><textarea id="comment" className="grow" rows={1} style={{ minHeight: '2.6rem', fontSize: '1rem' }} maxLength={2000} value={text} placeholder={t('comment')} aria-label={t('comment')} onChange={(e) => setText(e.target.value)} /><button className="btn main" disabled={!text.trim() || busy}>{t('comment')}</button></div>
+      {photo && <div style={{ position: 'relative', width: 'fit-content', marginBottom: '.4rem' }}><img src={`/api/media/${photo.id}`} alt="" style={{ height: 90, borderRadius: 10 }} /><button type="button" className="icon" aria-label={t('remove')} onClick={() => setPhoto(null)} style={{ position: 'absolute', top: 2, insetInlineEnd: 2, background: 'var(--bg)', width: 28, height: 28 }}><X size={15} /></button></div>}
+      {sugg.length > 0 && <ul className="menu" style={{ listStyle: 'none', margin: '0 0 .4rem', padding: '.3rem', border: '1px solid var(--line)', borderRadius: 12, maxHeight: 200, overflow: 'auto' }}>{sugg.map((s) => <li key={s.handle}><button type="button" className="row" style={{ gap: '.5rem', width: '100%', background: 'none', border: 0, padding: '.35rem', cursor: 'pointer', textAlign: 'start' }} onClick={() => addMention(s.handle)}><Avatar p={s} size={28} link={false} /><span className="grow clip"><strong style={{ fontWeight: 600 }}>{s.name}<Seal v={s.verified} /></strong> <span className="mute small">@{s.handle}</span></span></button></li>)}</ul>}
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <Avatar p={me} size={36} link={false} />
+        <Picker onEmoji={(e) => setText((x) => x + e)} onSticker={sendSticker} />
+        <button type="button" className="icon" title={t('add_media')} aria-label={t('add_media')} disabled={busy || !!photo} onClick={() => fileRef.current?.click()}><ImagePlus size={20} /></button>
+        <input ref={fileRef} type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+        <textarea ref={ta} id="comment" className="grow" rows={1} style={{ minHeight: '2.6rem', fontSize: '1rem' }} maxLength={2000} value={text} placeholder={t('comment')} aria-label={t('comment')} onChange={(e) => onText(e.target.value, e.target.selectionStart ?? e.target.value.length)} />
+        <button className="btn main" disabled={(!text.trim() && !photo) || busy}>{t('comment')}</button>
+      </div>
     </form>
     {comments.length
       ? <ul className="thread" style={{ paddingBottom: '2rem', maxHeight, overflow: maxHeight ? 'auto' : undefined }}>{comments.filter((c) => !c.parent_id).map((c) => { const kids = comments.filter((x) => x.parent_id === c.id); return <li key={c.id}>{one(c)}{kids.length > 0 && <ul style={{ gridColumn: 2 }}>{kids.map((k) => <li key={k.id}>{one(k)}</li>)}</ul>}</li>; })}</ul>

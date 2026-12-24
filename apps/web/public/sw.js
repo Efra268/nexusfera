@@ -11,10 +11,14 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = {}; }
   const title = d.title || 'NEXUSFERA';
-  e.waitUntil(self.registration.showNotification(title, {
-    body: d.body || '', icon: '/brand/emblem.webp', badge: '/brand/emblem.webp',
-    tag: 'nexusfera', renotify: true, vibrate: [90, 40, 90], data: { url: d.url || '/' },
-  }));
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(title, {
+      body: d.body || '', icon: '/brand/emblem.webp', badge: '/brand/emblem.webp',
+      tag: 'nexusfera', renotify: true, vibrate: [90, 40, 90], data: { url: d.url || '/' },
+    }),
+    // Tell any open tab so it can chime and refresh at once, instead of waiting for the next poll.
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => cs.forEach((c) => c.postMessage({ type: 'nx-push' }))),
+  ]));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

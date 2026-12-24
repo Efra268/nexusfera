@@ -153,7 +153,7 @@ route('PUT /posts/:id/pin', 'user', 'Keep own post first on own profile', z.obje
 route('POST /posts/:id/vote', 'user', 'Vote in a poll', z.object({ option: id }), (c) => posts.vote(c.me, c.p.id, c.body.option));
 route('POST /posts/:id/not-interested', 'user', 'Show less like this', null, (c) => feed.notInterested(c.me.id, c.p.id));
 route('POST /posts/views', 'user', 'Mark posts as seen (unique viewers)', z.object({ ids: z.array(id).max(50) }), (c) => posts.recordViews(c.me.id, c.body.ids));
-route('POST /posts/:id/comments', 'user', 'Comment or reply', z.object({ body: line(2000).default(''), parentId: id.optional(), sticker: line(80).optional() }), (c) => posts.addComment(c.me, c.p.id, c.body.body, c.body.parentId, c.body.sticker));
+route('POST /posts/:id/comments', 'user', 'Comment or reply', z.object({ body: line(2000).default(''), parentId: id.optional(), sticker: line(80).optional(), mediaId: id.optional() }), (c) => posts.addComment(c.me, c.p.id, c.body.body, c.body.parentId, c.body.sticker, c.body.mediaId));
 route('PATCH /comments/:id', 'user', 'Edit own comment', z.object({ body: line(2000, 1) }), (c) => posts.editComment(c.me, c.p.id, c.body.body));
 route('PUT /comments/:id/like', 'user', 'Like or unlike a comment', z.object({ on: z.boolean() }), (c) => posts.likeComment(c.me, c.p.id, c.body.on));
 route('POST /comments/:id/translate', 'user', 'Translate a comment', z.object({ to: locale }), async (c) => ({ text: await ai.translateComment(c.me, c.p.id, c.body.to) }));
@@ -174,6 +174,7 @@ route('PUT /media/:id/parts/:n', 'user', 'Next part of a large file, in order (1
 route('GET /media/:id', 'user', 'Image or video, with the permissions of where it was shared', null, (c) => serveMedia(c.me.id, c.p.id, c.req.headers.get('range')));
 
 // People
+route('GET /people/mention', 'user', 'Suggest people to @-mention. q', null, async (c) => { const t = (c.query.get('q') ?? '').trim().slice(0, 24); return t.length < 1 ? [] : people.suggestMentions(c.me, t); });
 route('GET /users/:handle', 'user', 'Profile and posts', null, async (c) => { const profile = await people.profile(c.me.id, c.p.handle); return { profile, posts: await feed.postsByAuthor(c.me.id, profile.id) }; });
 route('GET /users/:handle/followers', 'user', 'People who follow this user', null, (c) => people.followList(c.me, c.p.handle, 'followers'));
 route('GET /users/:handle/following', 'user', 'People this user follows', null, (c) => people.followList(c.me, c.p.handle, 'following'));

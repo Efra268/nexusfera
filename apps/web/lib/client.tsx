@@ -69,6 +69,14 @@ export function AppProvider({ initial, children }: { initial: { me: Me; ai: bool
     if (prevBadges.current !== null && total > prevBadges.current && typeof document !== 'undefined' && !document.hidden) playTone();
     prevBadges.current = total;
   }, [state.badges.notifications, state.badges.messages]);
+  // When a push lands, the service worker pings open tabs: refresh now so the chime and badges update at once.
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    const onMsg = (e: MessageEvent) => { if (e.data?.type === 'nx-push') refresh(); };
+    sw.addEventListener('message', onMsg);
+    return () => sw.removeEventListener('message', onMsg);
+  }, [refresh]);
   const toast = useCallback((text: string) => setNote({ text, id: Date.now() }), []);
   useEffect(() => { if (note) { const i = setTimeout(() => setNote(null), 5000); return () => clearTimeout(i); } }, [note]);
   const value = useMemo<App>(() => ({ ...state, t, locale: state.me.locale, refresh, toast, fail: (e) => toast(errorText(t, e instanceof ApiError ? e.code : 'server')) }), [state, t, refresh, toast]);

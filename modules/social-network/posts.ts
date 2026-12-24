@@ -174,22 +174,24 @@ export async function vote(me: Me, id: string, option: string) {
 }
 export async function listComments(viewer: string, postId: string) {
   await mustSee(viewer, postId);
-  return q(`SELECT c.id,c.parent_id,c.body,c.sticker,c.created_at,c.edited_at IS NOT NULL AS edited,c.author_id=$1 AS mine,p.handle,p.name,p.avatar_id,p.verified,
+  return q(`SELECT c.id,c.parent_id,c.body,c.sticker,c.media_id,c.created_at,c.edited_at IS NOT NULL AS edited,c.author_id=$1 AS mine,p.handle,p.name,p.avatar_id,p.verified,
       (SELECT count(*)::int FROM comment_likes l WHERE l.comment_id=c.id) AS likes,
       EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id=c.id AND l.user_id=$1) AS liked
     FROM comments c JOIN profiles p ON p.user_id=c.author_id
     WHERE c.post_id=$2 AND c.hidden_at IS NULL AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=c.author_id) OR (b.blocker_id=c.author_id AND b.blocked_id=$1))
     ORDER BY c.created_at LIMIT 500`, [viewer, postId]);
 }
-export async function addComment(me: Me, postId: string, body: string, parentId?: string, sticker?: string) {
+export async function addComment(me: Me, postId: string, body: string, parentId?: string, sticker?: string, mediaId?: string) {
   await rateLimit(`comment:${me.id}`, 120, 3600);
   const sticky = sticker ? await validateSticker(me, sticker) : null;
-  if (!body.trim() && !sticky) throw new AppError(400, 'empty_post');
+  const media = mediaId ? await one<{ id: string }>("SELECT id FROM media WHERE id=$1 AND owner_id=$2 AND kind='image' AND received=parts", [mediaId, me.id]) : null;
+  if (mediaId && !media) throw new AppError(400, 'bad_media');
+  if (!body.trim() && !sticky && !media) throw new AppError(400, 'empty_post');
   const p = await mustSee(me.id, postId);
   const parent = parentId ? await one('SELECT id,author_id,parent_id FROM comments WHERE id=$1 AND post_id=$2', [parentId, postId]) : undefined;
   if (parentId && !parent) throw new AppError(404, 'not_found');
   // Two visual levels: replying to a reply joins the same thread.
-  const [c] = await q('INSERT INTO comments(post_id,author_id,body,parent_id,sticker) VALUES ($1,$2,$3,$4,$5) RETURNING id', [postId, me.id, body, parent?.parent_id ?? parent?.id ?? null, sticky]);
+  const [c] = await q('INSERT INTO comments(post_id,author_id,body,parent_id,sticker,media_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [postId, me.id, body, parent?.parent_id ?? parent?.id ?? null, sticky, media?.id ?? null]);
   if (parent) await notify(parent.author_id, me.id, 'reply', `/p/${postId}`);
   if (parent?.author_id !== p.author_id) await notify(p.author_id, me.id, 'comment', `/p/${postId}`);
   await mentions(me, body, `/p/${postId}`);

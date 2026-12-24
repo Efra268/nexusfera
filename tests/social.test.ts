@@ -87,6 +87,26 @@ describe('posts', () => {
   });
 });
 
+describe('comment photos and @-mentions', () => {
+  it('attaches a photo to a comment and rejects media that is not yours', async () => {
+    const a = await person(), b = await person();
+    const p = await a.ok('POST', '/posts', { body: 'hilo' });
+    const m = await a.ok('POST', '/media', PNG);
+    await a.ok('POST', `/posts/${p.id}/comments`, { body: 'mira', mediaId: m.id });
+    expect((await a.ok('GET', `/posts/${p.id}`)).comments.some((x: any) => x.media_id === m.id)).toBe(true);
+    await a.ok('POST', `/posts/${p.id}/comments`, { mediaId: m.id }); // photo-only comment is allowed
+    expect((await b.call('POST', `/posts/${p.id}/comments`, { body: 'x', mediaId: m.id })).data.error).toBe('bad_media'); // not b's media
+    expect((await a.call('POST', `/posts/${p.id}/comments`, { mediaId: NONE })).data.error).toBe('bad_media');
+  });
+  it('suggests people to @-mention by handle prefix, excluding self', async () => {
+    const a = await person(), b = await person();
+    const list = await a.ok('GET', `/people/mention?q=${b.handle}`);
+    expect(list.map((x: any) => x.handle)).toContain(b.handle);
+    expect((await a.ok('GET', `/people/mention?q=${a.handle}`)).map((x: any) => x.handle)).not.toContain(a.handle);
+    expect(await a.ok('GET', '/people/mention?q=')).toEqual([]);
+  });
+});
+
 describe('recommendations', () => {
   it('ranks by taste, explains why, and obeys the person', async () => {
     const reader = await person({ interests: ['math'] }), author = await person(), friend = await person();

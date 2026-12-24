@@ -124,3 +124,13 @@ export const suggestions = (me: Me) => q(
      AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.user_id)
      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=$1))
    ORDER BY shared DESC, (SELECT count(*) FROM follows WHERE followee_id=p.user_id) DESC LIMIT 5`, [me.id, me.interests, me.age < 18]);
+
+/** Up to 6 people whose handle or name starts with `text`, for @-mention autocomplete: people you follow first,
+ * yourself and blocks excluded, and kept within your own age bracket like the rest of discovery (minor protection). */
+export const suggestMentions = (me: Me, text: string) => q(
+  `SELECT p.handle,p.name,p.avatar_id,p.verified FROM profiles p JOIN users u ON u.id=p.user_id
+   WHERE p.user_id<>$1 AND u.status='active' AND (u.birthdate > current_date - interval '18 years') = $3
+     AND (p.handle ILIKE $2 OR p.name ILIKE $2)
+     AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=$1))
+   ORDER BY EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.user_id AND NOT f.pending) DESC, length(p.handle), p.handle
+   LIMIT 6`, [me.id, text.replace(/[%_\\]/g, '\\$&') + '%', me.age < 18]);

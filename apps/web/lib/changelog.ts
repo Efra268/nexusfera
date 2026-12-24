@@ -7,6 +7,20 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Comenta con fotos y menciones', 'Comment with photos and mentions', 'Commente avec photos et mentions'],
+    items: [
+      ['Ahora puedes adjuntar una foto a tus comentarios y etiquetar a otras personas escribiendo @ con sugerencias automáticas.', 'You can now attach a photo to your comments and mention people by typing @ with live suggestions.', 'Tu peux maintenant joindre une photo à tes commentaires et mentionner des personnes en tapant @ avec des suggestions.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
+    title: ['Avisos que suenan al instante', 'Alerts that sound instantly', 'Des alertes qui sonnent aussitôt'],
+    items: [
+      ['Cuando te llega una notificación, suena y vibra en tu dispositivo, y si tienes la app abierta la escuchas al momento.', 'When a notification arrives it sounds and vibrates on your device, and if the app is open you hear it right away.', 'Quand une notification arrive, elle sonne et vibre sur ton appareil, et si l’app est ouverte tu l’entends aussitôt.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Comentarios en tu idioma', 'Comments in your language', 'Commentaires dans ta langue'],
     items: [
       ['Toca Traducir en cualquier comentario y lo verás en el idioma que configuraste; vuelve al original con un toque.', 'Tap Translate on any comment to read it in your chosen language, and switch back to the original in one tap.', 'Touche Traduire sur n’importe quel commentaire pour le lire dans ta langue, et reviens à l’original en un geste.'],
