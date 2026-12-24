@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Más segura, y notas de voz arregladas', 'More secure, voice notes fixed', 'Plus sûre, notes vocales corrigées'],
+    items: [
+      ['Reforzamos la seguridad del sitio con una política de contenido (CSP) y más protecciones de cabeceras.', 'We hardened the site with a Content Security Policy and stronger header protections.', 'Nous avons renforcé la sécurité du site avec une politique de contenu (CSP) et des en-têtes plus stricts.'],
+      ['Y corregimos el permiso del micrófono: las notas de voz ya se graban correctamente.', 'And we fixed the microphone permission: voice notes now record correctly.', 'Et nous avons corrigé l’autorisation du micro : les notes vocales s’enregistrent correctement.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Vistas en las publicaciones', 'Views on posts', 'Vues sur les publications'],
     items: [
       ['Cada publicación muestra cuántas personas la han visto, con un ícono de ojo 👁️ junto a las demás acciones.', 'Every post shows how many people have seen it, with an eye icon 👁️ beside the other actions.', 'Chaque publication indique combien de personnes l’ont vue, avec une icône œil 👁️ à côté des autres actions.'],
