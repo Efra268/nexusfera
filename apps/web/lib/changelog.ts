@@ -5,6 +5,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Estudia desde tus diapositivas', 'Study from your slides', 'Révise à partir de tes diapositives'],
+    items: [
+      ['En Aprender ya puedes subir diapositivas de PowerPoint (.pptx), además de documentos de Word (.docx) y OpenDocument (.odp/.odt), no solo PDF o apuntes.', 'In Learn you can now upload PowerPoint slides (.pptx), as well as Word (.docx) and OpenDocument (.odp/.odt) files, not just PDFs or notes.', 'Dans Apprendre, tu peux maintenant importer des diapositives PowerPoint (.pptx), ainsi que des fichiers Word (.docx) et OpenDocument (.odp/.odt), pas seulement des PDF ou des notes.'],
+      ['Nexus lee el texto de tus diapositivas y crea ejercicios para que estudies con ellas.', 'Nexus reads the text from your slides and builds exercises so you can study from them.', 'Nexus lit le texte de tes diapositives et crée des exercices pour réviser avec.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Mira quién sigue a quién', 'See who follows who', 'Vois qui suit qui'],
     items: [
       ['Toca “seguidores” o “seguidos” en cualquier perfil para ver la lista de personas, con su insignia, y seguir o dejar de seguir desde ahí.', 'Tap “followers” or “following” on any profile to see the list of people, with their badge, and follow or unfollow right there.', 'Touche « abonnés » ou « abonnements » sur un profil pour voir la liste, avec les badges, et suivre ou ne plus suivre directement.'],

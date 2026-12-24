@@ -44,7 +44,7 @@ export function Learn() {
     </form>
     <section className="pad rule stack">
       <div className="row"><h2 className="grow">{t('my_materials')}</h2>
-        <input ref={matFile} type="file" hidden accept=".pdf,.txt,.md,text/plain,text/markdown,application/pdf" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (!x) return; setBusy(true); (async () => { try { await api('POST', `/learn/materials?subject=${encodeURIComponent(f.subject)}&title=${encodeURIComponent((x.name.replace(/\.[^.]+$/, '') || 'Material').slice(0, 120))}`, x); await mats.load(); } catch (err) { fail(err); } finally { setBusy(false); } })(); }} />
+        <input ref={matFile} type="file" hidden accept=".pdf,.txt,.md,.pptx,.docx,.odp,.odt,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.presentation,application/vnd.oasis.opendocument.text" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (!x) return; setBusy(true); (async () => { try { await api('POST', `/learn/materials?subject=${encodeURIComponent(f.subject)}&title=${encodeURIComponent((x.name.replace(/\.[^.]+$/, '') || 'Material').slice(0, 120))}`, x); await mats.load(); } catch (err) { fail(err); } finally { setBusy(false); } })(); }} />
         <button type="button" className="btn slim" disabled={busy} onClick={() => matFile.current?.click()}><Plus size={16} />{t('upload_material')}</button>
       </div>
       <p className="note">{t('materials_help')}</p>

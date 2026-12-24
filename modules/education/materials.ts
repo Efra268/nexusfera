@@ -5,8 +5,31 @@ import type { Me } from '../auth/auth';
 export const MAX_MATERIAL = 10 * 1024 * 1024; // 10 MiB per file
 const MAX_CHARS = 60_000; // how much extracted text we keep per material
 const isPdf = (b: Uint8Array) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46; // "%PDF"
+const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04; // "PK\x03\x04": pptx, docx, odp…
 
-/** Pull readable text out of a PDF or a plain-text/Markdown file. Other formats are rejected. */
+const decodeEntities = (s: string) => s
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-fA-F]+);/g, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replace(/&amp;/g, '&'); // last, so it never double-decodes
+/** Turns one office XML part into plain text: paragraph tags become line breaks, every other tag is dropped. */
+function xmlText(xml: string, paraTags: string[]): string {
+  xml = xml.replace(/<a:br\s*\/?>/g, '\n').replace(/<text:line-break\s*\/?>/g, '\n');
+  for (const tag of paraTags) xml = xml.split(`</${tag}>`).join('\n');
+  return decodeEntities(xml.replace(/<[^>]+>/g, '')).replace(/[ \t]+/g, ' ');
+}
+/** Slides (.pptx/.odp), documents (.docx/.odt) and the like are ZIPs of XML; read only the text parts, skipping images. */
+async function fromOffice(bytes: Uint8Array): Promise<string> {
+  const { unzipSync, strFromU8 } = await import('fflate');
+  const files = unzipSync(bytes, { filter: (f) => f.name.endsWith('.xml') });
+  const slides = Object.keys(files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))
+    .sort((a, b) => parseInt(a.match(/\d+/)![0], 10) - parseInt(b.match(/\d+/)![0], 10));
+  if (slides.length) return slides.map((n) => xmlText(strFromU8(files[n]), ['a:p'])).join('\n\n'); // PowerPoint
+  if (files['word/document.xml']) return xmlText(strFromU8(files['word/document.xml']), ['w:p']); // Word
+  if (files['content.xml']) return xmlText(strFromU8(files['content.xml']), ['text:p', 'text:h']); // OpenDocument
+  throw new AppError(422, 'bad_material');
+}
+
+/** Pull readable text out of a PDF, a slide deck or office document, or a plain-text/Markdown file. Other formats are rejected. */
 async function extract(bytes: Uint8Array): Promise<string> {
   if (isPdf(bytes)) {
     const { extractText, getDocumentProxy } = await import('unpdf');
@@ -14,6 +37,7 @@ async function extract(bytes: Uint8Array): Promise<string> {
     const { text } = await extractText(doc, { mergePages: true });
     return text;
   }
+  if (isZip(bytes)) return fromOffice(bytes);
   const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
   if (/\u0000/.test(text.slice(0, 4096))) throw new AppError(415, 'bad_file_type'); // binary, not notes
   return text;
