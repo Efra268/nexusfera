@@ -124,24 +124,31 @@ export function Videos() {
   const { t, fail } = useApp();
   const [mode, setMode] = useState('for-you');
   useEffect(() => { const m = localStorage.getItem('nx-videos'); if (VIDEO_MODES.some((x) => x[0] === m)) setMode(m!); }, []);
-  const q = useApi<Post[]>(`/videos?mode=${mode}`);
+  const path = `/videos?mode=${mode}`;
+  const q = useApi<{ posts: Post[]; next: string | null }>(path);
   const root = useRef<HTMLUListElement>(null);
-  const [make, setMake] = useState(false), [comments, setComments] = useState<Post | null>(null);
+  const [make, setMake] = useState(false), [comments, setComments] = useState<Post | null>(null), [more, setMore] = useState(false);
   useEffect(() => {
     if (!root.current) return;
     const o = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target as HTMLVideoElement; if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }), { threshold: .6 });
     root.current.querySelectorAll('video').forEach((v) => o.observe(v));
     return () => o.disconnect();
-  }, [q.data?.length]);
-  const set = (p: Post) => q.set((d) => d && d.map((x) => (x.id === p.id ? p : x)));
+  }, [q.data?.posts.length]);
+  const set = (p: Post) => q.set((d) => d && { ...d, posts: d.posts.map((x) => (x.id === p.id ? p : x)) });
+  const loadMore = async () => {
+    if (more || !q.data?.next) return;
+    setMore(true);
+    try { const r = await api('GET', `${path}&cursor=${encodeURIComponent(q.data.next)}`); q.set((d) => { const have = new Set(d!.posts.map((p) => p.id)); return { posts: [...d!.posts, ...r.posts.filter((p: Post) => !have.has(p.id))], next: r.next }; }); } catch (e) { fail(e); } finally { setMore(false); }
+  };
+  const onScroll = () => { const el = root.current; if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - el.clientHeight * 1.2) loadMore(); };
   return <>
     <div className="vcol">
       <div className="tabs" role="tablist" aria-label={t('videos')}>{VIDEO_MODES.map(([m, k]) => <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); localStorage.setItem('nx-videos', m); }}>{t(k)}</button>)}</div>
-      <Load q={q}>{(d) => d.length ? <ul className="reel" ref={root} tabIndex={0} aria-label={t('videos')}>{d.map((p) => <VideoItem key={p.id} p={p} onChange={set} onComments={() => setComments(p)} />)}</ul>
+      <Load q={q}>{(d) => d.posts.length ? <ul className="reel" ref={root} tabIndex={0} aria-label={t('videos')} onScroll={onScroll}>{d.posts.map((p) => <VideoItem key={p.id} p={p} onChange={set} onComments={() => setComments(p)} />)}</ul>
         : <Empty>{t(mode === 'following' ? 'empty_following' : 'no_videos')}</Empty>}</Load>
     </div>
     <button className="fab" style={{ bottom: '5.5rem' }} onClick={() => setMake(true)}><span style={{ background: 'var(--bg)', borderRadius: '50%', padding: 4, display: 'grid' }}><Plus size={26} color="var(--ink)" /></span><b>{t('video_create')}</b></button>
-    {make && <Dialog title={t('video_create')} onClose={() => setMake(false)}><p className="mute small">{t('video_only')}</p><Composer onPost={(p) => { setMake(false); if (p.media.some((m) => m.kind === 'video')) q.set((d) => [p, ...(d ?? [])]); else fail('bad_file_type'); }} /></Dialog>}
+    {make && <Dialog title={t('video_create')} onClose={() => setMake(false)}><p className="mute small">{t('video_only')}</p><Composer onPost={(p) => { setMake(false); if (p.media.some((m) => m.kind === 'video')) q.set((d) => ({ posts: [p, ...(d?.posts ?? [])], next: d?.next ?? null })); else fail('bad_file_type'); }} /></Dialog>}
     {comments && <CommentsSheet post={comments} onClose={() => setComments(null)} onChange={set} />}
   </>;
 }

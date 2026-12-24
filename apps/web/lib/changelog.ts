@@ -7,6 +7,13 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Videos sin fin', 'Endless videos', 'Vidéos sans fin'],
+    items: [
+      ['El reel de videos ahora carga más a medida que te desplazas, sin tener que tocar nada.', 'The video reel now loads more as you scroll, with nothing to tap.', 'Le fil de vidéos charge désormais la suite au fil du défilement, sans rien toucher.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Pestañas en Videos', 'Tabs in Videos', 'Onglets dans Vidéos'],
     items: [
       ['La sección Videos ahora tiene pestañas: Para ti, Siguiendo y Descubrir, para elegir qué videos ver.', 'The Videos section now has tabs: For you, Following and Discover, to choose which videos to watch.', 'La section Vidéos a maintenant des onglets : Pour toi, Abonnements et Découvrir, pour choisir les vidéos à regarder.'],

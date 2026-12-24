@@ -146,7 +146,7 @@ describe('recommendations', () => {
     const vids = await latest('video'), texts = await latest('text');
     expect(vids).toContain(vpost.id); expect(vids).not.toContain(tpost.id);
     expect(texts).toContain(tpost.id); expect(texts).not.toContain(vpost.id);
-    const reel = (await u.ok('GET', '/videos')).map((p: any) => p.id);
+    const reel = (await u.ok('GET', '/videos')).posts.map((p: any) => p.id);
     expect(reel).toContain(vpost.id); expect(reel).not.toContain(tpost.id);
   });
   it('shows your own post in For you right after publishing', async () => {
