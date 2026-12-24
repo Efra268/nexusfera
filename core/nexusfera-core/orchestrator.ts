@@ -11,7 +11,7 @@ export type RunInput = {
   userId: string; text: string; locale: string; age: number; context: Context;
   conversationId?: string; reference?: string; agents?: AgentId[]; signal?: AbortSignal;
 };
-export const planning = { ms: 8_000 };
+export const planning = { ms: 6_000 };
 const LANG: Record<string, string> = { es: 'Spanish', en: 'English', fr: 'French' };
 
 export function baseRules(i: Pick<RunInput, 'locale' | 'age'>) {
@@ -38,7 +38,7 @@ export async function makePlan(i: RunInput, runId: string): Promise<Plan> {
   if (ranked.length === 1) return direct([ranked[0][0]]);
   try {
     const { text } = await askAi({
-      tier: 'fast', purpose: 'plan', userId: i.userId, runId, maxTokens: 1500, signal: AbortSignal.any([AbortSignal.timeout(planning.ms), ...(i.signal ? [i.signal] : [])]),
+      tier: 'fast', purpose: 'plan', userId: i.userId, runId, maxTokens: 500, signal: AbortSignal.any([AbortSignal.timeout(planning.ms), ...(i.signal ? [i.signal] : [])]),
       system: `You are NEXUSFERA CORE, the orchestrator. Choose which specialists should answer. Prefer ONE; use two or three only when the request truly needs different expertise.
 Specialists:\n${enabled.map((a) => `- ${a}: ${AGENTS[a].handles}`).join('\n')}
 Give each a precise task in the person's language. Reply with JSON only: {"steps":[{"agent":"stem","task":"..."}]}`,
