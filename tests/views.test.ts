@@ -30,4 +30,15 @@ describe('post view counts', () => {
     const u = await person();
     expect((await u.ok('POST', '/posts/views', { ids: [] })).ok).toBe(true);
   });
+
+  it('does not count a view the viewer could not legitimately see', async () => {
+    const author = await person();
+    await author.ok('PATCH', '/me', { private: true });
+    await author.ok('POST', '/posts', { body: 'post de cuenta privada' });
+    const id = (await latestPost(author)).id;
+
+    const stranger = await person(); // not a follower → cannot see a private account's post
+    await stranger.ok('POST', '/posts/views', { ids: [id] });
+    expect((await latestPost(author)).views).toBe(0);
+  });
 });

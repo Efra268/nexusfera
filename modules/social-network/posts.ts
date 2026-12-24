@@ -65,8 +65,11 @@ export async function mustSee(viewer: string, id: string) {
 export const getPost = async (viewer: string, id: string) => { await mustSee(viewer, id); return (await hydrate(viewer, [id]))[0]; };
 /** Record that a person has seen these posts (deduped). The author's own views never count. */
 export async function recordViews(viewerId: string, ids: string[]) {
-  if (!ids.length) return { ok: true };
-  await q(`INSERT INTO post_views(post_id,viewer_id) SELECT p.id,$1 FROM posts p WHERE p.id=ANY($2::uuid[]) AND p.author_id<>$1 AND ${VISIBLE} ON CONFLICT DO NOTHING`, [viewerId, ids]);
+  const unique = [...new Set(ids)].slice(0, 50); // dedupe and cap, whatever the client sent
+  if (!unique.length) return { ok: true };
+  await rateLimit(`views:${viewerId}`, 300, 60); // generous for real scrolling, caps hammering
+  // A view counts once per person (PK), only on a post the viewer may actually see (VISIBLE), never the author's own.
+  await q(`INSERT INTO post_views(post_id,viewer_id) SELECT p.id,$1 FROM posts p WHERE p.id=ANY($2::uuid[]) AND p.author_id<>$1 AND ${VISIBLE} ON CONFLICT DO NOTHING`, [viewerId, unique]);
   return { ok: true };
 }
 
