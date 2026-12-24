@@ -52,6 +52,7 @@ const btn = (p: any, name: string | RegExp, exact = true) => p.getByRole('button
 const join = async (p: any, name: string, handle: string, birthdate: string) => {
   await p.goto(U);
   for (const [l, v] of [['Nombre', name], ['Usuario', handle], ['Correo electrónico', `${handle}@example.test`], ['Contraseña', PASSWORD], ['Fecha de nacimiento', birthdate]]) await p.getByLabel(l).fill(v);
+  await p.getByLabel('País').selectOption('SV'); // required field: without it the browser blocks submit
   await p.getByRole('checkbox').check(); await btn(p, 'Crear cuenta').click();
 };
 const login = async (p: any, email: string, pw = PASSWORD) => { await p.goto(U); await btn(p, 'Entrar').click(); await p.getByLabel('Correo electrónico').fill(email); await p.getByLabel('Contraseña').fill(pw); await p.locator('form .btn.main').click(); };

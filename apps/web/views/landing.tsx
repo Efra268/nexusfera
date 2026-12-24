@@ -7,8 +7,10 @@ import { ApiError, api } from '@/lib/client';
 import { dirOf, errorText, LOCALES, translator, type Locale } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
 
-export function Landing({ locale: first }: { locale: Locale }) {
+export function Landing({ locale: first, countries: firstCountries, today }: { locale: Locale; countries: [string, string][]; today: string }) {
   const [locale, setLocale] = useState(first), [mode, setMode] = useState<'signup' | 'login' | 'forgot' | 'reset'>('signup');
+  // Seeded from the server so the first render matches the SSR HTML; recomputed only when the user switches language.
+  const [countries, setCountries] = useState(firstCountries);
   const [f, set] = useState({ name: '', handle: '', email: '', password: '', birthdate: '', country: '', code: '', interests: [] as string[], terms: false });
   const [error, setError] = useState<ApiError | null>(null), [busy, setBusy] = useState(false);
   const t = translator(locale), up = mode === 'signup', login = mode === 'login', forgot = mode === 'forgot', reset = mode === 'reset';
@@ -26,7 +28,7 @@ export function Landing({ locale: first }: { locale: Locale }) {
     } catch (x) { setError(x instanceof ApiError ? x : new ApiError('server')); setBusy(false); }
   };
   const lines = t('tagline').split(/(?<=\.) /);
-  return <div className="land">    <header><span className="brand"><Mark size={48} /><span>NEXUSFERA</span></span><select aria-label={t('language')} value={locale} onChange={(e) => { const l = e.target.value as Locale; setLocale(l); document.cookie = `nx_lang=${l};path=/;max-age=31536000;samesite=lax`; document.documentElement.lang = l; document.documentElement.dir = dirOf(l); }}>{Object.entries(LOCALES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></header>
+  return <div className="land">    <header><span className="brand"><Mark size={48} /><span>NEXUSFERA</span></span><select aria-label={t('language')} value={locale} onChange={(e) => { const l = e.target.value as Locale; setLocale(l); setCountries(countryOptions(l)); document.cookie = `nx_lang=${l};path=/;max-age=31536000;samesite=lax`; document.documentElement.lang = l; document.documentElement.dir = dirOf(l); }}>{Object.entries(LOCALES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></header>
     <main><div><img className="emblem" src="/brand/emblem.webp" width={670} height={500} alt="" fetchPriority="high" /><h1>{lines.map((l) => <span key={l}>{l} </span>)}</h1><p className="pitch">{t('pitch')}</p></div>
       <form onSubmit={submit} aria-label={t(titleKey)}><h2>{t(titleKey)}</h2>
         {up && <><label className="field">{t('name')}<input {...text('name')} maxLength={60} autoComplete="name" /></label><label className="field">{t('handle')}<input {...text('handle')} pattern="[a-z0-9_]{3,24}" maxLength={24} autoComplete="username" autoCapitalize="none" /><small>{t('handle_hint')}</small></label></>}
@@ -35,8 +37,8 @@ export function Landing({ locale: first }: { locale: Locale }) {
         <label className="field">{t('email')}<input {...text('email')} type="email" autoComplete="email" /></label>
         {reset && <label className="field">{t('code')}<input required value={f.code} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" aria-invalid={bad('code')} onChange={(e) => set({ ...f, code: e.target.value.replace(/\D/g, '') })} /></label>}
         {!forgot && <label className="field">{t(reset ? 'reset_title' : 'password')}<input {...text('password')} type="password" minLength={up || reset ? 10 : undefined} autoComplete={up || reset ? 'new-password' : 'current-password'} />{(up || reset) && <small>{t('password_hint')}</small>}</label>}
-        {up && <><label className="field">{t('birthdate')}<input {...text('birthdate')} type="date" min="1905-01-01" max={new Date().toISOString().slice(0, 10)} /><small>{t('birthdate_hint')}</small></label>
-          <label className="field">{t('country')}<select required aria-invalid={bad('country')} value={f.country} onChange={(e) => set({ ...f, country: e.target.value })}><option value="" disabled>{t('country_pick')}</option>{countryOptions(locale).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
+        {up && <><label className="field">{t('birthdate')}<input {...text('birthdate')} type="date" min="1905-01-01" max={today} /><small>{t('birthdate_hint')}</small></label>
+          <label className="field">{t('country')}<select required aria-invalid={bad('country')} value={f.country} onChange={(e) => set({ ...f, country: e.target.value })}><option value="" disabled>{t('country_pick')}</option>{countries.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
           <details><summary>{t('interests')}</summary><div className="chips" style={{ marginTop: '.7rem' }}>{TOPICS.slice(1).map((x) => <button type="button" key={x} className="chip" aria-pressed={f.interests.includes(x)} onClick={() => set({ ...f, interests: f.interests.includes(x) ? f.interests.filter((y) => y !== x) : [...f.interests, x] })}><TopicOrb topic={x} />{t(`t_${x}`)}</button>)}</div></details>
           <label className="check"><input type="checkbox" required checked={f.terms} onChange={(e) => set({ ...f, terms: e.target.checked })} /><span>{t('accept')} <Link href="/terms" target="_blank">{t('terms')}</Link>{t('and_sep')}<Link href="/privacidad" target="_blank">{t('privacy_policy')}</Link></span></label></>}
         {login && <p className="small" style={{ marginTop: '-.3rem' }}><button type="button" className="btn slim" onClick={() => { setMode('forgot'); setError(null); }}>{t('forgot_password')}</button></p>}

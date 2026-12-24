@@ -7,6 +7,13 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Inicio más fluido', 'Smoother start', 'Démarrage plus fluide'],
+    items: [
+      ['Arreglamos un parpadeo al abrir la pantalla de registro: ahora carga limpia y rápida.', 'Fixed a flicker on the sign-up screen so it loads clean and fast.', "Correction d'un scintillement sur l'écran d'inscription : il se charge net et vite."],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Envíanos tu opinión', 'Send us your feedback', 'Envoie-nous ton avis'],
     items: [
       ['Nuevo botón de Comentarios en el menú: reporta un fallo o propón una idea en un toque, durante la beta.', 'New Feedback button in the menu: report a bug or suggest an idea in one tap during the beta.', 'Nouveau bouton Commentaires dans le menu : signale un bug ou propose une idée en un geste pendant la bêta.'],
