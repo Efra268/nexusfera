@@ -8,7 +8,7 @@ import { topicColor } from '@/lib/topics';
 export const Mark = ({ size = 30 }: { size?: number }) => <img src={size < 30 ? '/brand/orb.webp' : '/brand/mark.webp'} width={size} height={size} alt="" />;
 export const Orb = ({ color }: { color: string }) => <i className="orb" style={{ '--c': color } as any} aria-hidden="true" />;
 export const TopicOrb = ({ topic }: { topic: string }) => <Orb color={topicColor(topic)} />;
-export function Avatar({ p, size = 44, link = true, online }: { p: { handle?: string | null; name?: string | null; avatar_id?: string | null; frame?: string | null }; size?: number; link?: boolean; online?: boolean | null }) {
+export function Avatar({ p, size = 44, link = true, online, ring }: { p: { handle?: string | null; name?: string | null; avatar_id?: string | null; frame?: string | null }; size?: number; link?: boolean; online?: boolean | null; ring?: 'unseen' | 'seen' | null }) {
   const hue = 188 + ([...(p.handle ?? 'x')].reduce((a, c) => a + c.charCodeAt(0) * 7, 0) % 140);
   const style = { width: size, height: size, fontSize: size * .4, background: `linear-gradient(140deg, hsl(${hue} 80% 40%), hsl(${hue + 45} 75% 32%))` };
   const fr = p.frame && p.frame !== 'none' ? ` fr fr-${p.frame}` : '';
@@ -17,7 +17,8 @@ export function Avatar({ p, size = 44, link = true, online }: { p: { handle?: st
   const inner = p.frame === 'newyear' || dot
     ? <span className="avw" style={{ width: size, height: size }}>{face}{p.frame === 'newyear' && <b className="nyr" style={{ fontSize: Math.max(7, size * .22) }}>2027</b>}{dot && <i className={`dot${online ? ' on' : ''}`} style={{ width: Math.max(9, size * .26), height: Math.max(9, size * .26) }} aria-hidden="true" />}</span>
     : face;
-  return link && p.handle ? <Link href={`/u/${p.handle}`} tabIndex={-1} aria-hidden="true" style={{ textDecoration: 'none', alignSelf: 'start' }}>{inner}</Link> : inner;
+  const ringed = ring ? <span className={`sring sring-${ring}`}>{inner}</span> : inner;
+  return link && p.handle ? <Link href={`/u/${p.handle}`} tabIndex={-1} aria-hidden="true" style={{ textDecoration: 'none', alignSelf: 'start' }}>{ringed}</Link> : ringed;
 }
 /** Plain text with working links, mentions and hashtags. Never renders HTML. */
 export function RichText({ text }: { text: string }) {

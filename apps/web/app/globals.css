@@ -64,6 +64,32 @@ ul, ol { padding: 0; list-style: none; }
 .snow i { position: absolute; top: -6%; border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(255,255,255,.8); animation: snowfall linear infinite; }
 @keyframes snowfall { 0% { transform: translateY(-8vh) translateX(0); } 100% { transform: translateY(112vh) translateX(24px); } }
 @media (prefers-reduced-motion: reduce) { .snow { display: none; } }
+/* Story ring around an avatar, like TikTok/Instagram: bright when unseen, grey once seen. */
+.sring { display: inline-block; border-radius: 50%; padding: 3px; line-height: 0; }
+.sring > * { box-shadow: 0 0 0 2px var(--bg); border-radius: 50%; }
+.sring-seen { background: #c7ccd1; }
+.sring-unseen { background: conic-gradient(from 0deg, #f9ce34, #ee2a7b, #6228d7, #ee2a7b, #f9ce34); animation: ringpulse 2.4s ease-in-out infinite; }
+@keyframes ringpulse { 0%,100% { filter: saturate(1); box-shadow: 0 0 0 0 rgba(238,42,123,.0); } 50% { filter: saturate(1.3); box-shadow: 0 0 10px 1px rgba(238,42,123,.35); } }
+@media (prefers-reduced-motion: reduce) { .sring-unseen { animation: none; } }
+/* Story viewer */
+.story-wrap { position: fixed; inset: 0; z-index: 80; background: #000; display: flex; align-items: center; justify-content: center; }
+.story-media { max-width: 100%; max-height: 100%; width: auto; height: 100%; object-fit: contain; background: #000; }
+.story-bars { position: absolute; top: 0; left: 0; right: 0; display: flex; gap: 4px; padding: 10px; z-index: 2; }
+.story-bars > span { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.35); overflow: hidden; }
+.story-bars > span > i { display: block; height: 100%; width: 0; background: #fff; }
+.story-bars > span.done > i { width: 100%; }
+.story-bars > span.now > i { animation: storyfill linear forwards; }
+@keyframes storyfill { from { width: 0; } to { width: 100%; } }
+.story-head { position: absolute; top: 20px; left: 12px; right: 12px; display: flex; align-items: center; gap: .6rem; color: #fff; z-index: 2; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.story-nav { position: absolute; top: 0; bottom: 0; width: 35%; z-index: 1; border: 0; background: transparent; cursor: pointer; }
+.story-foot { position: absolute; bottom: 0; left: 0; right: 0; padding: 14px; display: flex; align-items: center; gap: .6rem; color: #fff; z-index: 2; background: linear-gradient(transparent, rgba(0,0,0,.5)); }
+/* Horizontal story tray */
+.trays { display: flex; gap: .9rem; overflow-x: auto; padding: .8rem 1rem; scrollbar-width: none; }
+.trays::-webkit-scrollbar { display: none; }
+.trays button { border: 0; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: .25rem; width: 68px; color: inherit; }
+.trays .tname { font-size: .72rem; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tray-add { position: relative; }
+.tray-add .plus { position: absolute; right: -2px; bottom: 16px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--bg); font-weight: 700; line-height: 1; }
 /* Commemorative season badge chip on a profile */
 .season-badge { display: inline-flex; align-items: center; gap: .3rem; font-size: .8rem; font-weight: 700; padding: .15rem .55rem; border-radius: 999px; color: #2a2000; background: linear-gradient(140deg, #f7d354, #d4af37); }
 .btn.risk { color: var(--danger); } .btn.slim { min-height: 2.1rem; padding: .2rem .85rem; font-size: .875rem; }

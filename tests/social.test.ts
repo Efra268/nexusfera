@@ -158,6 +158,27 @@ describe('account privacy, list visibility and best friends', () => {
     expect(me.cover_id).toBe('preset:xmas');
     expect((await a.call('POST', '/season/claim', { season: 'nope' })).status).toBe(400);
   });
+  it('stories: audiences, viewing and view counts', async () => {
+    const a = await person(), b = await person(), c = await person();
+    const media = async () => (await q<{ id: string }>(`INSERT INTO media(owner_id,kind,mime,bytes) VALUES ($1,'image','image/webp',10) RETURNING id`, [a.id]))[0].id;
+    await a.ok('POST', '/stories', { media_id: await media(), audience: 'public' });
+    // Everyone sees a public story and the author gets a tray.
+    expect((await b.ok('GET', '/stories')).some((x: any) => x.id === a.id)).toBe(true);
+    const us = await b.ok('GET', `/stories/user/${a.id}`);
+    expect(us.stories).toHaveLength(1);
+    const sid = us.stories[0].id;
+    await b.ok('POST', `/stories/${sid}/view`);
+    await b.ok('POST', `/stories/${sid}/view`); // idempotent
+    expect((await a.ok('GET', `/stories/${sid}/viewers`)).count).toBe(1);
+    expect((await b.call('GET', `/stories/${sid}/viewers`)).status).toBe(403); // only the owner
+    // A 'select' story is visible only to the chosen people.
+    await a.ok('POST', '/stories', { media_id: await media(), audience: 'select', allow: [b.id] });
+    expect((await b.ok('GET', `/stories/user/${a.id}`)).stories).toHaveLength(2);
+    expect((await c.ok('GET', `/stories/user/${a.id}`)).stories).toHaveLength(1);
+    // Delete removes it.
+    await a.ok('DELETE', `/stories/${sid}`);
+    expect((await a.ok('GET', `/stories/user/${a.id}`)).stories.some((s: any) => s.id === sid)).toBe(false);
+  });
   it('private accounts approve followers and hide posts until then', async () => {
     const [a, b] = [await person(), await person()];
     await a.ok('PATCH', '/me', { private: true });

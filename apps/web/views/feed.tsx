@@ -9,6 +9,7 @@ import { Seal } from '@/components/Seal';
 import type { Verified } from '@nexusfera/modules/verification/verification';
 import { ReportDialog } from '@/components/Report';
 import { PostView } from '@/components/Post';
+import { StoryBar } from '@/components/Stories';
 import { Avatar, Dialog, Empty, Load, RichText, TopicOrb } from '@/components/ui';
 import { CHANGELOG, latestUpdate } from '@/lib/changelog';
 import { ago, api, useApi, useApp } from '@/lib/client';
@@ -43,6 +44,7 @@ export function Home() {
   return <>
     <div className="top"><h1>{t('home')}</h1><button className="icon" aria-label={t('tune')} title={t('tune')} onClick={() => setTune(true)}><SlidersHorizontal size={21} /></button></div>
     <UpdateBanner />
+    <StoryBar />
     <Composer topic={mode === 'latest' ? topic : ''} onPost={(p) => set((x) => [p, ...x])} />
     <div className="tabs" role="tablist">{MODES.map(([m, k]) => <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); localStorage.setItem('nx-feed', m); }}>{t(k)}</button>)}</div>
     {mode === 'latest' && <div className="topics" role="group" aria-label={t('topic')}>{TOPICS.map((x, i) => { const v = i ? x : ''; return <button key={x} className="chip" aria-pressed={topic === v} onClick={() => setTopic(v)}><TopicOrb topic={x} />{t(`t_${x}`)}</button>; })}</div>}

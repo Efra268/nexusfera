@@ -5,6 +5,15 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Historias', 'Stories', 'Stories'],
+    items: [
+      ['Sube historias (foto o video) que duran 24 horas; tu foto de perfil se resalta con un anillo de colores cuando tienes una, como en TikTok e Instagram.', 'Share stories (photo or video) that last 24 hours; your profile photo gets a colorful ring when you have one, like on TikTok and Instagram.', 'Publie des stories (photo ou vidéo) qui durent 24 h ; ta photo de profil s’entoure d’un anneau coloré quand tu en as une, comme sur TikTok et Instagram.'],
+      ['Elige quién la ve: público, seguidores, mejores amigos o personas que tú selecciones.', 'Choose who sees it: public, followers, best friends, or people you pick.', 'Choisis qui la voit : public, abonnés, meilleurs amis ou personnes que tu choisis.'],
+      ['Mira cuántas personas vieron tu historia y quiénes fueron.', 'See how many people viewed your story and who they were.', 'Vois combien de personnes ont vu ta story et qui elles sont.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Más cariño en el saludo de Navidad', 'More warmth in the Christmas greeting', 'Plus de tendresse dans le message de Noël'],
     items: [
       ['Nieve cayendo al abrir el saludo, para un ambiente de fiesta.', 'Snow falling when the greeting opens, for a festive feel.', 'De la neige qui tombe à l’ouverture du message, pour une ambiance de fête.'],
