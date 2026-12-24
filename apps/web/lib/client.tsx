@@ -15,6 +15,39 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
   }
   return data;
 }
+
+// View tracking: each post is counted once per person. We batch the ids we have seen and flush them.
+const viewed = new Set<string>();
+const pendingViews = new Set<string>();
+let viewTimer: ReturnType<typeof setTimeout> | undefined;
+function flushViews() {
+  const ids = [...pendingViews].slice(0, 50);
+  if (!ids.length) return;
+  pendingViews.clear();
+  api('POST', '/posts/views', { ids }).catch(() => { /* best effort; a missed view is not worth retrying */ });
+}
+export function markSeen(id: string) {
+  if (viewed.has(id)) return;
+  viewed.add(id);
+  pendingViews.add(id);
+  clearTimeout(viewTimer);
+  viewTimer = setTimeout(flushViews, 2500);
+}
+/** A ref to attach to a post; once at least half of it is on screen, the view is recorded (once). */
+export function useSeen(id: string, enabled = true) {
+  const ref = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!enabled || viewed.has(id) || typeof IntersectionObserver === 'undefined') return;
+    const el = ref.current;
+    if (!el) return;
+    const ob = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { markSeen(id); ob.disconnect(); return; }
+    }, { threshold: 0.5 });
+    ob.observe(el);
+    return () => ob.disconnect();
+  }, [id, enabled]);
+  return ref;
+}
 type App = { me: Me; t: Tr; locale: Locale; ai: boolean; badges: { notifications: number; messages: number }; refresh(): Promise<void>; toast(text: string): void; fail(e: unknown): void };
 const Ctx = createContext<App>(null as any);
 export const useApp = () => useContext(Ctx);

@@ -104,6 +104,7 @@ route('PUT /posts/:id/saved', 'user', 'Save or unsave', z.object({ on: z.boolean
 route('PUT /posts/:id/pin', 'user', 'Keep own post first on own profile', z.object({ on: z.boolean() }), (c) => posts.pinPost(c.me, c.p.id, c.body.on));
 route('POST /posts/:id/vote', 'user', 'Vote in a poll', z.object({ option: id }), (c) => posts.vote(c.me, c.p.id, c.body.option));
 route('POST /posts/:id/not-interested', 'user', 'Show less like this', null, (c) => feed.notInterested(c.me.id, c.p.id));
+route('POST /posts/views', 'user', 'Mark posts as seen (unique viewers)', z.object({ ids: z.array(id).max(50) }), (c) => posts.recordViews(c.me.id, c.body.ids));
 route('POST /posts/:id/comments', 'user', 'Comment or reply', z.object({ body: line(2000).default(''), parentId: id.optional(), sticker: line(80).optional() }), (c) => posts.addComment(c.me, c.p.id, c.body.body, c.body.parentId, c.body.sticker));
 route('PATCH /comments/:id', 'user', 'Edit own comment', z.object({ body: line(2000, 1) }), (c) => posts.editComment(c.me, c.p.id, c.body.body));
 route('PUT /comments/:id/like', 'user', 'Like or unlike a comment', z.object({ on: z.boolean() }), (c) => posts.likeComment(c.me, c.p.id, c.body.on));

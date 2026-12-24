@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Vistas en las publicaciones', 'Views on posts', 'Vues sur les publications'],
+    items: [
+      ['Cada publicación muestra cuántas personas la han visto, con un ícono de ojo 👁️ junto a las demás acciones.', 'Every post shows how many people have seen it, with an eye icon 👁️ beside the other actions.', 'Chaque publication indique combien de personnes l’ont vue, avec une icône œil 👁️ à côté des autres actions.'],
+      ['Se cuentan personas distintas (no las veces), y tus propias vistas no suman en tus publicaciones.', 'It counts distinct people (not times), and your own views don’t count on your posts.', 'On compte les personnes distinctes (pas les fois), et tes propres vues ne comptent pas sur tes publications.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Nexusfera Plus: insignia y marcos', 'Nexusfera Plus: badge and frames', 'Nexusfera Plus : badge et cadres'],
     items: [
       ['Quienes tengan Plus lucen una insignia ⭐ junto a su nombre en toda la app, para que se note.', 'Plus members show a ⭐ badge next to their name across the app, so it stands out.', 'Les membres Plus affichent un badge ⭐ à côté de leur nom partout dans l’app.'],

@@ -1,9 +1,9 @@
 'use client';
-import { Bookmark, CalendarClock, Ellipsis, Heart, Languages, MessageCircle, Repeat2 } from 'lucide-react';
+import { Bookmark, CalendarClock, Ellipsis, Eye, Heart, Languages, MessageCircle, Repeat2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { Post } from '@nexusfera/modules/social-network/posts';
-import { ago, api, useApp } from '@/lib/client';
+import { ago, api, useApp, useSeen } from '@/lib/client';
 import { AudioNote } from '@/components/Voice';
 import type { Key } from '@/lib/i18n';
 import { Composer } from './Composer';
@@ -30,7 +30,8 @@ export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?
   const r = post.reason;
   const why = plain ? `${post.author.name} ${t('reposted')}` : r ? t(`why_${r.code}` as Key, { t: r.topic ? t(`t_${r.topic}` as Key) : '' }) : null;
   const canTranslate = ai && p.body && p.lang !== locale;
-  return <article className={`post${lead ? ' lead' : ''}`} data-post={p.id}>
+  const seenRef = useSeen(p.id, !plain);
+  return <article ref={seenRef} className={`post${lead ? ' lead' : ''}`} data-post={p.id}>
     {why && <p className="why">{plain ? <Repeat2 size={15} aria-hidden /> : <TopicOrb topic={p.topic} />}{why}</p>}
     <div style={{ gridColumn: 1 }}><Avatar p={p.author} /></div>
     <div style={{ minWidth: 0, gridColumn: 2 }}>
@@ -62,6 +63,7 @@ export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?
         </Menu>
         <button className={`act${p.saved ? ' on' : ''}`} aria-pressed={p.saved} aria-label={t(p.saved ? 'unsave' : 'save')} title={t(p.saved ? 'unsave' : 'save')} onClick={() => act(async () => { await api('PUT', `/posts/${p.id}/saved`, { on: !p.saved }); put({ ...p, saved: !p.saved }); })}><Bookmark size={19} fill={p.saved ? 'currentColor' : 'none'} /></button>
         <button className="act" title={t('ask_nexus')} aria-label={t('ask_nexus')} onClick={() => nexus({ about: { kind: 'post', id: p.id } })}><Mark size={20} />{t('ask')}</button>
+        <span className="act" aria-label={`${t('views')}: ${p.views ?? 0}`} title={t('views')} style={{ marginInlineStart: 'auto', cursor: 'default' }}><Eye size={18} />{p.views ?? 0}</span>
       </div>
     </div>
     {dialog === 'quote' && <Dialog title={t('quote')} onClose={() => setDialog(null)}><Composer quote={p} onPost={() => { setDialog(null); put({ ...p, reposts: p.reposts + 1 }); }} /><div className="inner"><strong>{p.author.name}</strong><p>{p.body.slice(0, 300)}</p></div></Dialog>}

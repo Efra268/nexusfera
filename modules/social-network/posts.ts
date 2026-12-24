@@ -17,7 +17,7 @@ export type Post = {
   community: { slug: string; name: string } | null;
   media: { id: string; kind: 'image' | 'video' | 'audio'; transcript?: string | null }[];
   poll: { id: string; label: string; votes: number }[] | null; my_vote: string | null;
-  reactions: Record<string, number>; my_reaction: string | null; comments: number; reposts: number; reposted: boolean; saved: boolean;
+  reactions: Record<string, number>; my_reaction: string | null; comments: number; reposts: number; reposted: boolean; saved: boolean; views: number;
   repost: Post | null; reason?: { code: string; topic?: string };
 };
 /** Who may see post `p` ($1 = viewer). Every query that returns posts must include it. */
@@ -47,6 +47,7 @@ export async function hydrate(viewer: string, ids: string[], nested = false): Pr
       (SELECT kind FROM reactions r WHERE r.post_id=p.id AND r.user_id=$1) AS my_reaction,
       (SELECT count(*)::int FROM comments k WHERE k.post_id=p.id AND k.hidden_at IS NULL) AS comments,
       (SELECT count(*)::int FROM posts x WHERE x.repost_of=p.id) AS reposts,
+      (SELECT count(*)::int FROM post_views pv WHERE pv.post_id=p.id) AS views,
       EXISTS (SELECT 1 FROM posts x WHERE x.repost_of=p.id AND x.author_id=$1 AND x.body='') AS reposted,
       EXISTS (SELECT 1 FROM bookmarks b WHERE b.post_id=p.id AND b.user_id=$1) AS saved
      FROM posts p JOIN profiles a ON a.user_id=p.author_id WHERE p.id=ANY($2::uuid[]) AND ${VISIBLE}`, [viewer, ids]);
@@ -62,6 +63,12 @@ export async function mustSee(viewer: string, id: string) {
   return p;
 }
 export const getPost = async (viewer: string, id: string) => { await mustSee(viewer, id); return (await hydrate(viewer, [id]))[0]; };
+/** Record that a person has seen these posts (deduped). The author's own views never count. */
+export async function recordViews(viewerId: string, ids: string[]) {
+  if (!ids.length) return { ok: true };
+  await q(`INSERT INTO post_views(post_id,viewer_id) SELECT p.id,$1 FROM posts p WHERE p.id=ANY($2::uuid[]) AND p.author_id<>$1 ON CONFLICT DO NOTHING`, [viewerId, ids]);
+  return { ok: true };
+}
 
 async function mentions(me: Me, text: string, target: string) {
   const handles = [...new Set([...text.matchAll(/(?<![\w@])@([a-z0-9_]{3,24})/gi)].map((m) => m[1].toLowerCase()))].slice(0, 10);
