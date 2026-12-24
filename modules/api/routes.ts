@@ -16,6 +16,7 @@ import * as auth from '../auth/auth';
 import * as com from '../communities/communities';
 import * as edu from '../education/education';
 import * as materials from '../education/materials';
+import * as flash from '../education/flashcards';
 import * as msg from '../messaging/messaging';
 import * as push from '../notifications/push';
 import { LIMITS, PART, saveMedia, savePart, serveMedia } from '../multimedia/media';
@@ -182,6 +183,18 @@ route('POST /learn/materials', 'user', 'Upload notes or a PDF to study from (raw
 route('DELETE /learn/materials/:id', 'user', 'Delete a study material', null, (c) => materials.deleteMaterial(c.me, c.p.id));
 route('GET /learn/quizzes/:id', 'user', 'Open exercises', null, (c) => edu.getQuiz(c.me, c.p.id));
 route('POST /learn/quizzes/:id', 'user', 'Submit answers and get the correction', z.object({ answers: z.array(z.number().int().min(0).max(3)).max(10) }), (c) => edu.submitQuiz(c.me, c.p.id, c.body.answers));
+route('GET /learn/decks', 'user', 'My flashcard decks and study streak', null, async (c) => ({ decks: await flash.listDecks(c.me), streak: await flash.studyStreak(c.me) }));
+route('POST /learn/decks', 'user', 'Create an empty flashcard deck', z.object({ title: line(120, 1), material_id: id.optional() }), (c) => flash.createDeck(c.me, { title: c.body.title, materialId: c.body.material_id }));
+route('POST /learn/decks/generate', 'user', 'Build a flashcard deck from an uploaded material with NexusIA', z.object({ material_id: id, title: line(120, 1).optional() }), (c) => flash.generateDeck(c.me, { materialId: c.body.material_id, title: c.body.title }));
+route('GET /learn/decks/:id', 'user', 'A deck with its cards', null, (c) => flash.getDeck(c.me, c.p.id));
+route('DELETE /learn/decks/:id', 'user', 'Delete a deck', null, (c) => flash.deleteDeck(c.me, c.p.id));
+route('GET /learn/decks/:id/due', 'user', 'Cards due for review now', null, (c) => flash.dueCards(c.me, c.p.id));
+route('POST /learn/decks/:id/cards', 'user', 'Add a card to a deck', z.object({ front: line(500, 1), back: line(1500, 1) }), (c) => flash.addCard(c.me, c.p.id, c.body.front, c.body.back));
+route('DELETE /learn/cards/:id', 'user', 'Delete a card', null, (c) => flash.deleteCard(c.me, c.p.id));
+route('POST /learn/cards/:id/review', 'user', 'Grade a card (0–5) to schedule its next review (SM-2)', z.object({ grade: z.number().int().min(0).max(5) }), (c) => flash.reviewCard(c.me, c.p.id, c.body.grade));
+route('POST /learn/decks/:id/share', 'user', 'Share a deck into a community', z.object({ slug: line(40, 1) }), (c) => flash.shareToCommunity(c.me, c.p.id, c.body.slug));
+route('POST /learn/decks/:id/clone', 'user', 'Copy a deck (own or shared in a community) with fresh progress', null, (c) => flash.cloneDeck(c.me, c.p.id));
+route('GET /communities/:slug/decks', 'user', 'Flashcard decks shared in a community', null, (c) => flash.listCommunityDecks(c.me, c.p.slug));
 route('GET /news', 'user', 'Headlines and when they were last updated. lang, category, national, region', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category')), c.query.get('national') ? (c.me.country || '') : null, isRegion(c.query.get('region') ?? '') ? c.query.get('region')! : null));
 // Public, so a free external scheduler (e.g. cron-job.org) can keep news fresh even when nobody is online. Safe to call often: the 15-minute lock does the rest.
 route('GET /cron/refresh', 'public', 'Refresh news, drain the job queue and run daily upkeep; for an external scheduler', null, async () => { const added = await news.refreshIfStale().catch(() => 0); await seedRecurringJobs().catch(() => {}); const jobs = await drainJobs().catch(() => ({ done: 0, failed: 0 })); background.run(maintainSometimes()); return { ok: true, added, jobs }; });

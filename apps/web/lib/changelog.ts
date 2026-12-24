@@ -7,6 +7,15 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Tarjetas de repaso', 'Review flashcards', 'Cartes de révision'],
+    items: [
+      ['Convierte tus apuntes y PDF en mazos de tarjetas: NexusIA crea las preguntas por ti.', 'Turn your notes and PDFs into decks of cards: NexusIA writes the questions for you.', 'Transformez vos notes et PDF en paquets de cartes : NexusIA rédige les questions.'],
+      ['Repasa con repetición espaciada (SM-2): cada tarjeta vuelve justo antes de que la olvides, y sumas una racha de estudio diaria.', 'Review with spaced repetition (SM-2): each card returns just before you forget it, and you build a daily study streak.', 'Révisez en répétition espacée (SM-2) : chaque carte revient juste avant l’oubli, et vous bâtissez une série quotidienne.'],
+      ['Comparte tus mazos dentro de tus Comunidades para estudiar en grupo.', 'Share your decks inside your Communities to study together.', 'Partagez vos paquets dans vos Communautés pour réviser en groupe.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Notificaciones push', 'Push notifications', 'Notifications push'],
     items: [
       ['Actívalas en Ajustes para enterarte de menciones, comentarios y mensajes aunque tengas la app cerrada.', 'Turn them on in Settings to hear about mentions, comments and messages even when the app is closed.', 'Activez-les dans Réglages pour les mentions, commentaires et messages même app fermée.'],

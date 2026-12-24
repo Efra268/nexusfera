@@ -1,5 +1,6 @@
 'use client';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, GraduationCap, Plus, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { Chat, useNexus } from '@/components/Nexus';
@@ -36,7 +37,7 @@ export function Learn() {
   const matFile = useRef<HTMLInputElement>(null);
   const [study, setStudy] = useState<any>(null);
   if (id) return <QuizView id={id} />;
-  return <><div className="top"><h1>{t('learn_title')}</h1></div>
+  return <><div className="top"><h1>{t('learn_title')}</h1><Link className="btn slim" href="/cards"><GraduationCap size={16} />{t('cards_link')}</Link></div>
     <form className="pad stack" style={{ paddingTop: 0 }} onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { router.push(`/learn?quiz=${(await api<Quiz>('POST', '/learn/quizzes', f)).id}`); } catch (x) { fail(x); } finally { setBusy(false); } }}>
       <label className="field">{t('learn_topic')}<input required minLength={2} maxLength={200} placeholder={t('learn_topic_ph')} value={f.topic} onChange={(e) => set({ ...f, topic: e.target.value })} /></label>
       <div className="row"><label className="field grow">{t('subject')}<select value={f.subject} onChange={(e) => set({ ...f, subject: e.target.value })}>{ACADEMIC.map((g) => <optgroup key={g.group} label={g.group}>{g.items.map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>)}</select></label>
