@@ -7,6 +7,13 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Pestañas en Videos', 'Tabs in Videos', 'Onglets dans Vidéos'],
+    items: [
+      ['La sección Videos ahora tiene pestañas: Para ti, Siguiendo y Descubrir, para elegir qué videos ver.', 'The Videos section now has tabs: For you, Following and Discover, to choose which videos to watch.', 'La section Vidéos a maintenant des onglets : Pour toi, Abonnements et Découvrir, pour choisir les vidéos à regarder.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Videos aparte y con más alcance', 'Videos on their own, with more reach', 'Les vidéos à part, avec plus de portée'],
     items: [
       ['Ahora hay dos feeds: Inicio muestra las publicaciones y la sección Videos es un feed de videos recomendados (ya no por orden de fecha).', 'There are now two feeds: Home shows posts, and the Videos section is a recommended video feed (no longer just by date).', 'Il y a maintenant deux fils : Accueil montre les publications, et la section Vidéos est un fil de vidéos recommandées (plus seulement par date).'],

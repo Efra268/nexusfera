@@ -119,9 +119,12 @@ function Members({ slug, role }: { slug: string; role: string | null }) {
   return <Load q={q}>{(d) => <ul className="items">{d.map((m) => { const manage = m.id !== me.id && (role === 'owner' ? m.role !== 'owner' : role === 'moderator' && ['pending', 'member'].includes(m.role)); return <li key={m.id} className="row" style={{ padding: '.6rem 1.5rem' }}><Avatar p={m} size={40} /><span className="grow clip"><strong>{m.name}<Seal v={m.verified} /></strong><br /><span className="small mute">{t((m.role === 'pending' ? 'requested' : m.role) as Key)}</span></span>
     {manage && <>{m.role === 'pending' && <button className="btn slim main" onClick={() => put(m.id, 'member')}>{t('accept_member')}</button>}{role === 'owner' && m.role !== 'pending' && <button className="btn slim" onClick={() => put(m.id, m.role === 'moderator' ? 'member' : 'moderator')}>{t(m.role === 'moderator' ? 'unmake_mod' : 'make_mod')}</button>}<button className="btn slim" onClick={() => put(m.id, null)}>{t('remove')}</button></>}</li>; })}</ul>}</Load>;
 }
+const VIDEO_MODES: [string, Key][] = [['for-you', 'for_you'], ['following', 'following'], ['discover', 'discover']];
 export function Videos() {
   const { t, fail } = useApp();
-  const q = useApi<Post[]>('/videos');
+  const [mode, setMode] = useState('for-you');
+  useEffect(() => { const m = localStorage.getItem('nx-videos'); if (VIDEO_MODES.some((x) => x[0] === m)) setMode(m!); }, []);
+  const q = useApi<Post[]>(`/videos?mode=${mode}`);
   const root = useRef<HTMLUListElement>(null);
   const [make, setMake] = useState(false), [comments, setComments] = useState<Post | null>(null);
   useEffect(() => {
@@ -132,8 +135,11 @@ export function Videos() {
   }, [q.data?.length]);
   const set = (p: Post) => q.set((d) => d && d.map((x) => (x.id === p.id ? p : x)));
   return <>
-    <Load q={q}>{(d) => d.length ? <ul className="reel" ref={root} tabIndex={0} aria-label={t('videos')}>{d.map((p) => <VideoItem key={p.id} p={p} onChange={set} onComments={() => setComments(p)} />)}</ul>
-      : <><div className="top"><h1>{t('videos')}</h1></div><Empty>{t('no_videos')}</Empty></>}</Load>
+    <div className="vcol">
+      <div className="tabs" role="tablist" aria-label={t('videos')}>{VIDEO_MODES.map(([m, k]) => <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); localStorage.setItem('nx-videos', m); }}>{t(k)}</button>)}</div>
+      <Load q={q}>{(d) => d.length ? <ul className="reel" ref={root} tabIndex={0} aria-label={t('videos')}>{d.map((p) => <VideoItem key={p.id} p={p} onChange={set} onComments={() => setComments(p)} />)}</ul>
+        : <Empty>{t(mode === 'following' ? 'empty_following' : 'no_videos')}</Empty>}</Load>
+    </div>
     <button className="fab" style={{ bottom: '5.5rem' }} onClick={() => setMake(true)}><span style={{ background: 'var(--bg)', borderRadius: '50%', padding: 4, display: 'grid' }}><Plus size={26} color="var(--ink)" /></span><b>{t('video_create')}</b></button>
     {make && <Dialog title={t('video_create')} onClose={() => setMake(false)}><p className="mute small">{t('video_only')}</p><Composer onPost={(p) => { setMake(false); if (p.media.some((m) => m.kind === 'video')) q.set((d) => [p, ...(d ?? [])]); else fail('bad_file_type'); }} /></Dialog>}
     {comments && <CommentsSheet post={comments} onClose={() => setComments(null)} onChange={set} />}
