@@ -10,7 +10,7 @@ import { notify } from './notifications';
 import { validateSticker } from './stickers';
 
 export type Post = {
-  id: string; body: string; lang: string; topic: string; tags: string[]; created_at: string; edited: boolean; mine: boolean;
+  id: string; body: string; lang: string; topic: string; tags: string[]; created_at: string; scheduled: string | null; edited: boolean; mine: boolean;
   author: { id: string; handle: string; name: string; avatar_id: string | null; verified: Verified | null; followed: boolean };
   pinned: boolean | null;
   community: { slug: string; name: string } | null;
@@ -21,6 +21,7 @@ export type Post = {
 };
 /** Who may see post `p` ($1 = viewer). Every query that returns posts must include it. */
 export const VISIBLE = `p.hidden_at IS NULL
+  AND (p.scheduled_at IS NULL OR p.scheduled_at <= now() OR p.author_id=$1)
   AND EXISTS (SELECT 1 FROM users u WHERE u.id=p.author_id AND u.status<>'banned')
   AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=p.author_id) OR (b.blocker_id=p.author_id AND b.blocked_id=$1))
   AND (p.community_id IS NULL OR EXISTS (SELECT 1 FROM communities c WHERE c.id=p.community_id AND (NOT c.is_private OR EXISTS
@@ -33,7 +34,7 @@ export const VISIBLE = `p.hidden_at IS NULL
 export async function hydrate(viewer: string, ids: string[], nested = false): Promise<Post[]> {
   if (!ids.length) return [];
   const rows = await q(
-    `SELECT p.id,p.body,p.lang,p.topic,p.tags,p.created_at,p.edited_at IS NOT NULL AS edited,p.repost_of,p.author_id=$1 AS mine,p.id=a.pinned_post AS pinned,
+    `SELECT p.id,p.body,p.lang,p.topic,p.tags,p.created_at,CASE WHEN p.scheduled_at>now() THEN p.scheduled_at END AS scheduled,p.edited_at IS NOT NULL AS edited,p.repost_of,p.author_id=$1 AS mine,p.id=a.pinned_post AS pinned,
       json_build_object('id',a.user_id,'handle',a.handle,'name',a.name,'avatar_id',a.avatar_id,'verified',a.verified,'frame',a.frame,
         'followed',EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=a.user_id)) AS author,
       (SELECT json_build_object('slug',c.slug,'name',c.name) FROM communities c WHERE c.id=p.community_id) AS community,
@@ -64,9 +65,13 @@ async function mentions(me: Me, text: string, target: string) {
   const handles = [...new Set([...text.matchAll(/(?<![\w@])@([a-z0-9_]{3,24})/gi)].map((m) => m[1].toLowerCase()))].slice(0, 10);
   for (const u of await q('SELECT user_id FROM profiles WHERE handle=ANY($1)', [handles])) await notify(u.user_id, me.id, 'mention', target);
 }
-export async function createPost(me: Me, i: { body: string; topic?: string; media: string[]; poll: string[]; communitySlug?: string; repostOf?: string; audience?: 'public' | 'close' }) {
+export async function createPost(me: Me, i: { body: string; topic?: string; media: string[]; poll: string[]; communitySlug?: string; repostOf?: string; audience?: 'public' | 'close'; scheduledAt?: string }) {
   await rateLimit(`post:${me.id}`, 40, 3600);
   if (!i.body && !i.media.length && !i.repostOf) throw new AppError(400, 'empty_post');
+  // Schedule for the future (a plain repost cannot be scheduled); otherwise publish now.
+  const when = i.scheduledAt ? Date.parse(i.scheduledAt) : NaN;
+  if (!Number.isNaN(when) && (when < Date.now() + 30_000 || when > Date.now() + 60 * 864e5)) throw new AppError(400, 'bad_schedule');
+  const sched = !Number.isNaN(when) ? new Date(when).toISOString() : null;
   let communityId: string | null = null;
   if (i.communitySlug) {
     const c = await one(`SELECT c.id FROM communities c JOIN community_members m ON m.community_id=c.id WHERE c.slug=$1 AND m.user_id=$2 AND m.role<>'pending'`, [i.communitySlug, me.id]);
@@ -86,8 +91,8 @@ export async function createPost(me: Me, i: { body: string; topic?: string; medi
   }
   const tags = [...new Set([...i.body.matchAll(/#([\p{L}\p{N}_]{2,40})/gu)].map((m) => m[1].toLowerCase()))].slice(0, 10);
   const id = await tx(async (t) => {
-    const [p] = await t('INSERT INTO posts(author_id,community_id,repost_of,body,lang,topic,tags,audience) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
-      [me.id, communityId, original?.id ?? null, i.body, detectLang(i.body), i.topic ?? detectTopic(i.body), tags, communityId ? 'public' : i.audience === 'close' ? 'close' : 'public']);
+    const [p] = await t('INSERT INTO posts(author_id,community_id,repost_of,body,lang,topic,tags,audience,scheduled_at,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,COALESCE($9,now())) RETURNING id',
+      [me.id, communityId, original?.id ?? null, i.body, detectLang(i.body), i.topic ?? detectTopic(i.body), tags, communityId ? 'public' : i.audience === 'close' ? 'close' : 'public', sched]);
     for (const [n, m] of i.media.entries()) {
       const ok = await t('INSERT INTO post_media(post_id,media_id,position) SELECT $1,id,$3 FROM media WHERE id=$2 AND owner_id=$4 AND received=parts RETURNING media_id', [p.id, m, n, me.id]);
       if (!ok.length) throw new AppError(400, 'bad_media');
@@ -95,8 +100,11 @@ export async function createPost(me: Me, i: { body: string; topic?: string; medi
     for (const [n, label] of i.poll.entries()) await t('INSERT INTO poll_options(post_id,position,label) VALUES ($1,$2,$3)', [p.id, n, label]);
     return p.id as string;
   });
-  if (original) await notify(original.author_id, me.id, 'repost', `/p/${id}`);
-  await mentions(me, i.body, `/p/${id}`);
+  // A scheduled post is not public yet: hold its repost/mention notifications until it is live.
+  if (!sched) {
+    if (original) await notify(original.author_id, me.id, 'repost', `/p/${id}`);
+    await mentions(me, i.body, `/p/${id}`);
+  }
   await reviewPublic('post', id, me.id, i.body);
   await emit('post.created', { postId: id, text: [i.body, ...i.poll].join(' ') });
   return (await hydrate(me.id, [id]))[0];

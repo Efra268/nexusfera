@@ -1,5 +1,5 @@
 'use client';
-import { Bookmark, Ellipsis, Heart, Languages, MessageCircle, Repeat2 } from 'lucide-react';
+import { Bookmark, CalendarClock, Ellipsis, Heart, Languages, MessageCircle, Repeat2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { Post } from '@nexusfera/modules/social-network/posts';
@@ -34,7 +34,7 @@ export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?
     <div style={{ gridColumn: 1 }}><Avatar p={p.author} /></div>
     <div style={{ minWidth: 0, gridColumn: 2 }}>
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <div className="who grow"><Link href={`/u/${p.author.handle}`}>{p.author.name}<Seal v={p.author.verified} /></Link><span className="mute">@{p.author.handle}</span><Link className="mute" href={`/p/${p.id}`}><time dateTime={p.created_at} title={new Date(p.created_at).toLocaleString(locale)}>{ago(p.created_at, locale)}</time></Link>{p.edited && <span className="mute" title={t('edited')}> · {t('edited')}</span>}
+        <div className="who grow"><Link href={`/u/${p.author.handle}`}>{p.author.name}<Seal v={p.author.verified} /></Link><span className="mute">@{p.author.handle}</span><Link className="mute" href={`/p/${p.id}`}><time dateTime={p.created_at} title={new Date(p.created_at).toLocaleString(locale)}>{ago(p.created_at, locale)}</time></Link>{p.edited && <span className="mute" title={t('edited')}> · {t('edited')}</span>}{p.scheduled && <span className="chip" style={{ marginInlineStart: '.4rem' }}><CalendarClock size={13} /> {t('scheduled')} {new Date(p.scheduled).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}</span>}
           {p.community && <Link className="mute" href={`/c/${p.community.slug}`}>{p.community.name}</Link>}{!r && p.topic !== 'general' && <span className="mute row" style={{ gap: '.35rem' }}><TopicOrb topic={p.topic} />{t(`t_${p.topic}` as Key)}</span>}</div>
         <Menu label={t('more')} icon={<Ellipsis size={19} />}>
           <button onClick={() => act(async () => { await navigator.clipboard.writeText(`${location.origin}/p/${p.id}`); toast(t('copied')); })}>{t('copy_link')}</button>

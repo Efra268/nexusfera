@@ -143,6 +143,17 @@ describe('recommendations', () => {
   });
 });
 
+describe('scheduled posts', () => {
+  it('hides a future post from others until its time and rejects a past time', async () => {
+    const [a, b] = [await person(), await person()];
+    const future = new Date(Date.now() + 3600e3).toISOString();
+    const p = await a.ok('POST', '/posts', { body: 'Desde el futuro', scheduledAt: future });
+    expect(p.scheduled).toBeTruthy();
+    expect((await b.call('GET', `/posts/${p.id}`)).status).toBe(404); // not public yet
+    expect((await a.ok('GET', `/posts/${p.id}`)).post.scheduled).toBeTruthy(); // the author sees their own
+    expect((await a.call('POST', '/posts', { body: 'tarde', scheduledAt: new Date(Date.now() - 1000).toISOString() })).data.error).toBe('bad_schedule');
+  });
+});
 describe('discover people', () => {
   it('browses people by shared interests and hides those already followed', async () => {
     const me = await person({ interests: ['math', 'science'] });

@@ -16,6 +16,13 @@ export const CHANGELOG: Update[] = [
   },
   {
     date: '2026-12-24',
+    title: ['Programa tus publicaciones', 'Schedule your posts', 'Programme tes publications'],
+    items: [
+      ['Al publicar, toca el reloj 🗓️ para elegir fecha y hora. La publicación queda privada hasta ese momento y luego aparece sola para todos.', 'When posting, tap the clock 🗓️ to pick a date and time. The post stays private until then, and appears for everyone on its own.', 'En publiant, touche l’horloge 🗓️ pour choisir la date et l’heure. La publication reste privée jusque-là, puis apparaît pour tout le monde.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Descubre personas', 'Discover people', 'Découvre des personnes'],
     items: [
       ['En Buscar → Personas ahora te sugerimos a quién seguir según tus intereses en común, sin repetir a quienes ya sigues.', 'In Search → People we now suggest who to follow based on your shared interests, without repeating people you already follow.', 'Dans Recherche → Personnes, nous te suggérons désormais qui suivre selon vos intérêts communs, sans répéter ceux que tu suis déjà.'],

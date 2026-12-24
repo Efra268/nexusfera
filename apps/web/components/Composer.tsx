@@ -1,5 +1,5 @@
 'use client';
-import { ImagePlus, ListChecks, Sparkles, X } from 'lucide-react';
+import { CalendarClock, ImagePlus, ListChecks, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Post } from '@nexusfera/modules/social-network/posts';
 import { api, uploadFile, useApp } from '@/lib/client';
@@ -15,6 +15,7 @@ export function Composer({ onPost, communitySlug, quote, topic: here = '' }: { t
   const [poll, setPoll] = useState<string[] | null>(null);
   const [topic, setTopic] = useState('');
   const [audience, setAudience] = useState<'public' | 'close'>('public');
+  const [when, setWhen] = useState(''), [showWhen, setShowWhen] = useState(false);
   const personal = !communitySlug && !quote;
   useEffect(() => setTopic(here), [here]);
   const [busy, setBusy] = useState(false);
@@ -22,10 +23,12 @@ export function Composer({ onPost, communitySlug, quote, topic: here = '' }: { t
   const options = poll?.map((o) => o.trim()).filter(Boolean) ?? [];
   const ready = !busy && (text.trim() || media.length || quote) && (!poll || (options.length >= 2 && text.trim()));
   const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch (e) { fail(e); } finally { setBusy(false); } };
+  const scheduledAt = personal && when ? new Date(when).toISOString() : undefined;
   const publish = () => run(async () => {
-    const p = await api<Post>('POST', '/posts', { body: text, media: media.map((m) => m.id), poll: options, topic: topic || undefined, communitySlug, repostOf: quote?.id, audience: personal ? audience : undefined });
-    setText(''); setMedia([]); setPoll(null); setTopic(here); setBefore(null); setAudience('public'); toast(t('published')); onPost(p);
+    const p = await api<Post>('POST', '/posts', { body: text, media: media.map((m) => m.id), poll: options, topic: topic || undefined, communitySlug, repostOf: quote?.id, audience: personal ? audience : undefined, scheduledAt });
+    setText(''); setMedia([]); setPoll(null); setTopic(here); setBefore(null); setAudience('public'); setWhen(''); setShowWhen(false); toast(scheduledAt ? t('scheduled_ok') : t('published')); onPost(p);
   });
+  const localMin = () => { const d = new Date(Date.now() + 60_000); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
   return <div className="composer" style={quote ? { padding: 0, border: 0 } : undefined}>
     <div className="row" style={{ alignItems: 'flex-start' }}>
       <Avatar p={me} link={false} />
@@ -41,8 +44,10 @@ export function Composer({ onPost, communitySlug, quote, topic: here = '' }: { t
       {ai && <Menu side="left" label={t('ai_write')} icon={<Sparkles size={21} />}>{AI.map(([mode, k]) => <button key={mode} disabled={!text.trim() || busy} onClick={() => run(async () => { const was = text; setText((await api('POST', '/ai/rewrite', { text: was, mode })).text); setBefore(was); })}>{t(k)}</button>)}</Menu>}
       <select value={topic} aria-label={t('topic')} onChange={(e) => setTopic(e.target.value)}><option value="">{t('topic_auto')}</option>{TOPICS.map((x) => <option key={x} value={x}>{t(`t_${x}`)}</option>)}</select>
       {personal && <select value={audience} aria-label={t('audience')} onChange={(e) => setAudience(e.target.value as 'public' | 'close')}><option value="public">{t('aud_everyone')}</option><option value="close">{t('aud_close')}</option></select>}
+      {personal && <button className={`icon${showWhen || when ? ' on' : ''}`} title={t('schedule')} aria-label={t('schedule')} aria-pressed={showWhen || !!when} onClick={() => setShowWhen((s) => !s)}><CalendarClock size={21} /></button>}
       <span className="grow" />
-      <button className="btn main" disabled={!ready} aria-busy={busy} onClick={publish}>{t('publish')}</button>
+      <button className="btn main" disabled={!ready} aria-busy={busy} onClick={publish}>{when ? t('schedule') : t('publish')}</button>
     </div>
+    {personal && showWhen && <div className="row" style={{ alignItems: 'center', gap: '.5rem', marginTop: '.5rem' }}><label className="small mute">{t('schedule_for')}</label><input type="datetime-local" value={when} min={localMin()} onChange={(e) => setWhen(e.target.value)} />{when && <button className="btn slim" onClick={() => setWhen('')}>{t('clear')}</button>}</div>}
   </div>;
 }
