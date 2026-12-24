@@ -9,6 +9,16 @@ const localDay = (tz?: string) => {
   try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || undefined, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
   catch { return new Intl.DateTimeFormat('en-CA').format(new Date()); }
 };
+/** Milliseconds from now until the next local midnight in the given time zone, so the greeting can fire exactly at 00:00 there. */
+const msToLocalMidnight = (tz?: string) => {
+  try {
+    const now = new Date();
+    const p = new Intl.DateTimeFormat('en-GB', { timeZone: tz || undefined, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).formatToParts(now);
+    const g = (k: string) => Number(p.find((x) => x.type === k)?.value ?? 0);
+    const elapsed = (g('hour') % 24) * 3600 + g('minute') * 60 + g('second'); // seconds since local midnight
+    return (86400 - elapsed) * 1000 - now.getMilliseconds();
+  } catch { return null; }
+};
 /** Gentle falling snow, drawn only while the greeting is open; purely decorative. */
 function Snow() {
   const flakes = Array.from({ length: 34 }, (_, i) => i);
@@ -36,8 +46,12 @@ export function SeasonGreeting() {
     try { if (localStorage.getItem(KEY)) return; } catch { return; }
     const check = () => { if (localDay(me.timezone) === '2026-12-25') setShow(true); };
     check();
-    const i = setInterval(check, 60_000); // in case the app is open as midnight passes
-    return () => clearInterval(i);
+    // Fire right at this user's local midnight, even if the app is already open.
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const ms = msToLocalMidnight(me.timezone);
+    if (ms != null && ms >= 0 && ms < 48 * 3600_000) timers.push(setTimeout(check, ms + 1200));
+    const i = setInterval(check, 60_000); // safety net around the exact moment
+    return () => { timers.forEach(clearTimeout); clearInterval(i); };
   }, [me.timezone]);
   useEffect(() => { if (show) api<{ text: string | null }>('GET', '/season/greeting').then((r) => setNote(r.text)).catch(() => { /* a greeting is optional */ }); }, [show]);
   if (!show) return null;
