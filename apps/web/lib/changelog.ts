@@ -5,6 +5,15 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Tú decides quién ve tu perfil', 'You decide who sees your profile', 'Tu décides qui voit ton profil'],
+    items: [
+      ['Cuentas privadas: si la activas en Ajustes, solo tus seguidores aprobados ven lo que publicas y tú aceptas quién te sigue.', 'Private accounts: turn it on in Settings and only your approved followers see your posts — you approve who follows you.', 'Comptes privés : active-le dans Réglages et seuls tes abonnés approuvés voient tes publications — tu valides qui te suit.'],
+      ['Elige si tu lista de seguidores y de seguidos es pública o solo para ti.', 'Choose whether your followers and following lists are public or just for you.', 'Choisis si tes listes d’abonnés et d’abonnements sont publiques ou réservées à toi.'],
+      ['Mejores amigos: arma tu lista en Ajustes y, al publicar, elige entre Todos o solo tus mejores amigos.', 'Best friends: build your list in Settings and, when posting, choose Everyone or just your best friends.', 'Meilleurs amis : crée ta liste dans Réglages et, en publiant, choisis Tout le monde ou seulement tes meilleurs amis.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Instala NEXUSFERA y sube archivos más grandes', 'Install NEXUSFERA and upload bigger files', 'Installe NEXUSFERA et importe des fichiers plus grands'],
     items: [
       ['Arriba verás un acceso para descargar NEXUSFERA como app; se abre en su propia ventana, con su icono, y funciona como cualquier aplicación.', 'A shortcut at the top lets you install NEXUSFERA as an app; it opens in its own window, with its own icon, like any app.', 'Un raccourci en haut te permet d’installer NEXUSFERA comme une app ; elle s’ouvre dans sa propre fenêtre, avec son icône.'],

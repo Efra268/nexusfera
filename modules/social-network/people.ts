@@ -6,8 +6,10 @@ import { notify } from './notifications';
 export async function profile(viewer: string, handle: string) {
   const p = await one(
     `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.country,p.occupation,p.university,p.interests,p.avatar_id,p.verified,u.created_at,p.user_id=$1 AS mine,
-      (SELECT count(*)::int FROM follows WHERE followee_id=p.user_id) AS followers,(SELECT count(*)::int FROM follows WHERE follower_id=p.user_id) AS following,
-      EXISTS (SELECT 1 FROM follows WHERE follower_id=$1 AND followee_id=p.user_id) AS followed,
+      p.private,p.followers_public,p.following_public,
+      (SELECT count(*)::int FROM follows WHERE followee_id=p.user_id AND NOT pending) AS followers,(SELECT count(*)::int FROM follows WHERE follower_id=p.user_id AND NOT pending) AS following,
+      EXISTS (SELECT 1 FROM follows WHERE follower_id=$1 AND followee_id=p.user_id AND NOT pending) AS followed,
+      EXISTS (SELECT 1 FROM follows WHERE follower_id=$1 AND followee_id=p.user_id AND pending) AS requested,
       EXISTS (SELECT 1 FROM blocks WHERE blocker_id=$1 AND blocked_id=p.user_id) AS blocked
      FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.handle=$2 AND u.status<>'banned' AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id=p.user_id AND b.blocked_id=$1)`, [viewer, handle.toLowerCase()]);
   if (!p) throw new AppError(404, 'not_found');
@@ -15,19 +17,52 @@ export async function profile(viewer: string, handle: string) {
 }
 export async function follow(me: Me, id: string, on: boolean) {
   if (id === me.id) throw new AppError(400, 'own_profile');
-  if (!on) return void (await q('DELETE FROM follows WHERE follower_id=$1 AND followee_id=$2', [me.id, id]));
+  if (!on) { await q('DELETE FROM follows WHERE follower_id=$1 AND followee_id=$2', [me.id, id]); return { pending: false }; }
   if (await one('SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1)', [me.id, id])) throw new AppError(403, 'blocked');
-  const added = await q('INSERT INTO follows(follower_id,followee_id) SELECT $1,id FROM users WHERE id=$2 ON CONFLICT DO NOTHING RETURNING followee_id', [me.id, id]);
-  if (added.length) await notify(id, me.id, 'follow', `/u/${me.handle}`);
+  const target = await one<{ private: boolean }>(`SELECT p.private FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id=$1 AND u.status<>'banned'`, [id]);
+  if (!target) throw new AppError(404, 'not_found');
+  // A private account approves its followers; everyone else is followed at once.
+  const added = await q('INSERT INTO follows(follower_id,followee_id,pending) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING followee_id', [me.id, id, target.private]);
+  if (added.length) await notify(id, me.id, target.private ? 'follow_request' : 'follow', `/u/${me.handle}`);
+  return { pending: target.private };
+}
+/** The followee approves a pending follow request, or turns it down. */
+export async function acceptFollow(me: Me, followerId: string) {
+  const r = await q('UPDATE follows SET pending=false WHERE follower_id=$2 AND followee_id=$1 AND pending RETURNING follower_id', [me.id, followerId]);
+  if (r.length) await notify(followerId, me.id, 'follow_accepted', `/u/${me.handle}`);
+  return { ok: r.length > 0 };
+}
+export async function rejectFollow(me: Me, followerId: string) {
+  await q('DELETE FROM follows WHERE follower_id=$2 AND followee_id=$1 AND pending', [me.id, followerId]);
+  return { ok: true };
+}
+/** Pending follow requests waiting for my approval, newest first. */
+export const followRequests = (me: Me) => q(
+  `SELECT p.user_id AS id,p.handle,p.name,p.avatar_id,p.verified,f.created_at
+   FROM follows f JOIN profiles p ON p.user_id=f.follower_id JOIN users u ON u.id=p.user_id
+   WHERE f.followee_id=$1 AND f.pending AND u.status='active'
+     AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=$1))
+   ORDER BY f.created_at DESC LIMIT 100`, [me.id]);
+/** My "best friends" list, and adding to or removing from it. */
+export const closeFriends = (me: Me) => q(
+  `SELECT p.user_id AS id,p.handle,p.name,p.avatar_id,p.verified FROM close_friends cf JOIN profiles p ON p.user_id=cf.friend_id JOIN users u ON u.id=p.user_id
+   WHERE cf.user_id=$1 AND u.status='active' ORDER BY cf.created_at DESC LIMIT 500`, [me.id]);
+export async function setCloseFriend(me: Me, id: string, on: boolean) {
+  if (id === me.id) throw new AppError(400, 'own_profile');
+  if (!on) return void (await q('DELETE FROM close_friends WHERE user_id=$1 AND friend_id=$2', [me.id, id]));
+  await q('INSERT INTO close_friends(user_id,friend_id) SELECT $1,id FROM users WHERE id=$2 ON CONFLICT DO NOTHING', [me.id, id]);
 }
 /** The people who follow a user, or the people a user follows, newest first. Viewer-aware (follow state) and hides anyone in a block either way. */
 export async function followList(me: Me, handle: string, rel: 'followers' | 'following') {
-  const target = await one('SELECT user_id FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.handle=$1 AND u.status<>$3 AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id=p.user_id AND b.blocked_id=$2)', [handle.toLowerCase(), me.id, 'banned']);
+  const target = await one<{ user_id: string; followers_public: boolean; following_public: boolean }>('SELECT user_id,followers_public,following_public FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.handle=$1 AND u.status<>$3 AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id=p.user_id AND b.blocked_id=$2)', [handle.toLowerCase(), me.id, 'banned']);
   if (!target) throw new AppError(404, 'not_found');
-  const join = rel === 'followers' ? 'JOIN follows f ON f.follower_id=p.user_id AND f.followee_id=$2' : 'JOIN follows f ON f.followee_id=p.user_id AND f.follower_id=$2';
+  // Each list obeys the owner's choice to keep it public; the owner always sees their own.
+  if (target.user_id !== me.id && !(rel === 'followers' ? target.followers_public : target.following_public)) throw new AppError(403, 'private_list');
+  const join = rel === 'followers' ? 'JOIN follows f ON f.follower_id=p.user_id AND f.followee_id=$2 AND NOT f.pending' : 'JOIN follows f ON f.followee_id=p.user_id AND f.follower_id=$2 AND NOT f.pending';
   return q(
     `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.avatar_id,p.verified,p.user_id=$1 AS mine,
-       EXISTS (SELECT 1 FROM follows WHERE follower_id=$1 AND followee_id=p.user_id) AS followed
+       EXISTS (SELECT 1 FROM follows WHERE follower_id=$1 AND followee_id=p.user_id AND NOT pending) AS followed,
+       EXISTS (SELECT 1 FROM close_friends cf WHERE cf.user_id=$1 AND cf.friend_id=p.user_id) AS close_friend
      FROM profiles p JOIN users u ON u.id=p.user_id ${join}
      WHERE u.status='active' AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=p.user_id AND b.blocked_id=$1) OR (b.blocker_id=$1 AND b.blocked_id=p.user_id))
      ORDER BY f.created_at DESC LIMIT 200`, [me.id, target.user_id]);
@@ -38,12 +73,12 @@ export async function block(me: Me, id: string, on: boolean) {
   await q('INSERT INTO blocks(blocker_id,blocked_id) SELECT $1,id FROM users WHERE id=$2 ON CONFLICT DO NOTHING', [me.id, id]);
   await q('DELETE FROM follows WHERE (follower_id=$1 AND followee_id=$2) OR (follower_id=$2 AND followee_id=$1)', [me.id, id]);
 }
-export async function updateProfile(me: Me, i: Partial<Pick<Me, 'name' | 'bio' | 'country' | 'occupation' | 'university' | 'locale' | 'interests' | 'show_presence' | 'read_receipts'>> & { avatar_id?: string | null }) {
+export async function updateProfile(me: Me, i: Partial<Pick<Me, 'name' | 'bio' | 'country' | 'occupation' | 'university' | 'locale' | 'interests' | 'show_presence' | 'read_receipts' | 'private' | 'followers_public' | 'following_public'>> & { avatar_id?: string | null }) {
   if (i.avatar_id && !(await one(`SELECT 1 FROM media WHERE id=$1 AND owner_id=$2 AND kind='image' AND received=parts`, [i.avatar_id, me.id]))) throw new AppError(400, 'bad_media');
   const n = { ...me, ...i };
   // A badge vouches for a name. Under another name it could be used to impersonate, so it has to be asked for again.
-  await q('UPDATE profiles SET name=$2,bio=$3,country=$4,locale=$5,interests=$6,show_presence=$7,read_receipts=$8,avatar_id=$9,occupation=$11,university=$12,verified=CASE WHEN $10 THEN verified END WHERE user_id=$1',
-    [me.id, n.name, n.bio, n.country, n.locale, n.interests, n.show_presence, n.read_receipts, n.avatar_id, n.name === me.name || me.role === 'admin', n.occupation, n.university]);
+  await q('UPDATE profiles SET name=$2,bio=$3,country=$4,locale=$5,interests=$6,show_presence=$7,read_receipts=$8,avatar_id=$9,occupation=$11,university=$12,private=$13,followers_public=$14,following_public=$15,verified=CASE WHEN $10 THEN verified END WHERE user_id=$1',
+    [me.id, n.name, n.bio, n.country, n.locale, n.interests, n.show_presence, n.read_receipts, n.avatar_id, n.name === me.name || me.role === 'admin', n.occupation, n.university, n.private, n.followers_public, n.following_public]);
 }
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 const PLAIN = (col: string) => `translate(lower(${col}),'áéíóúàèìòùâêîôûäëïöüãõñç','aeiouaeiouaeiouaeiouaonc')`;

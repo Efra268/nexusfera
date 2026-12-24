@@ -23,7 +23,11 @@ export const VISIBLE = `p.hidden_at IS NULL
   AND EXISTS (SELECT 1 FROM users u WHERE u.id=p.author_id AND u.status<>'banned')
   AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=p.author_id) OR (b.blocker_id=p.author_id AND b.blocked_id=$1))
   AND (p.community_id IS NULL OR EXISTS (SELECT 1 FROM communities c WHERE c.id=p.community_id AND (NOT c.is_private OR EXISTS
-       (SELECT 1 FROM community_members cm WHERE cm.community_id=c.id AND cm.user_id=$1 AND cm.role<>'pending'))))`;
+       (SELECT 1 FROM community_members cm WHERE cm.community_id=c.id AND cm.user_id=$1 AND cm.role<>'pending'))))
+  AND (p.community_id IS NOT NULL OR p.author_id=$1
+       OR (p.audience='close' AND EXISTS (SELECT 1 FROM close_friends cf WHERE cf.user_id=p.author_id AND cf.friend_id=$1))
+       OR (p.audience='public' AND NOT EXISTS (SELECT 1 FROM profiles pr WHERE pr.user_id=p.author_id AND pr.private
+            AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id AND NOT f.pending))))`;
 
 export async function hydrate(viewer: string, ids: string[], nested = false): Promise<Post[]> {
   if (!ids.length) return [];
@@ -59,7 +63,7 @@ async function mentions(me: Me, text: string, target: string) {
   const handles = [...new Set([...text.matchAll(/(?<![\w@])@([a-z0-9_]{3,24})/gi)].map((m) => m[1].toLowerCase()))].slice(0, 10);
   for (const u of await q('SELECT user_id FROM profiles WHERE handle=ANY($1)', [handles])) await notify(u.user_id, me.id, 'mention', target);
 }
-export async function createPost(me: Me, i: { body: string; topic?: string; media: string[]; poll: string[]; communitySlug?: string; repostOf?: string }) {
+export async function createPost(me: Me, i: { body: string; topic?: string; media: string[]; poll: string[]; communitySlug?: string; repostOf?: string; audience?: 'public' | 'close' }) {
   await rateLimit(`post:${me.id}`, 40, 3600);
   if (!i.body && !i.media.length && !i.repostOf) throw new AppError(400, 'empty_post');
   let communityId: string | null = null;
@@ -81,8 +85,8 @@ export async function createPost(me: Me, i: { body: string; topic?: string; medi
   }
   const tags = [...new Set([...i.body.matchAll(/#([\p{L}\p{N}_]{2,40})/gu)].map((m) => m[1].toLowerCase()))].slice(0, 10);
   const id = await tx(async (t) => {
-    const [p] = await t('INSERT INTO posts(author_id,community_id,repost_of,body,lang,topic,tags) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
-      [me.id, communityId, original?.id ?? null, i.body, detectLang(i.body), i.topic ?? detectTopic(i.body), tags]);
+    const [p] = await t('INSERT INTO posts(author_id,community_id,repost_of,body,lang,topic,tags,audience) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
+      [me.id, communityId, original?.id ?? null, i.body, detectLang(i.body), i.topic ?? detectTopic(i.body), tags, communityId ? 'public' : i.audience === 'close' ? 'close' : 'public']);
     for (const [n, m] of i.media.entries()) {
       const ok = await t('INSERT INTO post_media(post_id,media_id,position) SELECT $1,id,$3 FROM media WHERE id=$2 AND owner_id=$4 AND received=parts RETURNING media_id', [p.id, m, n, me.id]);
       if (!ok.length) throw new AppError(400, 'bad_media');

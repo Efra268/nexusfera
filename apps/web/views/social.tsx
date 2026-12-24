@@ -27,16 +27,16 @@ export function Profile({ handle }: { handle: string }) {
     <div style={{ height: '7rem', background: 'var(--arc)' }} />
     <div className="pad stack" style={{ marginTop: '-4.4rem' }}>
       <div className="row" style={{ alignItems: 'flex-end' }}><span style={{ border: '5px solid var(--bg)', borderRadius: '50%', background: 'var(--bg)' }}><Avatar p={p} size={100} link={false} /></span><span className="grow" />
-        {p.mine ? <Link className="btn" href="/settings">{t('edit_profile')}</Link> : <div className="row wrap end">{!p.blocked && <><button className="btn" onClick={() => act(async () => router.push(`/messages?c=${(await api('POST', '/conversations', { kind: 'direct', members: [p.id] })).id}`))}>{t('message')}</button><button className={`btn${p.followed ? '' : ' main'}`} onClick={() => act(() => api('PUT', `/users/${p.id}/follow`, { on: !p.followed }))}>{t(p.followed ? 'unfollow' : 'follow')}</button></>}</div>}</div>
+        {p.mine ? <Link className="btn" href="/settings">{t('edit_profile')}</Link> : <div className="row wrap end">{!p.blocked && <><button className="btn" onClick={() => act(async () => router.push(`/messages?c=${(await api('POST', '/conversations', { kind: 'direct', members: [p.id] })).id}`))}>{t('message')}</button><button className={`btn${p.followed || p.requested ? '' : ' main'}`} onClick={() => act(() => api('PUT', `/users/${p.id}/follow`, { on: !(p.followed || p.requested) }))}>{t(p.requested ? 'requested' : p.followed ? 'unfollow' : 'follow')}</button></>}</div>}</div>
       <div><h1>{p.name}<Seal v={p.verified} /></h1><p className="mute">@{p.handle}{p.country && `, ${p.country}`}</p></div>
       {p.verified && <SealNote v={p.verified} />}
       {p.bio && <p style={{ whiteSpace: 'pre-wrap' }}>{p.bio}</p>}
       {(p.occupation || p.university) && <p className="row wrap small mute" style={{ gap: '.3rem 1.2rem' }}>{p.occupation && <span className="row" style={{ gap: '.4rem' }}><Briefcase size={15} />{p.occupation}</span>}{p.university && <span className="row" style={{ gap: '.4rem' }}><GraduationCap size={15} />{p.university}</span>}</p>}
-      <p className="row" style={{ gap: '1.3rem' }}><button type="button" className="count" onClick={() => setList('followers')}><strong>{p.followers}</strong> <span className="mute">{t('followers')}</span></button><button type="button" className="count" onClick={() => setList('following')}><strong>{p.following}</strong> <span className="mute">{t('follows')}</span></button></p>
+      <p className="row" style={{ gap: '1.3rem' }}><button type="button" className="count" onClick={() => (p.mine || p.followers_public ? setList('followers') : fail('private_list'))}><strong>{p.followers}</strong> <span className="mute">{t('followers')}</span></button><button type="button" className="count" onClick={() => (p.mine || p.following_public ? setList('following') : fail('private_list'))}><strong>{p.following}</strong> <span className="mute">{t('follows')}</span></button></p>
       {!!p.interests.length && <div className="row wrap small" style={{ gap: '.3rem 1rem' }}>{p.interests.map((x: string) => <span key={x} className="row" style={{ gap: '.4rem' }}><TopicOrb topic={x} />{t(`t_${x}` as Key)}</span>)}</div>}
       {!p.mine && <div className="row">{p.blocked && <p className="small mute grow">{t('blocked_note')}</p>}<button className="btn slim" onClick={() => act(() => api('PUT', `/users/${p.id}/block`, { on: !p.blocked }))}>{t(p.blocked ? 'unblock' : 'block')}</button><button className="btn slim" onClick={() => setReport(true)}>{t('report')}</button></div>}
     </div>
-    <div className="rule">{posts.length ? <PostList posts={posts} set={(f) => q.set((d) => d && { ...d, posts: f(d.posts) })} /> : <Empty>{t('no_posts')}</Empty>}</div>
+    <div className="rule">{p.private && !p.followed && !p.mine ? <Empty><Lock size={32} />{t('private_note')}</Empty> : posts.length ? <PostList posts={posts} set={(f) => q.set((d) => d && { ...d, posts: f(d.posts) })} /> : <Empty>{t('no_posts')}</Empty>}</div>
     {report && <ReportDialog kind="user" id={p.id} onClose={() => setReport(false)} />}
     {list && <FollowList handle={p.handle} rel={list} onClose={() => setList(null)} />}
   </>}</Load>;
@@ -74,10 +74,11 @@ function People({ term }: { term: string }) {
       {!p.mine && <button className={`btn slim${p.followed ? '' : ' main'}`} onClick={async () => { try { await api('PUT', `/users/${p.id}/follow`, { on: !p.followed }); q.set(d.map((x) => (x.id === p.id ? { ...x, followed: !p.followed } : x))); } catch (e) { fail(e); } }}>{t(p.followed ? 'unfollow' : 'follow')}</button>}</li>)}</ul></> : <Empty>{t('no_results')}</Empty>}</Load></>;
 }
 export function Notifications() {
-  const { t, locale, refresh } = useApp();
+  const { t, locale, refresh, fail } = useApp();
   const q = useApi<any[]>('/notifications');
   useEffect(() => { if (q.data) refresh(); }, [q.data, refresh]);
-  return <><div className="top"><h1>{t('notifications')}</h1></div><div className="rule" /><Load q={q}>{(d) => d.length ? <ul className="items">{d.map((n) => <li key={n.id}><Link href={n.target || '/home'} style={n.read_at ? undefined : { boxShadow: 'inset 3px 0 var(--accent)' }}>{n.handle ? <Avatar p={n} size={40} link={false} /> : <Mark size={36} />}<span className="grow">{n.name && <strong>{n.name}<Seal v={n.verified} /> </strong>}{t(`n_${n.kind}` as Key)}<br /><span className="small mute">{ago(n.created_at, locale)}</span></span></Link></li>)}</ul> : <Empty>{t('no_notifications')}</Empty>}</Load></>;
+  const decide = (n: any, ok: boolean) => async () => { try { await api('POST', `/users/${n.actor_id}/${ok ? 'accept' : 'reject'}-follow`); q.set((d) => (d ?? []).map((x) => (x.id === n.id ? { ...x, pending: false } : x))); } catch (e) { fail(e); } };
+  return <><div className="top"><h1>{t('notifications')}</h1></div><div className="rule" /><Load q={q}>{(d) => d.length ? <ul className="items">{d.map((n) => <li key={n.id} className="row" style={{ paddingInlineEnd: '.25rem' }}><Link className="grow" style={n.read_at ? { minWidth: 0 } : { minWidth: 0, boxShadow: 'inset 3px 0 var(--accent)' }} href={n.target || '/home'}>{n.handle ? <Avatar p={n} size={40} link={false} /> : <Mark size={36} />}<span className="grow clip">{n.name && <strong>{n.name}<Seal v={n.verified} /> </strong>}{t(`n_${n.kind}` as Key)}<br /><span className="small mute">{ago(n.created_at, locale)}</span></span></Link>{n.kind === 'follow_request' && n.pending && <><button className="btn slim main" onClick={decide(n, true)}>{t('accept')}</button><button className="btn slim" onClick={decide(n, false)}>{t('reject')}</button></>}</li>)}</ul> : <Empty>{t('no_notifications')}</Empty>}</Load></>;
 }
 export function Communities() {
   const { t } = useApp();

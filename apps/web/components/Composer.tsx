@@ -14,6 +14,8 @@ export function Composer({ onPost, communitySlug, quote, topic: here = '' }: { t
   const [media, setMedia] = useState<{ id: string; kind: string }[]>([]);
   const [poll, setPoll] = useState<string[] | null>(null);
   const [topic, setTopic] = useState('');
+  const [audience, setAudience] = useState<'public' | 'close'>('public');
+  const personal = !communitySlug && !quote;
   useEffect(() => setTopic(here), [here]);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -21,8 +23,8 @@ export function Composer({ onPost, communitySlug, quote, topic: here = '' }: { t
   const ready = !busy && (text.trim() || media.length || quote) && (!poll || (options.length >= 2 && text.trim()));
   const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch (e) { fail(e); } finally { setBusy(false); } };
   const publish = () => run(async () => {
-    const p = await api<Post>('POST', '/posts', { body: text, media: media.map((m) => m.id), poll: options, topic: topic || undefined, communitySlug, repostOf: quote?.id });
-    setText(''); setMedia([]); setPoll(null); setTopic(here); setBefore(null); toast(t('published')); onPost(p);
+    const p = await api<Post>('POST', '/posts', { body: text, media: media.map((m) => m.id), poll: options, topic: topic || undefined, communitySlug, repostOf: quote?.id, audience: personal ? audience : undefined });
+    setText(''); setMedia([]); setPoll(null); setTopic(here); setBefore(null); setAudience('public'); toast(t('published')); onPost(p);
   });
   return <div className="composer" style={quote ? { padding: 0, border: 0 } : undefined}>
     <div className="row" style={{ alignItems: 'flex-start' }}>
@@ -38,6 +40,7 @@ export function Composer({ onPost, communitySlug, quote, topic: here = '' }: { t
       <button className="icon" title={t('add_poll')} aria-label={t('add_poll')} disabled={!!poll} onClick={() => setPoll(['', ''])}><ListChecks size={21} /></button>
       {ai && <Menu side="left" label={t('ai_write')} icon={<Sparkles size={21} />}>{AI.map(([mode, k]) => <button key={mode} disabled={!text.trim() || busy} onClick={() => run(async () => { const was = text; setText((await api('POST', '/ai/rewrite', { text: was, mode })).text); setBefore(was); })}>{t(k)}</button>)}</Menu>}
       <select value={topic} aria-label={t('topic')} onChange={(e) => setTopic(e.target.value)}><option value="">{t('topic_auto')}</option>{TOPICS.map((x) => <option key={x} value={x}>{t(`t_${x}`)}</option>)}</select>
+      {personal && <select value={audience} aria-label={t('audience')} onChange={(e) => setAudience(e.target.value as 'public' | 'close')}><option value="public">{t('aud_everyone')}</option><option value="close">{t('aud_close')}</option></select>}
       <span className="grow" />
       <button className="btn main" disabled={!ready} aria-busy={busy} onClick={publish}>{t('publish')}</button>
     </div>

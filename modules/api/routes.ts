@@ -52,7 +52,7 @@ route('POST /auth/forgot', 'public', 'Email a one-time password-reset code. emai
 route('POST /auth/reset', 'public', 'Set a new password with the emailed code. email, code, password', z.object({ email: z.email().max(200), code: z.string().length(6), password }), async (c) => withCookie(await auth.resetPassword(c.body.email, c.body.code, c.body.password, ua(c.req), c.ip)));
 route('POST /auth/logout', 'restricted', 'Sign out', null, async (c) => { await auth.logout(c.token); return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'set-cookie': cookie('', 0) } }); });
 route('GET /me', 'restricted', 'Own profile, unread counts and AI availability', null, async (c) => { background.run(maintainSometimes()); return { me: c.me, badges: await badges(c.me.id), ai: await aiAvailable() }; });
-route('PATCH /me', 'user', 'Edit own profile and privacy', z.object({ name: line(60, 1), bio: line(300), country: z.string().refine((c) => c === '' || isCountry(c), 'bad_country'), occupation: line(80), university: line(120), locale, interests: z.array(topic).max(15), show_presence: z.boolean(), read_receipts: z.boolean(), avatar_id: id.nullable() }).partial(), (c) => people.updateProfile(c.me, c.body));
+route('PATCH /me', 'user', 'Edit own profile and privacy', z.object({ name: line(60, 1), bio: line(300), country: z.string().refine((c) => c === '' || isCountry(c), 'bad_country'), occupation: line(80), university: line(120), locale, interests: z.array(topic).max(15), show_presence: z.boolean(), read_receipts: z.boolean(), private: z.boolean(), followers_public: z.boolean(), following_public: z.boolean(), avatar_id: id.nullable() }).partial(), (c) => people.updateProfile(c.me, c.body));
 route('POST /me/password', 'user', 'Change password and sign out other devices', z.object({ current: z.string().max(200), next: password }), (c) => auth.changePassword(c.me, c.body.current, c.body.next, c.token));
 route('POST /me/delete', 'restricted', 'Delete the account and everything in it', z.object({ password: z.string().max(200) }), (c) => auth.deleteAccount(c.me, c.body.password));
 route('GET /me/export', 'restricted', 'Download own data', null, async (c) => new Response(JSON.stringify(await auth.exportData(c.me), null, 2), { headers: { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="nexusfera-data.json"' } }));
@@ -73,7 +73,7 @@ route('GET /search', 'user', 'Search posts, people and communities. q', null, as
 route('GET /tags/:tag', 'user', 'Posts with a hashtag', null, (c) => feed.postsByTag(c.me.id, c.p.tag.toLowerCase()));
 route('GET /saved', 'user', 'Saved posts', null, (c) => feed.savedPosts(c.me.id));
 route('GET /videos', 'user', 'Posts with video', null, (c) => feed.videoPosts(c.me.id));
-route('POST /posts', 'user', 'Publish, quote or repost', z.object({ body: line(5000).default(''), topic: topic.optional(), media: z.array(id).max(4).default([]), poll: z.array(line(80, 1)).max(6).refine((p) => p.length !== 1, 'at least two options').default([]), communitySlug: line(40).optional(), repostOf: id.optional() }), (c) => posts.createPost(c.me, c.body));
+route('POST /posts', 'user', 'Publish, quote or repost', z.object({ body: line(5000).default(''), topic: topic.optional(), media: z.array(id).max(4).default([]), poll: z.array(line(80, 1)).max(6).refine((p) => p.length !== 1, 'at least two options').default([]), communitySlug: line(40).optional(), repostOf: id.optional(), audience: z.enum(['public', 'close']).optional() }), (c) => posts.createPost(c.me, c.body));
 route('GET /posts/:id', 'user', 'One post with comments', null, async (c) => ({ post: await posts.getPost(c.me.id, c.p.id), comments: await posts.listComments(c.me.id, c.p.id) }));
 route('DELETE /posts/:id', 'user', 'Delete own post (or as community staff)', null, (c) => posts.deletePost(c.me, c.p.id));
 route('PUT /posts/:id/reaction', 'user', 'React; null removes the reaction', z.object({ kind: z.enum(['like', 'insight', 'love', 'laugh', 'disagree']).nullable() }), (c) => posts.react(c.me, c.p.id, c.body.kind));
@@ -99,7 +99,12 @@ route('GET /users/:handle', 'user', 'Profile and posts', null, async (c) => { co
 route('GET /users/:handle/followers', 'user', 'People who follow this user', null, (c) => people.followList(c.me, c.p.handle, 'followers'));
 route('GET /users/:handle/following', 'user', 'People this user follows', null, (c) => people.followList(c.me, c.p.handle, 'following'));
 route('GET /people', 'user', 'Find people by name, username, bio or role. q, kind (badge), topic', null, (c) => people.findPeople(c.me, { text: (c.query.get('q') ?? '').slice(0, 100), kind: z.enum(ver.KINDS).optional().catch(undefined).parse(c.query.get('kind') ?? undefined), topic: topic.optional().catch(undefined).parse(c.query.get('topic') ?? undefined) }));
-route('PUT /users/:id/follow', 'user', 'Follow or unfollow', z.object({ on: z.boolean() }), (c) => people.follow(c.me, c.p.id, c.body.on));
+route('PUT /users/:id/follow', 'user', 'Follow or unfollow (a private account returns pending=true)', z.object({ on: z.boolean() }), (c) => people.follow(c.me, c.p.id, c.body.on));
+route('GET /follow-requests', 'user', 'People waiting for me to approve their follow', null, (c) => people.followRequests(c.me));
+route('POST /users/:id/accept-follow', 'user', 'Approve a pending follow request', null, (c) => people.acceptFollow(c.me, c.p.id));
+route('POST /users/:id/reject-follow', 'user', 'Turn down a pending follow request', null, (c) => people.rejectFollow(c.me, c.p.id));
+route('GET /close-friends', 'user', 'My best-friends list', null, (c) => people.closeFriends(c.me));
+route('PUT /users/:id/close', 'user', 'Add or remove someone from my best-friends list', z.object({ on: z.boolean() }), (c) => people.setCloseFriend(c.me, c.p.id, c.body.on));
 route('PUT /users/:id/block', 'user', 'Block or unblock', z.object({ on: z.boolean() }), (c) => people.block(c.me, c.p.id, c.body.on));
 route('POST /reports', 'user', 'Report content or a person', z.object({ kind: z.enum(['post', 'comment', 'message', 'user']), id, reason: z.enum(safety.REASONS), details: line(1000).default('') }), (c) => safety.report(c.me, c.body));
 

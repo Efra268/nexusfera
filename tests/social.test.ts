@@ -125,3 +125,30 @@ describe('recommendations', () => {
   });
 });
 
+describe('account privacy, list visibility and best friends', () => {
+  it('private accounts approve followers and hide posts until then', async () => {
+    const [a, b] = [await person(), await person()];
+    await a.ok('PATCH', '/me', { private: true });
+    expect(await b.ok('PUT', `/users/${a.id}/follow`, { on: true })).toMatchObject({ pending: true });
+    const post = await a.ok('POST', '/posts', { body: 'mi cuenta es privada' });
+    expect((await b.call('GET', `/posts/${post.id}`)).status).toBe(404); // not yet approved
+    expect((await b.ok('GET', `/users/${a.handle}`)).profile.requested).toBe(true);
+    expect((await a.ok('GET', '/follow-requests')).map((x: any) => x.id)).toContain(b.id);
+    await a.ok('POST', `/users/${b.id}/accept-follow`);
+    expect((await b.ok('GET', `/posts/${post.id}`)).post.id).toBe(post.id); // visible after approval
+    expect((await b.ok('GET', `/users/${a.handle}`)).profile.followers).toBe(1); // approved only
+  });
+  it('honours follower/following list visibility and close-friends audience', async () => {
+    const [a, b, c] = [await person(), await person(), await person()];
+    await a.ok('PATCH', '/me', { followers_public: false });
+    await b.ok('PUT', `/users/${a.id}/follow`, { on: true });
+    expect((await b.call('GET', `/users/${a.handle}/followers`)).status).toBe(403); // list hidden
+    expect(await a.ok('GET', `/users/${a.handle}/followers`)).toHaveLength(1); // owner still sees
+    await c.ok('PUT', `/users/${a.id}/follow`, { on: true });
+    await a.ok('PUT', `/users/${c.id}/close`, { on: true }); // c is a best friend, b is not
+    const cp = await a.ok('POST', '/posts', { body: 'solo para mejores amigos', audience: 'close' });
+    expect((await c.ok('GET', `/posts/${cp.id}`)).post.id).toBe(cp.id); // best friend sees it
+    expect((await b.call('GET', `/posts/${cp.id}`)).status).toBe(404); // follower but not a best friend
+  });
+});
+

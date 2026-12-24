@@ -2,7 +2,7 @@
 import { VerificationSection } from '@/components/Seal';
 import { InstallSection } from '@/components/Pwa';
 import { useEffect, useRef, useState } from 'react';
-import { Avatar, Dialog, Load, TopicOrb } from '@/components/ui';
+import { Avatar, Dialog, Empty, Load, TopicOrb } from '@/components/ui';
 import { api, uploadFile, useApi, useApp } from '@/lib/client';
 import { LOCALES, type Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
@@ -12,7 +12,7 @@ import { countryOptions } from '@/lib/countries';
 export const setTheme = (v: string) => { document.cookie = `nx_theme=${v};path=/;max-age=31536000;samesite=lax`; document.documentElement.dataset.theme = v === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : v; };
 export function Settings() {
   const { me, t, refresh, toast, fail } = useApp();
-  const [f, set] = useState({ name: me.name, bio: me.bio, country: me.country, occupation: me.occupation, university: me.university, locale: me.locale, interests: me.interests, show_presence: me.show_presence, read_receipts: me.read_receipts });
+  const [f, set] = useState({ name: me.name, bio: me.bio, country: me.country, occupation: me.occupation, university: me.university, locale: me.locale, interests: me.interests, show_presence: me.show_presence, read_receipts: me.read_receipts, private: me.private, followers_public: me.followers_public, following_public: me.following_public });
   const [student, setStudent] = useState(!!me.university);
   const [pw, setPw] = useState({ current: '', next: '' }), [del, setDel] = useState<string | null>(null), [theme, pick] = useState('system'), file = useRef<HTMLInputElement>(null);
   useEffect(() => { pick(document.cookie.match(/nx_theme=(\w+)/)?.[1] ?? 'system'); }, []);
@@ -29,10 +29,15 @@ export function Settings() {
       <label className="field">{t('language')}<select value={f.locale} onChange={(e) => set({ ...f, locale: e.target.value as any })}>{Object.entries(LOCALES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       <div className="field">{t('interests')}<div className="chips">{TOPICS.slice(1).map((x) => <button type="button" key={x} className="chip" aria-pressed={f.interests.includes(x)} onClick={() => set({ ...f, interests: f.interests.includes(x) ? f.interests.filter((y) => y !== x) : [...f.interests, x] })}><TopicOrb topic={x} />{t(`t_${x}`)}</button>)}</div></div>
       <h2>{t('privacy')}</h2>
+      <label className="check"><input type="checkbox" checked={f.private} onChange={(e) => set({ ...f, private: e.target.checked })} /><span>{t('private_account')}<small>{t('private_account_hint')}</small></span></label>
+      <label className="check"><input type="checkbox" checked={f.followers_public} onChange={(e) => set({ ...f, followers_public: e.target.checked })} /><span>{t('public_followers')}<small>{t('public_list_hint')}</small></span></label>
+      <label className="check"><input type="checkbox" checked={f.following_public} onChange={(e) => set({ ...f, following_public: e.target.checked })} /><span>{t('public_following')}<small>{t('public_list_hint')}</small></span></label>
       <label className="check"><input type="checkbox" checked={f.show_presence} onChange={(e) => set({ ...f, show_presence: e.target.checked })} /><span>{t('show_presence')}<small>{t('mutual')}</small></span></label>
       <label className="check"><input type="checkbox" checked={f.read_receipts} onChange={(e) => set({ ...f, read_receipts: e.target.checked })} /><span>{t('read_receipts')}<small>{t('mutual')}</small></span></label>
       <button className="btn main" style={{ justifySelf: 'start' }}>{t('save_changes')}</button></form>
     <section className="pad rule stack"><h2>{t('appearance')}</h2><div className="chips" role="radiogroup" aria-label={t('appearance')}>{(['light', 'dark', 'system'] as const).map((x) => <label key={x} className="chip"><input type="radio" name="theme" checked={theme === x} onChange={() => { pick(x); setTheme(x); }} />{t(x)}</label>)}</div></section>
+    <FollowRequests />
+    <BestFriends />
     <VerificationSection />
     <InstallSection />
     <Standing />
@@ -47,6 +52,22 @@ export function DeleteAccount({ onClose }: { onClose(): void }) {
   const { t, fail } = useApp();
   const [pw, setPw] = useState('');
   return <Dialog title={t('delete_account')} onClose={onClose}><p>{t('delete_account_q')}</p><label className="field">{t('password')}<input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label><div className="row end"><button className="btn" onClick={onClose}>{t('cancel')}</button><button className="btn risk" disabled={!pw} onClick={async () => { try { await api('POST', '/me/delete', { password: pw }); location.href = '/'; } catch (e) { fail(e); } }}>{t('delete_account')}</button></div></Dialog>;
+}
+/** Pending follow requests, shown only when there are any to approve. */
+export function FollowRequests() {
+  const { t, fail } = useApp();
+  const q = useApi<any[]>('/follow-requests');
+  if (!q.data?.length) return null;
+  const decide = (id: string, ok: boolean) => async () => { try { await api('POST', `/users/${id}/${ok ? 'accept' : 'reject'}-follow`); q.set((d) => (d ?? []).filter((x) => x.id !== id)); } catch (e) { fail(e); } };
+  return <section className="pad rule stack"><h2>{t('follow_reqs')}</h2><ul className="items">{q.data.map((p) => <li key={p.id} className="row" style={{ padding: '.4rem 0' }}><Avatar p={p} size={40} /><span className="grow clip"><strong>{p.name}</strong><br /><span className="small mute">@{p.handle}</span></span><button className="btn slim main" onClick={decide(p.id, true)}>{t('accept')}</button><button className="btn slim" onClick={decide(p.id, false)}>{t('reject')}</button></li>)}</ul></section>;
+}
+/** Manage the best-friends list by starring people you follow. */
+export function BestFriends() {
+  const { me, t, fail } = useApp();
+  const q = useApi<any[]>(`/users/${me.handle}/following`);
+  const toggle = (id: string, on: boolean) => async () => { try { await api('PUT', `/users/${id}/close`, { on }); q.set((d) => (d ?? []).map((x) => (x.id === id ? { ...x, close_friend: on } : x))); } catch (e) { fail(e); } };
+  return <section className="pad rule stack"><h2>{t('best_friends')}</h2><p className="mute small">{t('best_friends_hint')}</p>
+    <Load q={q}>{(d) => d.length ? <ul className="items">{d.map((p) => <li key={p.id} className="row" style={{ padding: '.4rem 0' }}><Avatar p={p} size={40} /><span className="grow clip"><strong>{p.name}</strong><br /><span className="small mute">@{p.handle}</span></span><button className={`btn slim${p.close_friend ? ' main' : ''}`} aria-pressed={!!p.close_friend} onClick={toggle(p.id, !p.close_friend)}>{p.close_friend ? t('close_friend') : t('add')}</button></li>)}</ul> : <Empty>{t('no_close_friends')}</Empty>}</Load></section>;
 }
 export function Standing() {
   const { t, locale, fail, toast } = useApp();
