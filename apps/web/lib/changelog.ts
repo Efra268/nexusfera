@@ -4,7 +4,7 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 
 export const CHANGELOG: Update[] = [
   {
-    date: '2026-12-23',
+    date: '2026-12-24',
     title: ['Nexus IA renovada, Aprender y más seguridad', 'Nexus AI revamped, Learn and more security', 'Nexus IA renouvelée, Apprendre et plus de sécurité'],
     items: [
       ['Nexus IA ahora responde bien hasta las preguntas más complejas, y si un modelo falla, cambia solo a otro.', 'Nexus AI now answers even the most complex questions, and switches model on its own if one fails.', 'Nexus IA répond désormais même aux questions complexes, et change de modèle tout seul en cas d’échec.'],
