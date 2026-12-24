@@ -1,6 +1,7 @@
 'use client';
 import { VerificationSection } from '@/components/Seal';
 import { InstallSection } from '@/components/Pwa';
+import { PushSection } from '@/components/Push';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar, Dialog, Empty, Load, TopicOrb } from '@/components/ui';
 import { api, coverUrl, uploadFile, useApi, useApp, xmasLive } from '@/lib/client';
@@ -46,6 +47,7 @@ export function Settings() {
     <FollowRequests />
     <BestFriends />
     <VerificationSection />
+    <PushSection />
     <InstallSection />
     <Standing />
     <form className="pad rule stack" onSubmit={(e) => { e.preventDefault(); run(async () => { await api('POST', '/me/password', pw); setPw({ current: '', next: '' }); }); }}><h2>{t('account')}</h2><p className="mute">{me.email}</p>

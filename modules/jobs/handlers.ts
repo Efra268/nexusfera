@@ -1,6 +1,7 @@
 import { q } from '@nexusfera/database/client';
 import { enqueue, onJob } from '@nexusfera/core/jobs/queue';
-import { notify } from '../social-network/notifications';
+import { badges, notify } from '../social-network/notifications';
+import { pushToUser, summaryFor } from '../notifications/push';
 
 /**
  * Background-job handlers. Importing this module registers them; it has no other effect.
@@ -39,6 +40,18 @@ onJob('post.activate', async (p) => {
 onJob('stories.cleanup', async () => {
   await q(`DELETE FROM stories WHERE expires_at < now()`);
   await enqueue('stories.cleanup', {}, { runAt: Date.now() + 60 * 60_000, dedupe: 'stories.cleanup' });
+});
+
+/**
+ * Deliver a grouped Web Push to a user. Debounced at the enqueue site (dedupe + delay) so a burst
+ * of activity becomes one push. Carries only counts — never message/post text or sender identity.
+ */
+onJob('push.flush', async (p) => {
+  const userId = String(p.userId ?? '');
+  if (!userId) return;
+  const b = await badges(userId);
+  const summary = await summaryFor(userId, { notifications: b.notifications, messages: b.messages });
+  if (summary) await pushToUser(userId, summary);
 });
 
 /** Make sure the recurring jobs exist. Called from the cron endpoint; dedupe keeps it to one each. */

@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Notificaciones push', 'Push notifications', 'Notifications push'],
+    items: [
+      ['Actívalas en Ajustes para enterarte de menciones, comentarios y mensajes aunque tengas la app cerrada.', 'Turn them on in Settings to hear about mentions, comments and messages even when the app is closed.', 'Activez-les dans Réglages pour les mentions, commentaires et messages même app fermée.'],
+      ['Tú eliges qué avisos recibir, y nunca enviamos el contenido de tus mensajes.', 'You choose which alerts you get, and we never send the content of your messages.', 'Vous choisissez vos alertes, et nous n’envoyons jamais le contenu de vos messages.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Más rápida y estable', 'Faster and more stable', 'Plus rapide et plus stable'],
     items: [
       ['Las tareas pesadas ahora corren en segundo plano, así la app responde más rápido.', 'Heavy tasks now run in the background, so the app responds faster.', 'Les tâches lourdes s’exécutent en arrière-plan, l’app répond plus vite.'],

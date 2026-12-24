@@ -1,4 +1,5 @@
 import { one, q, tx } from '@nexusfera/database/client';
+import { enqueue } from '@nexusfera/core/jobs/queue';
 import { AppError, audit, rateLimit } from '@nexusfera/security/guard';
 import { ageOn, type Me } from '../auth/auth';
 import { reviewMessage } from '../safety/safety';
@@ -137,5 +138,7 @@ export async function sendMessage(me: Me, id: string, body: string, mediaId?: st
   });
   // Encrypted adult-to-adult text is unreadable here and carries no minor, so there is nothing to review.
   if (!encrypted && body) await reviewMessage(id, m.id, me.id, body, minor);
+  // Content-free push to each recipient: never the text (E2EE-safe), only that something arrived.
+  for (const uid of others) await enqueue('push.flush', { userId: uid }, { dedupe: `push:${uid}`, runAt: Date.now() + 20_000 });
   return { ...m, encrypted, sticker: sticky };
 }
