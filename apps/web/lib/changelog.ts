@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Notificaciones en tu celular', 'Notifications on your phone', 'Notifications sur ton téléphone'],
+    items: [
+      ['Te avisamos en el celular cuando recibas un mensaje, un me gusta o un comentario. Un aviso te invita a activarlas con un toque.', 'We alert you on your phone when you get a message, like or comment. A prompt invites you to turn them on in one tap.', 'Nous t’alertons sur ton téléphone pour un message, un j’aime ou un commentaire. Une invitation permet de les activer en un geste.'],
+      ['En iPhone, instala primero NEXUSFERA en la pantalla de inicio (Safari → Compartir → Añadir a pantalla de inicio) para recibir los avisos.', 'On iPhone, add NEXUSFERA to your Home Screen first (Safari → Share → Add to Home Screen) to receive alerts.', 'Sur iPhone, ajoute d’abord NEXUSFERA à l’écran d’accueil (Safari → Partager → Sur l’écran d’accueil) pour recevoir les alertes.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Pequeños ajustes', 'Small refinements', 'Petits ajustements'],
     items: [
       ['Pulimos los comentarios y los avisos: ya no suena dos veces una notificación si tienes la app abierta, y el menú de menciones y la foto se comportan mejor.', 'Polished comments and alerts: a notification no longer sounds twice when the app is open, and the mentions menu and photo behave better.', 'Commentaires et alertes peaufinés : une notification ne sonne plus deux fois quand l’app est ouverte, et le menu de mentions et la photo se comportent mieux.'],

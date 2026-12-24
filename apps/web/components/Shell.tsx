@@ -10,6 +10,7 @@ import { AccountSwitcher } from './AccountSwitcher';
 import { FeedbackButton } from './Feedback';
 import { useNexus } from './Nexus';
 import { RatePrompt } from './RatePrompt';
+import { PushPrompt } from './Push';
 import { InstallBanner, InstallButton } from './Pwa';
 import { SeasonGreeting } from './Season';
 import { Seal } from './Seal';
@@ -45,6 +46,7 @@ export function Shell({ children }: { children: ReactNode }) {
     {more && <Dialog title={me.name} onClose={() => setMore(false)}><div className="rail" style={{ display: 'grid', position: 'static', height: 'auto', padding: 0 }}><nav>{nav}</nav><AccountSwitcher /><FeedbackButton />{out}</div></Dialog>}
     {!/^\/(nexus|messages|videos)/.test(path) && <button className="fab" onClick={() => nexus()} aria-label={t('ask_nexus')}><span style={{ background: 'var(--bg)', borderRadius: '50%', padding: 5 }}><Mark size={32} /></span><b>{t('ask_nexus')}</b></button>}
     <RatePrompt />
+    <PushPrompt />
   </>;
 }
 function Aside() {
