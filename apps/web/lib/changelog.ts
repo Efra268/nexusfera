@@ -15,6 +15,15 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
+    date: '2026-12-24',
+    title: ['Guía de estudio con tus apuntes y NexusIA', 'Study guide from your notes with NexusIA', 'Guide d’étude avec tes notes et NexusIA'],
+    items: [
+      ['Sube apuntes, PDF, diapositivas o documentos y NEXUSFERA te arma una guía de estudio ordenada, fiel a tu material.', 'Upload notes, a PDF, slides or documents and NEXUSFERA builds you an ordered study guide, faithful to your material.', 'Téléverse des notes, un PDF, des diapositives ou des documents et NEXUSFERA te crée un guide d’étude ordonné, fidèle à ton contenu.'],
+      ['Lo explicado se basa solo en tu material para que sea verídico; NexusIA añade ejemplos y ayudas de memoria claramente marcados como complemento, sin contradecir tus apuntes.', 'Explanations rely only on your material so they stay accurate; NexusIA adds examples and memory aids clearly marked as a complement, without contradicting your notes.', 'Les explications s’appuient uniquement sur ton contenu pour rester exactes ; NexusIA ajoute exemples et aides mémoire clairement signalés comme complément, sans contredire tes notes.'],
+      ['Puedes crear también un test del mismo material para reforzar lo estudiado.', 'You can also create a test from the same material to reinforce what you studied.', 'Tu peux aussi créer un test à partir du même contenu pour consolider ce que tu as étudié.'],
+    ],
+  },
+  {
     date: '2026-12-25',
     after: '2026-12-25',
     gift: 'xmas2026',

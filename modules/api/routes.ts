@@ -161,6 +161,7 @@ route('POST /posts/:id/translate', 'user', 'Translate a post', z.object({ to: lo
 route('GET /learn', 'user', 'Learning progress', null, (c) => edu.progress(c.me));
 route('POST /learn/quizzes', 'user', 'Generate exercises. material_id: study from an uploaded material', z.object({ subject: line(60, 2), topic: line(200, 2), level: z.enum(['basic', 'intermediate', 'advanced']), material_id: id.optional() }), (c) => edu.createQuiz(c.me, { subject: c.body.subject, topic: c.body.topic, level: c.body.level, materialId: c.body.material_id }));
 route('POST /learn/summary', 'user', 'Key points of an uploaded material. mode=points|detailed', z.object({ material_id: id, mode: z.enum(['points', 'detailed']) }), (c) => edu.summarize(c.me, { materialId: c.body.material_id, mode: c.body.mode }));
+route('POST /learn/guide', 'user', 'Study guide from an uploaded material: faithful to the notes, expanded by NexusIA', z.object({ material_id: id }), (c) => edu.studyGuide(c.me, { materialId: c.body.material_id }));
 route('GET /learn/materials', 'user', 'My uploaded study materials', null, (c) => materials.listMaterials(c.me));
 route('POST /learn/materials', 'user', 'Upload notes or a PDF to study from (raw body); subject and title in the query', null, async (c) => materials.saveMaterial(c.me, await rawBody(c.req, materials.MAX_MATERIAL), line(60, 2).parse(c.query.get('subject')), line(120, 1).parse(c.query.get('title'))));
 route('DELETE /learn/materials/:id', 'user', 'Delete a study material', null, (c) => materials.deleteMaterial(c.me, c.p.id));

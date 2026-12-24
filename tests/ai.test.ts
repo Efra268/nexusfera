@@ -173,6 +173,16 @@ describe('learning, translation, news', () => {
     expect((await c.call('POST', `/learn/quizzes/${z.id}`, { answers: [0, 1, 2, 3, 0] })).status).toBe(404); // no second attempt
     expect(await c.ok('GET', '/learn')).toMatchObject({ streak: 1, subjects: [{ subject: 'math', quizzes: 1, average: 80 }] });
   });
+  it('builds a study guide from an uploaded material, grounded and expanded by NexusIA', async () => {
+    const c = await person();
+    const [m] = await q(`INSERT INTO materials(user_id,subject,title,text,chars) VALUES ($1,'math','Apuntes','Una fracción representa una parte de un todo.',44) RETURNING id`, [c.id]);
+    const guide = { overview: 'Repaso de fracciones.', points: [{ point: 'Fracción', detail: 'Es una parte de un todo.', extra: 'Por ejemplo, 1/2 es media pizza.' }] };
+    script = (b) => ({ text: sys(b).startsWith('You build a faithful study guide') ? JSON.stringify(guide) : '{}' });
+    const g = await c.ok('POST', '/learn/guide', { material_id: m.id });
+    expect(g).toMatchObject({ subject: 'math', overview: 'Repaso de fracciones.' });
+    expect(g.points[0]).toMatchObject({ point: 'Fracción', detail: 'Es una parte de un todo.', extra: 'Por ejemplo, 1/2 es media pizza.' });
+    expect((await c.call('POST', '/learn/guide', { material_id: '00000000-0000-4000-8000-000000000000' })).status).toBe(404);
+  });
   it('translates a post once and reuses it', async () => {
     const p = await a.ok('POST', '/posts', { body: '¡Qué chévere!' });
     script = () => ({ text: 'How cool!' });

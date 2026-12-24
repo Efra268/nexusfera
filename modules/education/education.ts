@@ -65,6 +65,44 @@ Write in ${NAMES[me.locale] ?? 'English'}. Reply with JSON only: {"points":[{"po
   console.error('[summary]', last);
   throw new AppError(502, 'bad_quiz');
 }
+export const Guide = z.object({
+  overview: z.string().min(1).max(1400),
+  points: z.array(z.object({
+    point: z.string().min(1).max(400),
+    detail: z.string().min(1).max(2200),
+    extra: z.string().max(1600).optional(),
+  })).min(1).max(30),
+});
+/** A faithful study guide from an uploaded material: an overview and ordered points explained strictly from the notes,
+ *  each optionally expanded by NexusIA as a clearly-separated complement that must stay true to the material. */
+export async function studyGuide(me: Me, i: { materialId: string }) {
+  const mat = await materialText(me, i.materialId); // validates ownership before spending AI
+  if (!mat.text.trim()) throw new AppError(422, 'empty_material');
+  await spendAi(me);
+  let last: unknown;
+  for (let n = 0; n < 2; n++) {
+    try {
+      const { text } = await askAi({
+        tier: 'deep', purpose: 'guide', userId: me.id,
+        system: `You build a faithful study guide from a student's OWN material, so they can learn it better.
+Truthfulness rules — follow them strictly:
+- "overview" and every "detail" must rest ONLY on the facts in the material. Never add outside facts there, never contradict the material, and if the material does not cover something, do not invent it.
+- "detail" explains the point clearly enough to study from, drawn from the material, in your own words.
+- "extra" is OPTIONAL help from NexusIA to study better: a plain-language reframing, a short worked example, a memory aid, or how the idea connects to the rest. It must stay consistent with the material and with well-established knowledge, must NOT contradict the material, and must NEVER present an invented fact as if it were in the notes. Leave "extra" out whenever you have nothing reliable and genuinely useful to add.
+Order the points the way a student would study them. Use $...$ for maths. ${me.age < 18 ? 'The student is a minor: age-appropriate content only.' : ''}
+Write in ${NAMES[me.locale] ?? 'English'}. Reply with JSON only: {"overview":"","points":[{"point":"","detail":"","extra":""}]}. In JSON strings, write each LaTeX backslash as a double backslash.`,
+        messages: [{ role: 'user', content: `Title: ${mat.title}\nSubject: ${mat.subject}\n\nMaterial:\n"""\n${mat.text.slice(0, 12000)}\n"""` }],
+      });
+      const g = Guide.parse(extractJson(text));
+      return { title: mat.title, subject: mat.subject, overview: g.overview, points: g.points };
+    } catch (e: any) {
+      if (e?.name === 'Error' && e.reason) throw e; // no provider answered: asking again will not help
+      last = e;
+    }
+  }
+  console.error('[guide]', last);
+  throw new AppError(502, 'bad_quiz');
+}
 export async function getQuiz(me: Me, id: string) {
   const z = await one('SELECT id,subject,topic,level,questions,answers,score,created_at FROM quizzes WHERE id=$1 AND user_id=$2', [id, me.id]);
   if (!z) throw new AppError(404, 'not_found');

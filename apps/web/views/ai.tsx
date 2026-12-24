@@ -60,25 +60,37 @@ export function Learn() {
 function StudyDialog({ mat, level, onClose }: { mat: any; level: string; onClose(): void }) {
   const { t, fail } = useApp();
   const router = useRouter();
-  const [mode, setMode] = useState<'points' | 'detailed'>('detailed');
+  const [mode, setMode] = useState<'guide' | 'detailed' | 'points'>('guide');
   const [withTest, setWithTest] = useState(false), [busy, setBusy] = useState(false);
   const [sum, setSum] = useState<null | { points: { point: string; detail?: string }[] }>(null);
+  const [guide, setGuide] = useState<null | { overview: string; points: { point: string; detail: string; extra?: string }[] }>(null);
   const [quizId, setQuizId] = useState<string | null>(null);
   const go = async () => {
     setBusy(true);
     try {
-      const s = await api<any>('POST', '/learn/summary', { material_id: mat.id, mode });
-      const qid = withTest ? (await api<Quiz>('POST', '/learn/quizzes', { subject: mat.subject, topic: mat.title, level, material_id: mat.id })).id : null;
-      setSum(s); setQuizId(qid);
+      if (mode === 'guide') setGuide(await api<any>('POST', '/learn/guide', { material_id: mat.id }));
+      else setSum(await api<any>('POST', '/learn/summary', { material_id: mat.id, mode }));
+      setQuizId(withTest ? (await api<Quiz>('POST', '/learn/quizzes', { subject: mat.subject, topic: mat.title, level, material_id: mat.id })).id : null);
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
+  const test = quizId && <button className="btn main" style={{ justifySelf: 'start' }} onClick={() => { onClose(); router.push(`/learn?quiz=${quizId}`); }}>{t('open_test')}</button>;
   return <Dialog title={mat.title} onClose={onClose}>
-    {sum ? <div className="stack">
+    {guide ? <div className="stack">
+      <h3 style={{ margin: 0 }}>{t('study_guide')}</h3>
+      <p className="small mute" style={{ margin: 0 }}>📘 {t('guide_note')}</p>
+      {guide.overview && <Markdown text={guide.overview} />}
+      <ol className="stack" style={{ paddingInlineStart: '1.2rem', gap: '1rem' }}>{guide.points.map((pt, i) => <li key={i} className="stack" style={{ gap: '.45rem' }}>
+        <Markdown text={`**${pt.point}**\n\n${pt.detail}`} />
+        {pt.extra && <div className="guide-extra"><span className="guide-tag">✨ {t('ai_expanded')}</span><Markdown text={pt.extra} /></div>}
+      </li>)}</ol>
+      {test}
+    </div> : sum ? <div className="stack">
       <h3 style={{ margin: 0 }}>{t('key_points')}</h3>
       <ol className="stack" style={{ paddingInlineStart: '1.2rem', gap: '.7rem' }}>{sum.points.map((pt, i) => <li key={i}><Markdown text={pt.detail ? `**${pt.point}**\n\n${pt.detail}` : `**${pt.point}**`} /></li>)}</ol>
-      {quizId && <button className="btn main" style={{ justifySelf: 'start' }} onClick={() => { onClose(); router.push(`/learn?quiz=${quizId}`); }}>{t('open_test')}</button>}
+      {test}
     </div> : <div className="stack">
       <p>{t('study_q')}</p>
+      <label className="check"><input type="radio" name="study_mode" checked={mode === 'guide'} onChange={() => setMode('guide')} /><span>{t('study_guide_opt')}</span></label>
       <label className="check"><input type="radio" name="study_mode" checked={mode === 'detailed'} onChange={() => setMode('detailed')} /><span>{t('summary_detailed')}</span></label>
       <label className="check"><input type="radio" name="study_mode" checked={mode === 'points'} onChange={() => setMode('points')} /><span>{t('summary_points')}</span></label>
       <label className="check"><input type="checkbox" checked={withTest} onChange={(e) => setWithTest(e.target.checked)} /><span>{t('also_test')}</span></label>
