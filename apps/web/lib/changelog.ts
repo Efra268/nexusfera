@@ -5,6 +5,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Estudia a tu manera y cambia de idioma sin errores', 'Study your way, and switch language without errors', 'Étudie à ta façon et change de langue sans erreur'],
+    items: [
+      ['Al subir un documento, apuntes o diapositivas, ahora eliges cómo estudiarlos: solo los puntos clave, o los puntos clave con su explicación, y si quieres además un test.', 'When you upload a document, notes or slides, you now choose how to study: just the key points, or the key points with an explanation — and whether to also get a test.', 'En important un document, des notes ou des diapositives, tu choisis comment étudier : seulement les points clés, ou les points clés avec explication — et si tu veux aussi un test.'],
+      ['Corregido: cambiar el idioma a portugués, italiano, alemán, ruso o árabe ya no da un error al guardar.', 'Fixed: switching the language to Portuguese, Italian, German, Russian or Arabic no longer fails when saving.', 'Corrigé : passer en portugais, italien, allemand, russe ou arabe ne provoque plus d’erreur à l’enregistrement.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Tú decides quién ve tu perfil', 'You decide who sees your profile', 'Tu décides qui voit ton profil'],
     items: [
       ['Cuentas privadas: si la activas en Ajustes, solo tus seguidores aprobados ven lo que publicas y tú aceptas quién te sigue.', 'Private accounts: turn it on in Settings and only your approved followers see your posts — you approve who follows you.', 'Comptes privés : active-le dans Réglages et seuls tes abonnés approuvés voient tes publications — tu valides qui te suit.'],

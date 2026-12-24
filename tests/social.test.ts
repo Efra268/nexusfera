@@ -126,6 +126,11 @@ describe('recommendations', () => {
 });
 
 describe('account privacy, list visibility and best friends', () => {
+  it('saves any of the eight interface languages', async () => {
+    const a = await person();
+    for (const l of ['ru', 'ar', 'de', 'pt', 'it', 'en', 'es'] as const) await a.ok('PATCH', '/me', { locale: l });
+    expect((await a.ok('GET', '/me')).me.locale).toBe('es');
+  });
   it('private accounts approve followers and hide posts until then', async () => {
     const [a, b] = [await person(), await person()];
     await a.ok('PATCH', '/me', { private: true });

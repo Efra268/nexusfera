@@ -9,7 +9,7 @@ import { materialText } from './materials';
 export const Quiz = z.object({ questions: z.array(z.object({
   question: z.string().min(1).max(1000), options: z.array(z.string().min(1).max(400)).length(4), answer: z.number().int().min(0).max(3), explanation: z.string().min(1).max(1500),
 })).min(3).max(10) });
-const NAMES: Record<string, string> = { es: 'Spanish', en: 'English', fr: 'French' };
+const NAMES: Record<string, string> = { es: 'Spanish', en: 'English', fr: 'French', pt: 'Portuguese', it: 'Italian', de: 'German', ru: 'Russian', ar: 'Arabic' };
 
 export async function createQuiz(me: Me, i: { subject: string; topic: string; level: string; materialId?: string }) {
   const mat = i.materialId ? await materialText(me, i.materialId) : null; // validates ownership before spending AI
@@ -33,6 +33,36 @@ Reply with JSON only: {"questions":[{"question":"","options":["","","",""],"answ
     }
   }
   console.error('[quiz]', last);
+  throw new AppError(502, 'bad_quiz');
+}
+
+export const Summary = z.object({ points: z.array(z.object({
+  point: z.string().min(1).max(400), detail: z.string().max(2000).optional(),
+})).min(1).max(40) });
+/** Pulls the key points out of an uploaded material: just the points ('points'), or each point with an explanation ('detailed'). */
+export async function summarize(me: Me, i: { materialId: string; mode: 'points' | 'detailed' }) {
+  const mat = await materialText(me, i.materialId); // validates ownership before spending AI
+  if (!mat.text.trim()) throw new AppError(422, 'empty_material');
+  await spendAi(me);
+  const detailed = i.mode === 'detailed';
+  let last: unknown;
+  for (let n = 0; n < 2; n++) {
+    try {
+      const { text } = await askAi({
+        tier: 'deep', purpose: 'summary', userId: me.id,
+        system: `You pull out the most important points of a study material, using ONLY the facts in it — never add outside knowledge. Order the points as a student would study them. Use $...$ for maths. ${me.age < 18 ? 'The student is a minor: age-appropriate content only.' : ''}
+${detailed ? 'For each key point give a clear, self-contained explanation a student can learn from in "detail".' : 'Give only the key points, each a short, complete idea; leave "detail" out.'}
+Write in ${NAMES[me.locale] ?? 'English'}. Reply with JSON only: {"points":[{"point":""${detailed ? ',"detail":""' : ''}}]}. In JSON strings, write each LaTeX backslash as a double backslash.`,
+        messages: [{ role: 'user', content: `Title: ${mat.title}\nSubject: ${mat.subject}\n\nMaterial:\n"""\n${mat.text.slice(0, 12000)}\n"""` }],
+      });
+      const s = Summary.parse(extractJson(text));
+      return { title: mat.title, subject: mat.subject, mode: i.mode, points: detailed ? s.points : s.points.map((p) => ({ point: p.point })) };
+    } catch (e: any) {
+      if (e?.name === 'Error' && e.reason) throw e; // no provider answered: asking again will not help
+      last = e;
+    }
+  }
+  console.error('[summary]', last);
   throw new AppError(502, 'bad_quiz');
 }
 export async function getQuiz(me: Me, id: string) {
