@@ -155,3 +155,5 @@ dialog { margin: auto; width: min(32rem, calc(100vw - 2rem)); max-height: calc(1
 .rail nav a[aria-current=page] { background: color-mix(in srgb, var(--accent) 16%, var(--well)); box-shadow: inset 3px 0 0 var(--accent); }
 .brand span, .land h1 { background-size: 220% auto; animation: shimmer 9s linear infinite; }
 @keyframes shimmer { to { background-position: 220% center; } }
+.newsbar { display: flex; align-items: center; gap: .6rem; margin: var(--s3) var(--s4) 0; padding: .55rem .5rem .55rem .9rem; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, var(--well)); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); font-size: .92rem; }
+.newsbar > svg:first-child { color: var(--accent); flex: none; } .newsbar a { color: inherit; text-decoration: none; } .newsbar a:hover { text-decoration: underline; } .newsbar .icon { width: 2rem; height: 2rem; }

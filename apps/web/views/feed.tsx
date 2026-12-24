@@ -1,5 +1,5 @@
 'use client';
-import { SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Prefs } from '@nexusfera/modules/social-network/feed';
 import type { Post } from '@nexusfera/modules/social-network/posts';
@@ -10,6 +10,7 @@ import type { Verified } from '@nexusfera/modules/verification/verification';
 import { ReportDialog } from '@/components/Report';
 import { PostView } from '@/components/Post';
 import { Avatar, Dialog, Empty, Load, RichText, TopicOrb } from '@/components/ui';
+import { CHANGELOG, latestUpdate } from '@/lib/changelog';
 import { ago, api, useApi, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
@@ -17,6 +18,20 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 const MODES: [string, Key][] = [['for-you', 'for_you'], ['following', 'following'], ['latest', 't_general'], ['discover', 'discover']];
+/** A dismissible banner at the top of Home announcing the newest update, so people notice it. */
+function UpdateBanner() {
+  const { t, locale } = useApp();
+  const [show, setShow] = useState(false);
+  useEffect(() => { try { setShow(localStorage.getItem('nx-seen-news') !== latestUpdate); } catch { /* private mode */ } }, []);
+  if (!show) return null;
+  const u = CHANGELOG[0]; const i = locale === 'es' ? 0 : locale === 'en' ? 1 : 2;
+  const seen = () => { try { localStorage.setItem('nx-seen-news', latestUpdate); window.dispatchEvent(new Event('nx-news-seen')); } catch { /* private mode */ } setShow(false); };
+  return <div className="newsbar">
+    <Sparkles size={18} aria-hidden />
+    <Link href="/novedades" className="grow" onClick={seen}><strong>{t('whats_new')}: </strong>{u.title[i]}</Link>
+    <button className="icon" aria-label={t('close')} onClick={seen}><X size={18} /></button>
+  </div>;
+}
 export function Home() {
   const { t, fail } = useApp();
   const [mode, setMode] = useState('for-you'), [topic, setTopic] = useState(''), [tune, setTune] = useState(false), [more, setMore] = useState(false);
@@ -27,6 +42,7 @@ export function Home() {
   const next = async () => { setMore(true); try { const r = await api('GET', `${path}&cursor=${encodeURIComponent(q.data!.next!)}`); q.set((d) => { const have = new Set(d!.posts.map((p) => p.id)); return { posts: [...d!.posts, ...r.posts.filter((p: Post) => !have.has(p.id))], next: r.next }; }); } catch (e) { fail(e); } finally { setMore(false); } };
   return <>
     <div className="top"><h1>{t('home')}</h1><button className="icon" aria-label={t('tune')} title={t('tune')} onClick={() => setTune(true)}><SlidersHorizontal size={21} /></button></div>
+    <UpdateBanner />
     <Composer topic={mode === 'latest' ? topic : ''} onPost={(p) => set((x) => [p, ...x])} />
     <div className="tabs" role="tablist">{MODES.map(([m, k]) => <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); localStorage.setItem('nx-feed', m); }}>{t(k)}</button>)}</div>
     {mode === 'latest' && <div className="topics" role="group" aria-label={t('topic')}>{TOPICS.map((x, i) => { const v = i ? x : ''; return <button key={x} className="chip" aria-pressed={topic === v} onClick={() => setTopic(v)}><TopicOrb topic={x} />{t(`t_${x}`)}</button>; })}</div>}
