@@ -2,6 +2,8 @@
 type Events = {
   'post.created': { postId: string; text: string };
   'content.flagged': { kind: 'post' | 'comment' | 'message'; id: string; userId: string; text: string; flags: string[]; priority: number };
+  'community.saved': { id: string; text: string };
+  'material.saved': { id: string; text: string };
 };
 /** Work the person does not wait for. Hosts that freeze between requests replace `run` to keep it alive. */
 export const background = { run: (_work: Promise<unknown>): void => {} };

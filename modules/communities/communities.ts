@@ -1,7 +1,15 @@
-import { one, q, tx } from '@nexusfera/database/client';
+import { one, q, toVector, tx } from '@nexusfera/database/client';
 import { AppError, rateLimit } from '@nexusfera/security/guard';
+import { emit, on } from '@nexusfera/core/event-system/bus';
+import { embed } from '@nexusfera/integrations/embeddings';
 import type { Me } from '../auth/auth';
 import { notify } from '../social-network/notifications';
+
+// Keep each community searchable by meaning, like posts. Runs after creation, never blocks it.
+on('community.saved', async ({ id, text }) => {
+  const e = await embed(text);
+  await q('UPDATE communities SET embedding=$2::vector, embedding_model=$3 WHERE id=$1', [id, toVector(e.vector), e.model]);
+});
 
 const COLUMNS = `c.id,c.slug,c.name,c.description,c.topic,c.is_private,
   (SELECT count(*)::int FROM community_members m WHERE m.community_id=c.id AND m.role<>'pending') AS members,
@@ -19,11 +27,13 @@ export async function createCommunity(me: Me, i: { name: string; description: st
   for (let n = 0; n < 6; n++) {
     const slug = n || base.length < 3 ? `${base}-${Math.random().toString(36).slice(2, 6)}` : base;
     try {
-      return await tx(async (t) => {
-        const [c] = await t('INSERT INTO communities(slug,name,description,topic,is_private,created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,slug', [slug, i.name, i.description, i.topic, i.isPrivate, me.id]);
-        await t(`INSERT INTO community_members(community_id,user_id,role) VALUES ($1,$2,'owner')`, [c.id, me.id]);
-        return c.slug as string;
+      const c = await tx(async (t) => {
+        const [row] = await t('INSERT INTO communities(slug,name,description,topic,is_private,created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,slug', [slug, i.name, i.description, i.topic, i.isPrivate, me.id]);
+        await t(`INSERT INTO community_members(community_id,user_id,role) VALUES ($1,$2,'owner')`, [row.id, me.id]);
+        return row as { id: string; slug: string };
       });
+      await emit('community.saved', { id: c.id, text: `${i.name} ${i.description} ${i.topic}` });
+      return c.slug;
     } catch (e: any) { if (e.code !== '23505') throw e; }
   }
   throw new AppError(409, 'name_taken');

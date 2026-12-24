@@ -17,6 +17,7 @@ import * as com from '../communities/communities';
 import * as edu from '../education/education';
 import * as materials from '../education/materials';
 import * as flash from '../education/flashcards';
+import { embed } from '@nexusfera/integrations/embeddings';
 import * as msg from '../messaging/messaging';
 import * as push from '../notifications/push';
 import { LIMITS, PART, saveMedia, savePart, serveMedia } from '../multimedia/media';
@@ -89,7 +90,7 @@ route('GET /feed/preferences', 'user', 'Recommendation settings', null, (c) => f
 route('PUT /feed/preferences', 'user', 'Change recommendation settings', z.object({ personalized: z.boolean(), diversity: pct, freshness: pct, learning: pct, muted_topics: z.array(topic).max(15) }), (c) => feed.setPrefs(c.me.id, c.body));
 route('POST /feed/signals', 'user', 'Reading activity used to rank the feed', z.object({ items: z.array(z.object({ id, ms: z.number().int().min(0).max(3_600_000) })).max(100) }), (c) => feed.recordSignals(c.me.id, c.body.items));
 route('GET /sidebar', 'user', 'Trending tags and people to follow', null, async (c) => ({ trending: await feed.trending(c.me.id), people: await people.suggestions(c.me) }));
-route('GET /search', 'user', 'Search posts, people and communities. q', null, async (c) => { const t = (c.query.get('q') ?? '').trim().slice(0, 100); return t.length < 2 ? { posts: [], people: [], communities: [] } : feed.search(c.me.id, t); });
+route('GET /search', 'user', 'Search posts, people and communities. q', null, async (c) => { const t = (c.query.get('q') ?? '').trim().slice(0, 100); return t.length < 2 ? { posts: [], people: [], communities: [] } : feed.search(c.me.id, t, await embed(t)); });
 route('GET /tags/:tag', 'user', 'Posts with a hashtag', null, (c) => feed.postsByTag(c.me.id, c.p.tag.toLowerCase()));
 route('GET /saved', 'user', 'Saved posts', null, (c) => feed.savedPosts(c.me.id));
 route('GET /videos', 'user', 'Posts with video', null, (c) => feed.videoPosts(c.me.id));
@@ -179,6 +180,7 @@ route('POST /learn/quizzes', 'user', 'Generate exercises. material_id: study fro
 route('POST /learn/summary', 'user', 'Key points of an uploaded material. mode=points|detailed', z.object({ material_id: id, mode: z.enum(['points', 'detailed']) }), (c) => edu.summarize(c.me, { materialId: c.body.material_id, mode: c.body.mode }));
 route('POST /learn/guide', 'user', 'Study guide from an uploaded material: faithful to the notes, expanded by NexusIA', z.object({ material_id: id }), (c) => edu.studyGuide(c.me, { materialId: c.body.material_id }));
 route('GET /learn/materials', 'user', 'My uploaded study materials', null, (c) => materials.listMaterials(c.me));
+route('GET /learn/materials/search', 'user', 'Search my study materials by keyword or meaning. q', null, async (c) => { const t = (c.query.get('q') ?? '').trim().slice(0, 100); return t.length < 2 ? [] : materials.searchMaterials(c.me, t); });
 route('POST /learn/materials', 'user', 'Upload notes or a PDF to study from (raw body); subject and title in the query', null, async (c) => materials.saveMaterial(c.me, await rawBody(c.req, materials.MAX_MATERIAL), line(60, 2).parse(c.query.get('subject')), line(120, 1).parse(c.query.get('title'))));
 route('DELETE /learn/materials/:id', 'user', 'Delete a study material', null, (c) => materials.deleteMaterial(c.me, c.p.id));
 route('GET /learn/quizzes/:id', 'user', 'Open exercises', null, (c) => edu.getQuiz(c.me, c.p.id));

@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Buscador más inteligente', 'Smarter search', 'Recherche plus intelligente'],
+    items: [
+      ['La búsqueda de comunidades ahora entiende el significado, no solo las palabras exactas.', 'Community search now understands meaning, not just exact words.', 'La recherche de communautés comprend désormais le sens, pas seulement les mots exacts.'],
+      ['Nuevo buscador dentro de tus materiales de estudio en Aprender.', 'New search inside your study materials in Learn.', 'Nouvelle recherche dans vos supports d’étude dans Apprendre.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Tarjetas de repaso', 'Review flashcards', 'Cartes de révision'],
     items: [
       ['Convierte tus apuntes y PDF en mazos de tarjetas: NexusIA crea las preguntas por ti.', 'Turn your notes and PDFs into decks of cards: NexusIA writes the questions for you.', 'Transformez vos notes et PDF en paquets de cartes : NexusIA rédige les questions.'],

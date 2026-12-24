@@ -1,6 +1,14 @@
-import { one, q } from '@nexusfera/database/client';
+import { one, q, toVector } from '@nexusfera/database/client';
 import { AppError, rateLimit } from '@nexusfera/security/guard';
+import { emit, on } from '@nexusfera/core/event-system/bus';
+import { embed } from '@nexusfera/integrations/embeddings';
 import type { Me } from '../auth/auth';
+
+// Index a material by meaning after upload, so search finds it even by a synonym.
+on('material.saved', async ({ id, text }) => {
+  const e = await embed(text);
+  await q('UPDATE materials SET embedding=$2::vector, embedding_model=$3 WHERE id=$1', [id, toVector(e.vector), e.model]);
+});
 
 export const MAX_MATERIAL = (Number(process.env.AI_MAX_UPLOAD_MB) || 50) * 1024 * 1024; // max per study file; cap bills via AI_MAX_UPLOAD_MB
 const MAX_CHARS = 60_000; // how much extracted text we keep per material
@@ -51,14 +59,34 @@ export async function saveMaterial(me: Me, bytes: Uint8Array, subject: string, t
   catch (e) { if (e instanceof AppError) throw e; throw new AppError(422, 'bad_material'); }
   if (text.length < 20) throw new AppError(422, 'empty_material'); // scanned images carry no text
   text = text.slice(0, MAX_CHARS);
-  return one(
+  const m = await one(
     'INSERT INTO materials(user_id,subject,title,text,chars) VALUES ($1,$2,$3,$4,$5) RETURNING id,subject,title,chars,created_at',
     [me.id, subject, title, text, text.length],
   );
+  await emit('material.saved', { id: (m as { id: string }).id, text: `${title} ${subject} ${text.slice(0, 4000)}` });
+  return m;
 }
 
 export const listMaterials = (me: Me) =>
   q('SELECT id,subject,title,chars,created_at FROM materials WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [me.id]);
+
+/** Hybrid search over the user's own materials: keyword (tsvector) blended with meaning (embedding). */
+export async function searchMaterials(me: Me, text: string) {
+  const e = await embed(text);
+  const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+  return q(
+    `SELECT id, subject, title FROM (
+       SELECT id, subject, title,
+         (CASE WHEN embedding_model=$5 THEN 1-(embedding <=> $4::vector) ELSE 0 END) AS sim,
+         ts_rank(to_tsvector('simple', title || ' ' || subject || ' ' || text), plainto_tsquery('simple', $2)) AS lex
+       FROM materials WHERE user_id=$1 AND (
+         to_tsvector('simple', title || ' ' || subject || ' ' || text) @@ plainto_tsquery('simple', $2)
+         OR title ILIKE $3 OR subject ILIKE $3 OR text ILIKE $3
+         OR (embedding_model=$5 AND (embedding <=> $4::vector) < 0.55))
+     ) s ORDER BY sim*0.6 + LEAST(lex,1)*0.4 DESC, title LIMIT 20`,
+    [me.id, text, like, toVector(e.vector), e.model],
+  );
+}
 
 /** The full text, only to its owner. Used to build exercises from the material. */
 export async function materialText(me: Me, id: string) {

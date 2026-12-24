@@ -36,7 +36,11 @@ export function Learn() {
   const mats = useApi<any[]>(id ? null : '/learn/materials');
   const matFile = useRef<HTMLInputElement>(null);
   const [study, setStudy] = useState<any>(null);
+  const [mq, setMq] = useState('');
+  const searching = mq.trim().length >= 2;
+  const found = useApi<any[]>(searching ? `/learn/materials/search?q=${encodeURIComponent(mq.trim())}` : null);
   if (id) return <QuizView id={id} />;
+  const matList = searching ? (found.data ?? []) : (mats.data ?? []);
   return <><div className="top"><h1>{t('learn_title')}</h1><Link className="btn slim" href="/cards"><GraduationCap size={16} />{t('cards_link')}</Link></div>
     <form className="pad stack" style={{ paddingTop: 0 }} onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { router.push(`/learn?quiz=${(await api<Quiz>('POST', '/learn/quizzes', f)).id}`); } catch (x) { fail(x); } finally { setBusy(false); } }}>
       <label className="field">{t('learn_topic')}<input required minLength={2} maxLength={200} placeholder={t('learn_topic_ph')} value={f.topic} onChange={(e) => set({ ...f, topic: e.target.value })} /></label>
@@ -50,7 +54,8 @@ export function Learn() {
         <button type="button" className="btn slim" disabled={busy} onClick={() => matFile.current?.click()}><Plus size={16} />{t('upload_material')}</button>
       </div>
       <p className="note">{t('materials_help')}</p>
-      {mats.data?.length ? <ul className="items">{mats.data.map((m) => <li key={m.id}><div className="row grow" style={{ gap: '.5rem', alignItems: 'center' }}><TopicOrb topic={m.subject} /><span className="grow">{m.title}<br /><span className="small mute">{m.subject}</span></span>{ai && <button type="button" className="btn slim" disabled={busy} onClick={() => setStudy(m)}>{t('study_this')}</button>}<button type="button" className="icon" aria-label={t('del_material')} title={t('del_material')} onClick={async () => { try { await api('DELETE', `/learn/materials/${m.id}`); await mats.load(); } catch (err) { fail(err); } }}><Trash2 size={18} /></button></div></li>)}</ul> : <p className="mute">{t('no_materials')}</p>}
+      {(mats.data?.length ?? 0) > 3 && <input type="search" placeholder={t('search_materials')} value={mq} maxLength={100} onChange={(e) => setMq(e.target.value)} />}
+      {matList.length ? <ul className="items">{matList.map((m) => <li key={m.id}><div className="row grow" style={{ gap: '.5rem', alignItems: 'center' }}><TopicOrb topic={m.subject} /><span className="grow">{m.title}<br /><span className="small mute">{m.subject}</span></span>{ai && <button type="button" className="btn slim" disabled={busy} onClick={() => setStudy(m)}>{t('study_this')}</button>}<button type="button" className="icon" aria-label={t('del_material')} title={t('del_material')} onClick={async () => { try { await api('DELETE', `/learn/materials/${m.id}`); await mats.load(); if (searching) await found.load(); } catch (err) { fail(err); } }}><Trash2 size={18} /></button></div></li>)}</ul> : <p className="mute">{searching ? t('no_results') : t('no_materials')}</p>}
     </section>
     <Load q={q}>{(d) => <><section className="pad rule stack"><div className="row"><h2 className="grow">{t('progress')}</h2>{d.streak > 0 && <span><strong>{d.streak}</strong> {t('streak')}</span>}</div>
       {d.subjects.length ? d.subjects.map((s) => <div key={s.subject}><div className="row small"><TopicOrb topic={s.subject} /><strong className="grow">{known(s.subject) ? t(`t_${s.subject}` as Key) : s.subject}</strong><span className="mute">{t('average')} {s.average}%</span></div><div className="meter" style={{ '--c': topicColor(s.subject), marginTop: '.4rem' } as any}><i style={{ width: `${s.average}%` }} /></div></div>) : <p className="mute">{t('no_progress')}</p>}</section>

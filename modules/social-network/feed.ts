@@ -110,13 +110,23 @@ export const postsByCommunity = (v: string, community: string) => ids(v, 'p.comm
 export const postsByTag = (v: string, tag: string) => ids(v, '$2=ANY(p.tags)', [tag]);
 export const savedPosts = (v: string) => ids(v, 'bk.user_id=$1', [], 'bk.created_at DESC', 'JOIN bookmarks bk ON bk.post_id=p.id');
 export const videoPosts = (v: string) => ids(v, `EXISTS (SELECT 1 FROM post_media pm JOIN media m ON m.id=pm.media_id WHERE pm.post_id=p.id AND m.kind='video')`, []);
-export async function search(viewer: string, text: string) {
+export async function search(viewer: string, text: string, emb?: { vector: number[]; model: string }) {
   const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+  const vec = emb ? toVector(emb.vector) : null;
   const [posts, people, communities] = await Promise.all([
     ids(viewer, `(to_tsvector('simple',p.body) @@ plainto_tsquery('simple',$2) OR p.body ILIKE $3)`, [text, like]),
     q(`SELECT p.user_id AS id,p.handle,p.name,p.bio,p.avatar_id,p.verified FROM profiles p JOIN users u ON u.id=p.user_id WHERE u.status='active' AND (p.handle ILIKE $2 OR p.name ILIKE $2)
        AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id=p.user_id AND b.blocked_id=$1) ORDER BY p.handle LIMIT 20`, [viewer, like]),
-    q('SELECT slug,name,description FROM communities WHERE NOT is_private AND (name ILIKE $1 OR description ILIKE $1) LIMIT 20', [like]),
+    // Hybrid: keyword match (tsvector) blended with meaning (embedding) when a query vector is available.
+    q(`SELECT slug,name,description FROM (
+         SELECT slug,name,description,
+           (CASE WHEN $2::text IS NOT NULL AND embedding_model=$3 THEN 1-(embedding <=> $2::vector) ELSE 0 END) AS sim,
+           ts_rank(to_tsvector('simple',name||' '||description), plainto_tsquery('simple',$4)) AS lex
+         FROM communities WHERE NOT is_private AND (
+           to_tsvector('simple',name||' '||description) @@ plainto_tsquery('simple',$4)
+           OR name ILIKE $1 OR description ILIKE $1
+           OR ($2::text IS NOT NULL AND embedding_model=$3 AND (embedding <=> $2::vector) < 0.55))
+       ) s ORDER BY sim*0.6 + LEAST(lex,1)*0.4 DESC LIMIT 20`, [like, vec, emb?.model ?? null, text]),
   ]);
   return { posts, people, communities };
 }
