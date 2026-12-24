@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Post } from '@nexusfera/modules/social-network/posts';
+import { REGIONS } from '@nexusfera/core/countries';
 import { Composer } from '@/components/Composer';
 import { PostList } from '@/components/PostList';
 import { REACTIONS } from '@/components/Post';
@@ -163,14 +164,14 @@ const CATS: [string, Key][] = [['', 'all'], ['world', 'world'], ['politics', 'po
 export function News() {
   const { t, locale, me } = useApp();
   const nexus = useNexus();
-  const [lang, setLang] = useState<string>(locale), [cat, setCat] = useState(''), [national, setNational] = useState(false), [cmp, setCmp] = useState<any>(null);
-  const path = national ? '/news?national=1' : `/news?lang=${lang}&category=${cat}`;
+  const [lang, setLang] = useState<string>(locale), [cat, setCat] = useState(''), [national, setNational] = useState(false), [region, setRegion] = useState(''), [cmp, setCmp] = useState<any>(null);
+  const path = region ? `/news?region=${region}` : national ? '/news?national=1' : `/news?lang=${lang}&category=${cat}`;
   const q = useApi<{ articles: any[]; updated_at: string | null }>(path), [next, setNext] = useState<any>(null);
   useEffect(() => setNext(null), [path]);
   const have = q.data?.articles, look = useCallback(async () => { if (!have) return; try { const d = await api('GET', path); const ids = new Set(have.map((a) => a.id)), n = d.articles.filter((a: any) => !ids.has(a.id)).length; if (n) setNext({ ...d, n }); else q.set(d); } catch { /* the next look tries again */ } }, [path, have]);
   usePolling(look, 180_000);
-  return <><div className="top"><h1>{t('news')}</h1><select style={{ width: 'auto' }} aria-label={t('language')} value={lang} onChange={(e) => setLang(e.target.value)}><option value="es">Español</option><option value="en">English</option><option value="fr">Français</option><option value="all">{t('all')}</option></select></div>
-    <div className="tabs" role="tablist"><button role="tab" aria-selected={national} onClick={() => setNational(true)}>{t('national')}</button>{CATS.map(([c, k]) => <button key={c} role="tab" aria-selected={!national && cat === c} onClick={() => { setNational(false); setCat(c); }}>{t(k)}</button>)}</div>
+  return <><div className="top"><h1>{t('news')}</h1><div className="row" style={{ gap: '.5rem' }}><select style={{ width: 'auto' }} aria-label={t('regions')} value={region} onChange={(e) => { setRegion(e.target.value); if (e.target.value) setNational(false); }}><option value="">{t('regions')}</option>{REGIONS.map((r) => <option key={r} value={r}>{t(`r_${r}` as any)}</option>)}</select><select style={{ width: 'auto' }} aria-label={t('language')} value={lang} onChange={(e) => setLang(e.target.value)}><option value="es">Español</option><option value="en">English</option><option value="fr">Français</option><option value="all">{t('all')}</option></select></div></div>
+    <div className="tabs" role="tablist"><button role="tab" aria-selected={national} onClick={() => { setRegion(''); setNational(true); }}>{t('national')}</button>{CATS.map(([c, k]) => <button key={c} role="tab" aria-selected={!national && !region && cat === c} onClick={() => { setRegion(''); setNational(false); setCat(c); }}>{t(k)}</button>)}</div>
     {next && <div className="fresh"><button className="btn main" onClick={() => { q.set(next); setNext(null); scrollTo({ top: 0, behavior: 'smooth' }); }}>{t('news_new', { n: next.n })}</button></div>}
     <p className="pad small mute" style={{ paddingBottom: 0 }}>{q.data?.updated_at && `${t('news_updated', { d: ago(q.data.updated_at, locale) })} `}{t('news_note')}</p>
     <Load q={q}>{({ articles: d }) => d.length ? d.map((a) => <article key={a.id} className="story" lang={a.lang}><p className="small mute"><strong>{a.source}</strong>, <time dateTime={a.published_at}>{ago(a.published_at, locale)}</time>{a.is_opinion && <> <span className="chip" style={{ padding: '0 .5rem', fontSize: '.78rem' }}>{t('opinion')}</span></>}</p><h2><a href={a.url} target="_blank" rel="noopener noreferrer">{a.title}</a></h2><p className="mute">{a.summary}</p>

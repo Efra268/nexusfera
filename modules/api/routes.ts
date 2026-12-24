@@ -16,7 +16,7 @@ import * as materials from '../education/materials';
 import * as msg from '../messaging/messaging';
 import { LIMITS, PART, saveMedia, savePart, serveMedia } from '../multimedia/media';
 import * as news from '../news/news';
-import { isCountry } from '@nexusfera/core/countries';
+import { isCountry, isRegion } from '@nexusfera/core/countries';
 import * as safety from '../safety/safety';
 import * as feed from '../social-network/feed';
 import { badges, listNotifications } from '../social-network/notifications';
@@ -148,7 +148,7 @@ route('POST /learn/materials', 'user', 'Upload notes or a PDF to study from (raw
 route('DELETE /learn/materials/:id', 'user', 'Delete a study material', null, (c) => materials.deleteMaterial(c.me, c.p.id));
 route('GET /learn/quizzes/:id', 'user', 'Open exercises', null, (c) => edu.getQuiz(c.me, c.p.id));
 route('POST /learn/quizzes/:id', 'user', 'Submit answers and get the correction', z.object({ answers: z.array(z.number().int().min(0).max(3)).max(10) }), (c) => edu.submitQuiz(c.me, c.p.id, c.body.answers));
-route('GET /news', 'user', 'Headlines and when they were last updated. lang, category, national', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category')), c.query.get('national') ? (c.me.country || '') : null));
+route('GET /news', 'user', 'Headlines and when they were last updated. lang, category, national, region', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category')), c.query.get('national') ? (c.me.country || '') : null, isRegion(c.query.get('region') ?? '') ? c.query.get('region')! : null));
 // Public, so a free external scheduler (e.g. cron-job.org) can keep news fresh even when nobody is online. Safe to call often: the 15-minute lock does the rest.
 route('GET /cron/refresh', 'public', 'Refresh news and run daily upkeep; for an external scheduler', null, async () => { const added = await news.refreshIfStale().catch(() => 0); background.run(maintainSometimes()); return { ok: true, added }; });
 route('GET /news/:id/compare', 'user', 'Similar articles from other publishers', null, (c) => news.compare(c.p.id));

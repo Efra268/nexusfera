@@ -1,9 +1,12 @@
 import { XMLParser } from 'fast-xml-parser';
+import { REGION_OF } from '@nexusfera/core/countries';
 
 /** Reads the publishers' feeds. It knows nothing about the database, so a scheduled job can run it on its own. */
 export const CATEGORIES = ['world', 'politics', 'science', 'technology', 'economy', 'culture', 'sports', 'national'] as const;
-// country: ISO-3166 alpha-2 of the publisher's country, set only on national ('national' category) sources.
-type Source = { name: string; url: string; lang: 'es' | 'en' | 'fr'; category: (typeof CATEGORIES)[number]; country?: string };
+// country: ISO-3166 alpha-2 of the publisher's country, set on national ('national' category) sources.
+// region: world region, set directly on pan-regional sources; otherwise derived from country.
+// lang: ISO 639-1; the app UI filters only es/en/fr, national/regional articles bypass that filter.
+type Source = { name: string; url: string; lang: string; category: (typeof CATEGORIES)[number]; country?: string; region?: string };
 // Public RSS feeds. We store headline, short summary and link, and always send the reader to the publisher.
 export const SOURCES: Source[] = [
   { name: 'Noticias ONU', url: 'https://news.un.org/feed/subscribe/es/news/all/rss.xml', lang: 'es', category: 'world' },
@@ -72,6 +75,33 @@ export const SOURCES: Source[] = [
   { name: 'El Tiempo', url: 'https://www.eltiempo.com/rss/colombia.xml', lang: 'es', category: 'national', country: 'CO' },
   { name: 'The Guardian', url: 'https://www.theguardian.com/uk-news/rss', lang: 'en', category: 'national', country: 'GB' },
   { name: 'Le Monde', url: 'https://www.lemonde.fr/rss/une.xml', lang: 'fr', category: 'national', country: 'FR' },
+  // More Hispanoamérica
+  { name: 'RPP', url: 'https://rpp.pe/feed', lang: 'es', category: 'national', country: 'PE' },
+  { name: 'La Tercera', url: 'https://www.latercera.com/arcio/rss/', lang: 'es', category: 'national', country: 'CL' },
+  { name: 'Prensa Libre', url: 'https://www.prensalibre.com/feed/', lang: 'es', category: 'national', country: 'GT' },
+  { name: 'Diario Libre', url: 'https://www.diariolibre.com/rss/portada.xml', lang: 'es', category: 'national', country: 'DO' },
+  { name: 'Página Siete', url: 'https://www.paginasiete.bo/rss/', lang: 'es', category: 'national', country: 'BO' },
+  { name: 'El País (UY)', url: 'https://www.elpais.com.uy/rss/', lang: 'es', category: 'national', country: 'UY' },
+  // Europe
+  { name: 'Tagesschau', url: 'https://www.tagesschau.de/index~rss2.xml', lang: 'de', category: 'national', country: 'DE' },
+  { name: 'ANSA', url: 'https://www.ansa.it/sito/ansait_rss.xml', lang: 'it', category: 'national', country: 'IT' },
+  { name: 'NOS', url: 'https://feeds.nos.nl/nosnieuwsalgemeen', lang: 'nl', category: 'national', country: 'NL' },
+  { name: 'RTÉ', url: 'https://www.rte.ie/feeds/rss/?index=/news/', lang: 'en', category: 'national', country: 'IE' },
+  // Africa
+  { name: 'Premium Times', url: 'https://www.premiumtimesng.com/feed', lang: 'en', category: 'national', country: 'NG' },
+  { name: 'The Standard', url: 'https://www.standardmedia.co.ke/rss/headlines.php', lang: 'en', category: 'national', country: 'KE' },
+  { name: 'BBC Africa', url: 'https://feeds.bbci.co.uk/news/world/africa/rss.xml', lang: 'en', category: 'national', region: 'africa' },
+  // Asia
+  { name: 'The Times of India', url: 'https://timesofindia.indiatimes.com/rssfeedstopstories.cms', lang: 'en', category: 'national', country: 'IN' },
+  { name: 'The Japan Times', url: 'https://www.japantimes.co.jp/feed/', lang: 'en', category: 'national', country: 'JP' },
+  { name: 'BBC Asia', url: 'https://feeds.bbci.co.uk/news/world/asia/rss.xml', lang: 'en', category: 'national', region: 'asia' },
+  // Oceanía
+  { name: 'ABC', url: 'https://www.abc.net.au/news/feed/51120/rss.xml', lang: 'en', category: 'national', country: 'AU' },
+  { name: 'RNZ', url: 'https://www.rnz.co.nz/rss/national.xml', lang: 'en', category: 'national', country: 'NZ' },
+  // North America
+  { name: 'CBS News', url: 'https://www.cbsnews.com/latest/rss/main', lang: 'en', category: 'national', country: 'US' },
+  { name: 'PBS NewsHour', url: 'https://www.pbs.org/newshour/feeds/rss/headlines', lang: 'en', category: 'national', country: 'US' },
+  { name: 'CBC', url: 'https://www.cbc.ca/webfeed/rss/rss-topstories', lang: 'en', category: 'national', country: 'CA' },
 ];
 const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const decode = (s: string) => s.replace(/&(#x?[\da-f]+|\w+);/gi, (m, e: string) => {
@@ -94,13 +124,13 @@ export function parseFeed(xml: string): Article[] {
     return [{ url, title: title.slice(0, 300), summary: textOf(i.description ?? i.summary).slice(0, 500), published: new Date(Math.min(+date, Date.now())).toISOString(), opinion: /\/(opinion|commentisfree|opinions|tribune|editorial)/i.test(url) }];
   });
 }
-export type Collected = Article & Pick<Source, 'lang' | 'category'> & { source: string; country?: string };
+export type Collected = Article & Pick<Source, 'lang' | 'category'> & { source: string; country?: string; region?: string };
 const OLDEST = 14 * 86400_000;
 export async function collect(sources = SOURCES): Promise<{ articles: Collected[]; failed: number }> {
   const results = await Promise.allSettled(sources.map(async (s) => {
     const r = await fetch(s.url, { signal: AbortSignal.timeout(12_000), headers: { 'user-agent': 'NexusferaNews/1.0' } });
     if (!r.ok) throw new Error(String(r.status));
-    return parseFeed((await r.text()).slice(0, 5_000_000)).slice(0, 30).map((a) => ({ ...a, source: s.name, lang: s.lang, category: s.category, country: s.country }));
+    return parseFeed((await r.text()).slice(0, 5_000_000)).slice(0, 30).map((a) => ({ ...a, source: s.name, lang: s.lang, category: s.category, country: s.country, region: s.region ?? (s.country ? REGION_OF[s.country] : undefined) }));
   }));
   results.forEach((r, i) => { if (r.status === 'rejected') console.warn('[news]', sources[i].url, r.reason?.message); });
   // Section feeds come after the general ones: the same story keeps its more precise category.

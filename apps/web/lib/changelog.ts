@@ -5,6 +5,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Noticias por región y muchos más países', 'News by region and many more countries', 'Actualités par région et beaucoup plus de pays'],
+    items: [
+      ['Nuevo selector “Regiones” en Noticias: Hispanoamérica, Norteamérica, Europa, África, Asia y Oceanía.', 'New “Regions” picker in News: Hispanic America, North America, Europe, Africa, Asia and Oceania.', 'Nouveau sélecteur « Régions » dans Actualités : Amérique hispanique, du Nord, Europe, Afrique, Asie et Océanie.'],
+      ['Muchos más medios nacionales: Perú, Chile, Guatemala, R. Dominicana, Bolivia, Uruguay, Alemania, Italia, Países Bajos, Irlanda, Nigeria, Kenia, India, Japón, Australia, N. Zelanda, EE. UU. y Canadá.', 'Many more national outlets across the Americas, Europe, Africa, Asia and Oceania.', 'Beaucoup plus de médias nationaux sur les Amériques, l’Europe, l’Afrique, l’Asie et l’Océanie.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Noticias de tu país y temas para estudiantes', 'News from your country and student topics', 'Actualités de ton pays et thèmes étudiants'],
     items: [
       ['Nueva pestaña “Nacional” en Noticias: titulares de medios de tu propio país.', 'New “National” tab in News: headlines from your own country’s outlets.', 'Nouvel onglet « National » dans Actualités : les titres des médias de ton pays.'],
