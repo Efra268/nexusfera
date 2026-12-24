@@ -23,8 +23,9 @@ let viewTimer: ReturnType<typeof setTimeout> | undefined;
 function flushViews() {
   const ids = [...pendingViews].slice(0, 50);
   if (!ids.length) return;
-  pendingViews.clear();
+  for (const x of ids) pendingViews.delete(x);
   api('POST', '/posts/views', { ids }).catch(() => { /* best effort; a missed view is not worth retrying */ });
+  if (pendingViews.size) { clearTimeout(viewTimer); viewTimer = setTimeout(flushViews, 2500); } // more than one batch: send the rest
 }
 export function markSeen(id: string) {
   if (viewed.has(id)) return;

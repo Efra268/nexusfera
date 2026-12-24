@@ -66,7 +66,7 @@ export const getPost = async (viewer: string, id: string) => { await mustSee(vie
 /** Record that a person has seen these posts (deduped). The author's own views never count. */
 export async function recordViews(viewerId: string, ids: string[]) {
   if (!ids.length) return { ok: true };
-  await q(`INSERT INTO post_views(post_id,viewer_id) SELECT p.id,$1 FROM posts p WHERE p.id=ANY($2::uuid[]) AND p.author_id<>$1 ON CONFLICT DO NOTHING`, [viewerId, ids]);
+  await q(`INSERT INTO post_views(post_id,viewer_id) SELECT p.id,$1 FROM posts p WHERE p.id=ANY($2::uuid[]) AND p.author_id<>$1 AND ${VISIBLE} ON CONFLICT DO NOTHING`, [viewerId, ids]);
   return { ok: true };
 }
 
