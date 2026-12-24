@@ -23,6 +23,12 @@ describe('posts', () => {
     const c = (await a.ok('GET', `/posts/${p.id}`)).comments[0];
     await a.ok('POST', `/posts/${p.id}/comments`, { body: 'Gracias', parentId: c.id });
     expect((await b.ok('GET', '/notifications')).map((n: any) => n.kind)).toContain('reply');
+    // Like a comment (c is b's comment), and let its author edit it.
+    await a.ok('PUT', `/comments/${c.id}/like`, { on: true });
+    await b.ok('PATCH', `/comments/${c.id}`, { body: '¡Muy bien!' });
+    const cc = (await a.ok('GET', `/posts/${p.id}`)).comments.find((x: any) => x.id === c.id);
+    expect(cc).toMatchObject({ likes: 1, liked: true, body: '¡Muy bien!', edited: true });
+    expect((await a.call('PATCH', `/comments/${c.id}`, { body: 'no' })).status).toBe(404); // not the author
     await b.ok('PUT', `/posts/${p.id}/saved`, { on: true });
     expect(await b.ok('GET', '/saved')).toHaveLength(1);
     // The author can edit their own post; it re-detects language/tags and is marked edited. Others cannot.

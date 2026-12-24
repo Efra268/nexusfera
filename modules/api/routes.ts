@@ -93,6 +93,8 @@ route('PUT /posts/:id/pin', 'user', 'Keep own post first on own profile', z.obje
 route('POST /posts/:id/vote', 'user', 'Vote in a poll', z.object({ option: id }), (c) => posts.vote(c.me, c.p.id, c.body.option));
 route('POST /posts/:id/not-interested', 'user', 'Show less like this', null, (c) => feed.notInterested(c.me.id, c.p.id));
 route('POST /posts/:id/comments', 'user', 'Comment or reply', z.object({ body: line(2000, 1), parentId: id.optional() }), (c) => posts.addComment(c.me, c.p.id, c.body.body, c.body.parentId));
+route('PATCH /comments/:id', 'user', 'Edit own comment', z.object({ body: line(2000, 1) }), (c) => posts.editComment(c.me, c.p.id, c.body.body));
+route('PUT /comments/:id/like', 'user', 'Like or unlike a comment', z.object({ on: z.boolean() }), (c) => posts.likeComment(c.me, c.p.id, c.body.on));
 route('DELETE /comments/:id', 'user', 'Delete own comment', null, (c) => posts.deleteComment(c.me, c.p.id));
 async function rawBody(req: Request, max: number) {
   if (Number(req.headers.get('content-length') ?? 0) > max) throw new AppError(413, 'file_too_big');

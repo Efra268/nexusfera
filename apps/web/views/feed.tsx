@@ -1,5 +1,5 @@
 'use client';
-import { SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { Heart, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Prefs } from '@nexusfera/modules/social-network/feed';
 import type { Post } from '@nexusfera/modules/social-network/posts';
@@ -70,15 +70,21 @@ export function Posts({ path, title, empty }: { path: string; title: string; emp
 }
 export const Saved = () => <Posts path="/saved" title={useApp().t('saved')} empty="no_saved" />;
 
-type C = { id: string; parent_id: string | null; body: string; created_at: string; mine: boolean; handle: string; name: string; avatar_id: string | null; verified: Verified | null };
+type C = { id: string; parent_id: string | null; body: string; created_at: string; edited: boolean; mine: boolean; handle: string; name: string; avatar_id: string | null; verified: Verified | null; likes: number; liked: boolean };
 export function PostPage({ id }: { id: string }) {
   const { t, me, locale, fail } = useApp();
   const router = useRouter();
   const q = useApi<{ post: Post; comments: C[] }>(`/posts/${id}`);
   const [text, setText] = useState(''), [to, setTo] = useState<C | null>(null), [report, setReport] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const [edit, setEdit] = useState<{ id: string; body: string } | null>(null);
   const send = async () => { setBusy(true); try { await api('POST', `/posts/${id}/comments`, { body: text, parentId: to?.id }); setText(''); setTo(null); await q.load(); } catch (e) { fail(e); } finally { setBusy(false); } };
-  const one = (c: C) => <><Avatar p={c} size={c.parent_id ? 28 : 36} /><div><div className="post" style={{ display: 'block', padding: 0, border: 0 }}><div className="who"><Link href={`/u/${c.handle}`}>{c.name}<Seal v={c.verified} /></Link><span className="mute">{ago(c.created_at, locale)}</span></div></div><p style={{ whiteSpace: 'pre-wrap' }}><RichText text={c.body} /></p>
-    <div style={{ marginInlineStart: '-.6rem' }}><button className="act" onClick={() => { setTo(c); document.getElementById('comment')?.focus(); }}>{t('reply')}</button>{c.mine ? <button className="act" onClick={async () => { try { await api('DELETE', `/comments/${c.id}`); q.load(); } catch (e) { fail(e); } }}>{t('delete')}</button> : <button className="act" onClick={() => setReport(c.id)}>{t('report')}</button>}</div></div></>;
+  const like = async (c: C) => { try { await api('PUT', `/comments/${c.id}/like`, { on: !c.liked }); await q.load(); } catch (e) { fail(e); } };
+  const saveEdit = async () => { if (!edit) return; try { await api('PATCH', `/comments/${edit.id}`, { body: edit.body }); setEdit(null); await q.load(); } catch (e) { fail(e); } };
+  const one = (c: C) => <><Avatar p={c} size={c.parent_id ? 28 : 36} /><div><div className="post" style={{ display: 'block', padding: 0, border: 0 }}><div className="who"><Link href={`/u/${c.handle}`}>{c.name}<Seal v={c.verified} /></Link><span className="mute">{ago(c.created_at, locale)}{c.edited && ` · ${t('edited')}`}</span></div></div>
+    {edit?.id === c.id
+      ? <div className="stack" style={{ gap: '.4rem', marginTop: '.3rem' }}><textarea className="grow" rows={2} maxLength={2000} value={edit.body} onChange={(e) => setEdit({ id: c.id, body: e.target.value })} style={{ width: '100%', fontSize: '1rem' }} /><div className="row"><button className="btn slim" onClick={() => setEdit(null)}>{t('cancel')}</button><button className="btn main slim" disabled={!edit.body.trim()} onClick={saveEdit}>{t('save_changes')}</button></div></div>
+      : <p style={{ whiteSpace: 'pre-wrap' }}><RichText text={c.body} /></p>}
+    <div style={{ marginInlineStart: '-.6rem' }}><button className={`act${c.liked ? ' on' : ''}`} aria-pressed={c.liked} onClick={() => like(c)}><Heart size={16} fill={c.liked ? 'currentColor' : 'none'} />{c.likes || ''}</button><button className="act" onClick={() => { setTo(c); document.getElementById('comment')?.focus(); }}>{t('reply')}</button>{c.mine && <button className="act" onClick={() => setEdit({ id: c.id, body: c.body })}>{t('edit')}</button>}{c.mine ? <button className="act" onClick={async () => { try { await api('DELETE', `/comments/${c.id}`); q.load(); } catch (e) { fail(e); } }}>{t('delete')}</button> : <button className="act" onClick={() => setReport(c.id)}>{t('report')}</button>}</div></div></>;
   return <><div className="top"><h1>{t('comments')}</h1></div><div className="rule" /><Load q={q}>{(d) => <>
     <PostView post={d.post} lead onChange={(post) => q.set({ ...d, post })} onRemove={() => router.push('/home')} />
     <form className="composer" style={{ paddingTop: '1rem' }} onSubmit={(e) => { e.preventDefault(); send(); }}>

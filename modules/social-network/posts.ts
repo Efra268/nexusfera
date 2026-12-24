@@ -150,7 +150,10 @@ export async function vote(me: Me, id: string, option: string) {
 }
 export async function listComments(viewer: string, postId: string) {
   await mustSee(viewer, postId);
-  return q(`SELECT c.id,c.parent_id,c.body,c.created_at,c.author_id=$1 AS mine,p.handle,p.name,p.avatar_id,p.verified FROM comments c JOIN profiles p ON p.user_id=c.author_id
+  return q(`SELECT c.id,c.parent_id,c.body,c.created_at,c.edited_at IS NOT NULL AS edited,c.author_id=$1 AS mine,p.handle,p.name,p.avatar_id,p.verified,
+      (SELECT count(*)::int FROM comment_likes l WHERE l.comment_id=c.id) AS likes,
+      EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id=c.id AND l.user_id=$1) AS liked
+    FROM comments c JOIN profiles p ON p.user_id=c.author_id
     WHERE c.post_id=$2 AND c.hidden_at IS NULL AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=c.author_id) OR (b.blocker_id=c.author_id AND b.blocked_id=$1))
     ORDER BY c.created_at LIMIT 500`, [viewer, postId]);
 }
@@ -168,4 +171,27 @@ export async function addComment(me: Me, postId: string, body: string, parentId?
 }
 export async function deleteComment(me: Me, id: string) {
   if (!(await q('DELETE FROM comments WHERE id=$1 AND author_id=$2 RETURNING id', [id, me.id])).length) throw new AppError(404, 'not_found');
+}
+/** Like or unlike a comment; the author is notified of a new like. */
+export async function likeComment(me: Me, id: string, on: boolean) {
+  const c = await one<{ author_id: string; post_id: string }>(
+    `SELECT c.author_id, c.post_id FROM comments c WHERE c.id=$1 AND c.hidden_at IS NULL
+     AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$2 AND b.blocked_id=c.author_id) OR (b.blocker_id=c.author_id AND b.blocked_id=$2))`, [id, me.id]);
+  if (!c) throw new AppError(404, 'not_found');
+  await mustSee(me.id, c.post_id); // the post (and so the comment) must be visible to the viewer
+  if (on) {
+    await q('INSERT INTO comment_likes(comment_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, me.id]);
+    if (c.author_id !== me.id) await notify(c.author_id, me.id, 'reaction', `/p/${c.post_id}`);
+  } else await q('DELETE FROM comment_likes WHERE comment_id=$1 AND user_id=$2', [id, me.id]);
+  return { on };
+}
+/** Edit the text of one's own comment; re-checks the content and marks it edited. */
+export async function editComment(me: Me, id: string, body: string) {
+  if (!body.trim()) throw new AppError(400, 'empty_post');
+  const c = await one<{ post_id: string }>('SELECT post_id FROM comments WHERE id=$1 AND author_id=$2 AND hidden_at IS NULL', [id, me.id]);
+  if (!c) throw new AppError(404, 'not_found');
+  await q('UPDATE comments SET body=$2,edited_at=now() WHERE id=$1', [id, body]);
+  await mentions(me, body, `/p/${c.post_id}`);
+  await reviewPublic('comment', id, me.id, body);
+  return { ok: true };
 }
