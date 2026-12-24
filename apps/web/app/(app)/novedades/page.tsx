@@ -18,6 +18,8 @@ export default function Novedades() {
   // Mark the newest update as seen on this device, so the menu dot clears.
   useEffect(() => { try { localStorage.setItem('nx-seen-news', latestUpdate); window.dispatchEvent(new Event('nx-news-seen')); } catch { /* private mode */ } }, []);
   const today = localDay(me.timezone);
+  // The gift can be opened on the 25th and 26th; the update itself stays listed afterwards.
+  const inWindow = today === '2026-12-25' || today === '2026-12-26';
   const list = useMemo(() => CHANGELOG.filter((u) => !u.after || u.after <= today).sort((a, b) => (a.date < b.date ? 1 : -1)), [today]);
   const already = (u: Update) => !!u.gift && (me.seasons ?? []).includes(u.gift);
   const claim = async () => { if (!gift?.gift) return; try { await api('POST', '/season/claim', { season: gift.gift }); await refresh(); setClaimed(true); } catch (e) { fail(e); } };
@@ -29,7 +31,9 @@ export default function Novedades() {
         <p className="small mute">{new Date(`${u.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
         <h2>{u.title[i]}</h2>
         <ul className="stack" style={{ gap: '.5rem', marginTop: '.6rem' }}>{u.items.map((it, n) => <li key={n} className="row" style={{ alignItems: 'flex-start', gap: '.6rem' }}><span className="orb" style={{ '--c': 'var(--accent)' } as any} aria-hidden /><span className="grow">{it[i]}</span></li>)}</ul>
-        {u.gift && <p style={{ marginTop: '.7rem' }}><span className="btn main">{already(u) ? `✓ ${t('xmas_claimed')}` : `🎁 ${t('xmas_gift')}`}</span></p>}
+        {u.gift && (already(u)
+          ? <p style={{ marginTop: '.7rem' }}><span className="btn main">✓ {t('xmas_claimed')}</span></p>
+          : inWindow ? <p style={{ marginTop: '.7rem' }}><span className="btn main">🎁 {t('xmas_gift')}</span></p> : null)}
       </article>;
       return u.gift
         ? <button key={u.date} className="newsgift" onClick={() => { setClaimed(already(u)); setGift(u); }}>{inner}</button>
@@ -41,7 +45,7 @@ export default function Novedades() {
         <p style={{ margin: 0 }}>{gift.items[0][i]}</p>
         {claimed
           ? <p className="small" style={{ color: '#2ecc71', fontWeight: 600, margin: 0 }}>✓ {t('xmas_claimed')}</p>
-          : <button className="btn main" onClick={claim}>🎁 {t('xmas_gift')}</button>}
+          : inWindow ? <button className="btn main" onClick={claim}>🎁 {t('xmas_gift')}</button> : null}
         <button className="btn" onClick={() => setGift(null)}>{t('close')}</button>
       </div>
     </Dialog>}
