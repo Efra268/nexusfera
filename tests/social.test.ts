@@ -149,6 +149,15 @@ describe('account privacy, list visibility and best friends', () => {
     await a.ok('PATCH', '/me', { cover_id: 'preset:xmas' });
     expect((await a.ok('GET', `/users/${a.handle}`)).profile.cover_id).toBe('preset:xmas');
   });
+  it('claims the Christmas season gift and earns the badge', async () => {
+    const a = await person();
+    await a.ok('POST', '/season/claim', { season: 'xmas2026' });
+    const me = (await a.ok('GET', '/me')).me;
+    expect(me.seasons).toContain('xmas2026');
+    expect(me.frame).toBe('christmas');
+    expect(me.cover_id).toBe('preset:xmas');
+    expect((await a.call('POST', '/season/claim', { season: 'nope' })).status).toBe(400);
+  });
   it('private accounts approve followers and hide posts until then', async () => {
     const [a, b] = [await person(), await person()];
     await a.ok('PATCH', '/me', { private: true });

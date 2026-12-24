@@ -18,6 +18,7 @@ import { LIMITS, PART, saveMedia, savePart, serveMedia } from '../multimedia/med
 import * as news from '../news/news';
 import { isCountry, isRegion } from '@nexusfera/core/countries';
 import * as safety from '../safety/safety';
+import * as season from '../season/season';
 import * as feed from '../social-network/feed';
 import { badges, listNotifications } from '../social-network/notifications';
 import * as people from '../social-network/people';
@@ -53,6 +54,8 @@ route('POST /auth/reset', 'public', 'Set a new password with the emailed code. e
 route('POST /auth/logout', 'restricted', 'Sign out', null, async (c) => { await auth.logout(c.token); return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'set-cookie': cookie('', 0) } }); });
 route('GET /me', 'restricted', 'Own profile, unread counts and AI availability', null, async (c) => { background.run(maintainSometimes()); return { me: c.me, badges: await badges(c.me.id), ai: await aiAvailable() }; });
 route('PATCH /me', 'user', 'Edit own profile and privacy', z.object({ name: line(60, 1), bio: line(300), country: z.string().refine((c) => c === '' || isCountry(c), 'bad_country'), occupation: line(80), university: line(120), locale, interests: z.array(topic).max(15), show_presence: z.boolean(), read_receipts: z.boolean(), private: z.boolean(), followers_public: z.boolean(), following_public: z.boolean(), timezone: z.string().max(60), frame: z.string().max(20), avatar_id: id.nullable(), cover_id: z.union([id, z.string().regex(/^preset:[a-z]{1,40}$/)]).nullable() }).partial(), (c) => people.updateProfile(c.me, c.body));
+route('GET /season/greeting', 'user', 'A personalised season greeting (a gift; no AI quota spent)', null, (c) => season.greeting(c.me));
+route('POST /season/claim', 'user', 'Claim a season gift: a commemorative badge plus the festive frame and cover', z.object({ season: z.string().max(20) }), (c) => season.claim(c.me, c.body.season));
 route('POST /me/password', 'user', 'Change password and sign out other devices', z.object({ current: z.string().max(200), next: password }), (c) => auth.changePassword(c.me, c.body.current, c.body.next, c.token));
 route('POST /me/delete', 'restricted', 'Delete the account and everything in it', z.object({ password: z.string().max(200) }), (c) => auth.deleteAccount(c.me, c.body.password));
 route('GET /me/export', 'restricted', 'Download own data', null, async (c) => new Response(JSON.stringify(await auth.exportData(c.me), null, 2), { headers: { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="nexusfera-data.json"' } }));

@@ -6,7 +6,7 @@ import { notify } from './notifications';
 export async function profile(viewer: string, handle: string) {
   const p = await one(
     `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.country,p.occupation,p.university,p.interests,p.avatar_id,p.verified,u.created_at,p.user_id=$1 AS mine,
-      p.private,p.followers_public,p.following_public,p.frame,p.cover_id,
+      p.private,p.followers_public,p.following_public,p.frame,p.cover_id,p.seasons,
       (p.show_presence AND p.last_seen_at>now()-interval '2 minutes') AS online,
       (SELECT count(*)::int FROM follows WHERE followee_id=p.user_id AND NOT pending) AS followers,(SELECT count(*)::int FROM follows WHERE follower_id=p.user_id AND NOT pending) AS following,
       EXISTS (SELECT 1 FROM follows WHERE follower_id=$1 AND followee_id=p.user_id AND NOT pending) AS followed,

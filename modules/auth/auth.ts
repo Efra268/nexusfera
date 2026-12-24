@@ -14,7 +14,7 @@ export type Me = {
   age: number; handle: string; name: string; bio: string; country: string; occupation: string; university: string; avatar_id: string | null; verified: Verified | null; locale: 'es' | 'en' | 'fr' | 'pt' | 'it' | 'de' | 'ru' | 'ar'; interests: string[];
   show_presence: boolean; read_receipts: boolean; public_key: string | null;
   private: boolean; followers_public: boolean; following_public: boolean;
-  timezone: string; frame: string; cover_id: string | null;
+  timezone: string; frame: string; cover_id: string | null; seasons: string[];
 };
 export function ageOn(birthdate: string, now = new Date()) {
   const [y, m, d] = birthdate.split('-').map(Number);
@@ -63,7 +63,7 @@ export async function login(email: string, password: string, ua: string, ip: str
 export async function userByToken(token?: string): Promise<Me | null> {
   if (!token) return null;
   const u = await one(
-    `SELECT u.id,u.email,u.role,u.status,u.suspended_until,u.birthdate,p.handle,p.name,p.bio,p.country,p.occupation,p.university,p.avatar_id,p.verified,p.locale,p.interests,p.show_presence,p.read_receipts,p.public_key,p.private,p.followers_public,p.following_public,p.timezone,p.frame,p.cover_id,p.last_seen_at
+    `SELECT u.id,u.email,u.role,u.status,u.suspended_until,u.birthdate,p.handle,p.name,p.bio,p.country,p.occupation,p.university,p.avatar_id,p.verified,p.locale,p.interests,p.show_presence,p.read_receipts,p.public_key,p.private,p.followers_public,p.following_public,p.timezone,p.frame,p.cover_id,p.seasons,p.last_seen_at
      FROM sessions s JOIN users u ON u.id=s.user_id JOIN profiles p ON p.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()`, [sha256(token)]);
   if (!u) return null;
   if (u.status === 'suspended' && u.suspended_until && u.suspended_until < new Date().toISOString()) {

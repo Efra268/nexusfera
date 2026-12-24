@@ -5,6 +5,16 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Más cariño en el saludo de Navidad', 'More warmth in the Christmas greeting', 'Plus de tendresse dans le message de Noël'],
+    items: [
+      ['Nieve cayendo al abrir el saludo, para un ambiente de fiesta.', 'Snow falling when the greeting opens, for a festive feel.', 'De la neige qui tombe à l’ouverture du message, pour une ambiance de fête.'],
+      ['Un saludo personalizado para ti, escrito con tu nombre y tus intereses.', 'A personalized greeting for you, written with your name and interests.', 'Un message personnalisé pour toi, écrit avec ton prénom et tes centres d’intérêt.'],
+      ['Una insignia conmemorativa “Navidad 2026” en tu perfil al recibir el regalo.', 'A commemorative “Christmas 2026” badge on your profile when you claim the gift.', 'Un badge commémoratif « Noël 2026 » sur ton profil en recevant le cadeau.'],
+      ['Comparte una tarjeta navideña con tu avatar y el mensaje, con un toque.', 'Share a Christmas card with your avatar and the message, in one tap.', 'Partage une carte de Noël avec ton avatar et le message, en un geste.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Un regalo de Navidad para tu perfil', 'A Christmas gift for your profile', 'Un cadeau de Noël pour ton profil'],
     items: [
       ['El saludo del 25 de diciembre te regala un marco y un fondo navideños: tócalo para aplicarlos a tu perfil al instante.', 'The 25 December greeting gifts you a Christmas frame and background: tap to apply them to your profile at once.', 'Le message du 25 décembre t’offre un cadre et un fond de Noël : touche pour les appliquer aussitôt à ton profil.'],
