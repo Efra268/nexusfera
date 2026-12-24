@@ -123,34 +123,49 @@ export function Videos() {
   const q = useApi<Post[]>('/videos');
   const root = useRef<HTMLUListElement>(null);
   const [make, setMake] = useState(false), [comments, setComments] = useState<Post | null>(null);
+  // Read once: the list must not reorder while someone is watching.
+  const [welcomed, setWelcomed] = useState<boolean | null>(null);
+  useEffect(() => { let seen = false; try { seen = !!localStorage.getItem(WELCOME_KEY); } catch { /* storage blocked: it stays first */ } setWelcomed(seen); }, []);
   useEffect(() => {
     if (!root.current) return;
     const o = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target as HTMLVideoElement; if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }), { threshold: .6 });
     root.current.querySelectorAll('video').forEach((v) => o.observe(v));
     return () => o.disconnect();
-  }, [q.data?.length]);
+  }, [q.data?.length, welcomed]);
   const set = (p: Post) => q.set((d) => d && d.map((x) => (x.id === p.id ? p : x)));
   return <>
-    <Load q={q}>{(d) => d.length ? <ul className="reel" ref={root} tabIndex={0} aria-label={t('videos')}>{d.map((p) => <VideoItem key={p.id} p={p} onChange={set} onComments={() => setComments(p)} />)}</ul>
-      : <><div className="top"><h1>{t('videos')}</h1></div><Empty>{t('no_videos')}</Empty></>}</Load>
+    <Load q={q}>{(d) => welcomed !== null && <ul className="reel" ref={root} tabIndex={0} aria-label={t('videos')}>{!welcomed && <WelcomeItem key="welcome" />}{d.map((p) => <VideoItem key={p.id} p={p} onChange={set} onComments={() => setComments(p)} />)}{welcomed && <WelcomeItem key="welcome" />}</ul>}</Load>
     <button className="fab" style={{ bottom: '5.5rem' }} onClick={() => setMake(true)}><span style={{ background: 'var(--bg)', borderRadius: '50%', padding: 4, display: 'grid' }}><Plus size={26} color="var(--ink)" /></span><b>{t('video_create')}</b></button>
     {make && <Dialog title={t('video_create')} onClose={() => setMake(false)}><p className="mute small">{t('video_only')}</p><Composer onPost={(p) => { setMake(false); if (p.media.some((m) => m.kind === 'video')) q.set((d) => [p, ...(d ?? [])]); else fail('bad_file_type'); }} /></Dialog>}
     {comments && <CommentsSheet post={comments} onClose={() => setComments(null)} onChange={set} />}
   </>;
 }
+const WELCOME_KEY = 'nx-welcome';
+/** The house video: first until it has been watched on this device, last afterwards. */
+function WelcomeItem() {
+  const { t } = useApp();
+  const watched = (e: React.SyntheticEvent<HTMLVideoElement>) => { const v = e.currentTarget; if (v.currentTime > v.duration * .8) try { localStorage.setItem(WELCOME_KEY, '1'); } catch { /* storage blocked */ } };
+  return <li><Clip src="/brand/bienvenida.mp4" poster="/brand/bienvenida.jpg" label={t('welcome_title')} onTimeUpdate={watched} />
+    <div className="cap"><Link href="/home"><strong>{t('welcome_go')}</strong></Link></div></li>;
+}
+/** Starts without sound, as browsers require; a tap pauses it. */
+function Clip({ label, ...rest }: { src: string; poster?: string; label?: string; onTimeUpdate?: React.ReactEventHandler<HTMLVideoElement> }) {
+  const { t } = useApp();
+  const vid = useRef<HTMLVideoElement>(null);
+  const [muted, setMuted] = useState(true);
+  return <><video ref={vid} {...rest} aria-label={label} loop playsInline muted={muted} preload="metadata" onClick={() => { if (vid.current) vid.current.paused ? vid.current.play() : vid.current.pause(); }} />
+    {muted && <button className="vmute" onClick={() => { setMuted(false); if (vid.current) { vid.current.muted = false; vid.current.play().catch(() => {}); } }}><VolumeX size={18} />{t('tap_unmute')}</button>}</>;
+}
 function VideoItem({ p, onChange, onComments }: { p: Post; onChange(p: Post): void; onComments(): void }) {
   const { t, me, toast, fail } = useApp();
   const nexus = useNexus();
-  const vid = useRef<HTMLVideoElement>(null);
-  const [muted, setMuted] = useState(true);
   const act = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { fail(e); } };
   const likes = Object.values(p.reactions).reduce((a, b) => a + b, 0);
   const share = () => act(async () => { const url = `${location.origin}/p/${p.id}`; if (navigator.share) await navigator.share({ url, title: p.author.name }).catch(() => {}); else { await navigator.clipboard.writeText(url); toast(t('copied')); } });
   const Rail = ({ icon, label, count, on, onClick }: { icon: any; label: string; count?: number; on?: boolean; onClick(): void }) =>
     <button className={`vbtn${on ? ' on' : ''}`} aria-pressed={on} aria-label={label} title={label} onClick={onClick}>{icon}{count ? <b>{count}</b> : null}</button>;
   return <li>
-    <video ref={vid} src={`/api/media/${p.media.find((m) => m.kind === 'video')!.id}`} loop playsInline muted={muted} preload="metadata" onClick={() => { if (vid.current) vid.current.paused ? vid.current.play() : vid.current.pause(); }} />
-    {muted && <button className="vmute" onClick={() => { setMuted(false); if (vid.current) { vid.current.muted = false; vid.current.play().catch(() => {}); } }}><VolumeX size={18} />{t('tap_unmute')}</button>}
+    <Clip src={`/api/media/${p.media.find((m) => m.kind === 'video')!.id}`} />
     <div className="vrail">
       <Link href={`/u/${p.author.handle}`} className="vava"><Avatar p={p.author} size={48} link={false} />{!p.mine && !p.author.followed && <span className="vplus" aria-hidden><UserPlus size={13} /></span>}</Link>
       {!p.mine && <button className="vbtn small" aria-label={t(p.author.followed ? 'unfollow' : 'follow')} onClick={() => act(async () => { await api('PUT', `/users/${p.author.id}/follow`, { on: !p.author.followed }); onChange({ ...p, author: { ...p.author, followed: !p.author.followed } }); })}>{t(p.author.followed ? 'following' : 'follow')}</button>}
