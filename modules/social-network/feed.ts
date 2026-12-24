@@ -27,7 +27,7 @@ export async function tasteVector(userId: string): Promise<{ model: string; vect
   for (const r of rows) if (r.m === model) (JSON.parse(r.e) as number[]).forEach((x, i) => { v[i] = (v[i] ?? 0) + x * r.w; });
   return Math.hypot(...v) > 1e-6 ? { model, vector: v } : null;
 }
-export type Candidate = { id: string; author_id: string; topic: string; similarity: number; age_h: number; engagement: number; followed: boolean; interest: boolean; seen: number; mine: boolean; staff: boolean };
+export type Candidate = { id: string; author_id: string; topic: string; similarity: number; age_h: number; engagement: number; followed: boolean; interest: boolean; seen: number; mine: boolean; staff: boolean; has_video: boolean };
 type Scored = Candidate & { score: number; reason: Post['reason'] };
 
 /** Pure scoring, so the weights can be read and tested. Engagement blends reactions, comments, bookmarks and,
@@ -36,9 +36,12 @@ export function scoreCandidate(c: Candidate, p: Prefs, mode: 'for-you' | 'discov
   const quality = Math.min(1, Math.log1p(c.engagement) / Math.log(40));
   const fresh = Math.exp(-c.age_h / (120 - p.freshness));
   const learn = (LEARNING_TOPICS as string[]).includes(c.topic) ? p.learning / 100 : 0;
+  // Videos lean harder on reach: popularity (which already counts unique views) weighs more for a video,
+  // so a watched video outranks a text post with the same engagement, and reach drives video virality.
+  const popular = quality * (mode === 'discover' ? (c.has_video ? 1.1 : 0.8) : (c.has_video ? 0.9 : 0.45));
   const parts: [string, number][] = mode === 'discover'
-    ? [['staff', c.staff ? 0.5 : 0], ['discover', c.interest ? 0 : 0.8], ['popular', quality * 0.8], ['fresh', fresh * 0.5], ['learning', learn * 0.4]]
-    : [['yours', c.mine ? 0.6 + fresh : 0], ['staff', c.staff && !c.mine ? 0.6 : 0], ['following', c.followed ? 0.7 : 0], ['interest', c.interest ? 0.6 : 0], ['similar', Math.max(0, c.similarity) * 1.4], ['learning', learn * 0.5], ['popular', quality * 0.45], ['fresh', fresh * (0.4 + p.freshness / 125)]];
+    ? [['staff', c.staff ? 0.5 : 0], ['discover', c.interest ? 0 : 0.8], ['popular', popular], ['fresh', fresh * 0.5], ['learning', learn * 0.4]]
+    : [['yours', c.mine ? 0.6 + fresh : 0], ['staff', c.staff && !c.mine ? 0.6 : 0], ['following', c.followed ? 0.7 : 0], ['interest', c.interest ? 0.6 : 0], ['similar', Math.max(0, c.similarity) * 1.4], ['learning', learn * 0.5], ['popular', popular], ['fresh', fresh * (0.4 + p.freshness / 125)]];
   const score = parts.reduce((s, [, v]) => s + v, 0) - Math.min(0.9, c.seen * 0.3);
   // Freshness helps every new post, so it is the explanation only when nothing more specific applies.
   const best = parts.filter(([k, v]) => k !== 'fresh' && v > 0.15).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'fresh';
@@ -61,14 +64,19 @@ export function diversify<T extends Scored>(items: T[], diversity: number, n: nu
   return out;
 }
 const PAGE = 20;
+/** True when a post carries at least one video, used to split the feed into videos and the rest. */
+const HAS_VIDEO = `EXISTS (SELECT 1 FROM post_media pm JOIN media m ON m.id=pm.media_id WHERE pm.post_id=p.id AND m.kind='video')`;
 export type FeedMode = 'for-you' | 'following' | 'latest' | 'discover';
+/** `kind` splits the feed: 'video' only videos, 'text' everything but videos, undefined both. */
+export type FeedKind = 'video' | 'text';
 /** `latest` is the General tab: every topic, or only `topic`. `cursor` is a timestamp in chronological modes and an offset in ranked modes. */
-export async function feed(me: { id: string; interests: string[] }, mode: FeedMode, cursor?: string, topic?: string): Promise<{ posts: Post[]; next: string | null }> {
+export async function feed(me: { id: string; interests: string[] }, mode: FeedMode, cursor?: string, topic?: string, kind?: FeedKind): Promise<{ posts: Post[]; next: string | null }> {
   const prefs = await getPrefs(me.id);
+  const kindSql = kind === 'video' ? `AND ${HAS_VIDEO}` : kind === 'text' ? `AND NOT ${HAS_VIDEO}` : '';
   if (mode === 'for-you' && !prefs.personalized) mode = 'latest';
   if (mode === 'latest' || mode === 'following') {
     const rows = await q(
-      `SELECT p.id,p.created_at FROM posts p WHERE ${VISIBLE} AND p.created_at < $2
+      `SELECT p.id,p.created_at FROM posts p WHERE ${VISIBLE} AND p.created_at < $2 ${kindSql}
        ${mode === 'following' ? 'AND (p.author_id=$1 OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id) OR EXISTS (SELECT 1 FROM community_members m WHERE m.community_id=p.community_id AND m.user_id=$1))' : topic ? 'AND p.topic=$3' : 'AND p.topic<>ALL($3::text[])'}
        ORDER BY p.created_at DESC LIMIT ${PAGE}`, [me.id, cursor ?? 'infinity', ...(mode === 'latest' ? [topic ?? prefs.muted_topics] : [])]);
     return { posts: await hydrate(me.id, rows.map((r) => r.id)), next: rows.length === PAGE ? rows.at(-1)!.created_at : null };
@@ -84,8 +92,9 @@ export async function feed(me: { id: string; interests: string[] }, mode: FeedMo
        p.topic=ANY($2::text[]) AS interest,
        p.author_id=$1 AS mine,
        EXISTS (SELECT 1 FROM users u WHERE u.id=p.author_id AND u.role IN ('moderator','admin')) AS staff,
+       ${HAS_VIDEO} AS has_video,
        COALESCE((SELECT views FROM post_signals s WHERE s.user_id=$1 AND s.post_id=p.id),0) AS seen
-     FROM posts p WHERE ${VISIBLE} AND p.topic<>ALL($3::text[])
+     FROM posts p WHERE ${VISIBLE} AND p.topic<>ALL($3::text[]) ${kindSql}
        AND NOT EXISTS (SELECT 1 FROM post_signals s WHERE s.user_id=$1 AND s.post_id=p.id AND s.not_interested)
        ${mode === 'discover' ? 'AND p.author_id<>$1 AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id)' : ''}
      ORDER BY p.created_at DESC LIMIT 500`, [me.id, me.interests, prefs.muted_topics, ...(taste ? [taste.model, toVector(taste.vector)] : [])]);
@@ -110,7 +119,6 @@ export const postsByAuthor = async (v: string, author: string) => (await ids(v, 
 export const postsByCommunity = (v: string, community: string) => ids(v, 'p.community_id=$2', [community]);
 export const postsByTag = (v: string, tag: string) => ids(v, '$2=ANY(p.tags)', [tag]);
 export const savedPosts = (v: string) => ids(v, 'bk.user_id=$1', [], 'bk.created_at DESC', 'JOIN bookmarks bk ON bk.post_id=p.id');
-export const videoPosts = (v: string) => ids(v, `EXISTS (SELECT 1 FROM post_media pm JOIN media m ON m.id=pm.media_id WHERE pm.post_id=p.id AND m.kind='video')`, []);
 export async function search(viewer: string, text: string, emb?: { vector: number[]; model: string }) {
   const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`;
   const vec = emb ? toVector(emb.vector) : null;

@@ -120,19 +120,34 @@ describe('recommendations', () => {
     expect(f[at(near.id)].reason.code).toBe('similar');
   });
   it('diversity breaks up one loud author; popularity is capped', () => {
-    const c = (id: string, author_id: string, engagement: number) => scoreCandidate({ id, author_id, topic: 'arts', similarity: 0, age_h: 1, engagement, followed: false, interest: false, seen: 0, mine: false, staff: false }, DEFAULT_PREFS, 'for-you');
+    const c = (id: string, author_id: string, engagement: number) => scoreCandidate({ id, author_id, topic: 'arts', similarity: 0, age_h: 1, engagement, followed: false, interest: false, seen: 0, mine: false, staff: false, has_video: false }, DEFAULT_PREFS, 'for-you');
     expect(c('a', 'x', 1e6).score).toBeCloseTo(c('b', 'x', 39).score, 5);
     expect(c('v', 'x', 5).score).toBeGreaterThan(c('z', 'x', 0).score); // engagement (now fed by unique views) lifts popularity, within the cap
+    const vid = (e: number) => scoreCandidate({ id: 'vi', author_id: 'x', topic: 'arts', similarity: 0, age_h: 1, engagement: e, followed: false, interest: false, seen: 0, mine: false, staff: false, has_video: true }, DEFAULT_PREFS, 'for-you');
+    expect(vid(10).score).toBeGreaterThan(c('t', 'x', 10).score); // a watched video outranks a text post with the same engagement
     const items = [c('1', 'x', 30), c('2', 'x', 30), c('3', 'x', 30), c('4', 'y', 8)];
     expect(diversify(items, 100, 4).map((i) => i.id).indexOf('4')).toBe(1);
   });
   it('your own fresh post and staff posts rank higher in For you', () => {
-    const base = { topic: 'arts', similarity: 0, age_h: 0, engagement: 0, followed: false, interest: false, seen: 0, mine: false, staff: false };
+    const base = { topic: 'arts', similarity: 0, age_h: 0, engagement: 0, followed: false, interest: false, seen: 0, mine: false, staff: false, has_video: false };
     const mine = scoreCandidate({ ...base, id: 'm', author_id: 'me', mine: true }, DEFAULT_PREFS, 'for-you');
     const plain = scoreCandidate({ ...base, id: 'p', author_id: 'x' }, DEFAULT_PREFS, 'for-you');
     const staff = scoreCandidate({ ...base, id: 's', author_id: 'y', staff: true }, DEFAULT_PREFS, 'for-you');
     expect(mine.reason!.code).toBe('yours'); expect(mine.score).toBeGreaterThan(plain.score);
     expect(staff.reason!.code).toBe('staff'); expect(staff.score).toBeGreaterThan(plain.score);
+  });
+  it('splits the feed: videos go to the video feed, everything else to posts', async () => {
+    const u = await person();
+    const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(32)]);
+    const vm = await u.ok('POST', '/media', WEBM);
+    const vpost = await u.ok('POST', '/posts', { body: 'mi video', media: [vm.id] });
+    const tpost = await u.ok('POST', '/posts', { body: 'solo texto, sin video' });
+    const latest = async (kind: string) => (await u.ok('GET', `/feed?mode=latest&kind=${kind}`)).posts.map((p: any) => p.id);
+    const vids = await latest('video'), texts = await latest('text');
+    expect(vids).toContain(vpost.id); expect(vids).not.toContain(tpost.id);
+    expect(texts).toContain(tpost.id); expect(texts).not.toContain(vpost.id);
+    const reel = (await u.ok('GET', '/videos')).map((p: any) => p.id);
+    expect(reel).toContain(vpost.id); expect(reel).not.toContain(tpost.id);
   });
   it('shows your own post in For you right after publishing', async () => {
     const self = await person();

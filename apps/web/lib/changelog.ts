@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Videos aparte y con más alcance', 'Videos on their own, with more reach', 'Les vidéos à part, avec plus de portée'],
+    items: [
+      ['Ahora hay dos feeds: Inicio muestra las publicaciones y la sección Videos es un feed de videos recomendados (ya no por orden de fecha).', 'There are now two feeds: Home shows posts, and the Videos section is a recommended video feed (no longer just by date).', 'Il y a maintenant deux fils : Accueil montre les publications, et la section Vidéos est un fil de vidéos recommandées (plus seulement par date).'],
+      ['Los videos pesan más en las recomendaciones: si el tuyo se ve mucho, llega más lejos y se vuelve viral con más facilidad.', 'Videos count more in recommendations: if yours gets watched, it reaches further and goes viral more easily.', 'Les vidéos comptent davantage dans les recommandations : si la tienne est regardée, elle est diffusée plus loin et devient virale plus facilement.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Las vistas te ayudan a llegar más lejos', 'Views help you reach further', 'Les vues t’aident à aller plus loin'],
     items: [
       ['Ahora las vistas únicas de una publicación cuentan (con peso suave) para recomendarla: si tu video o publicación se ve mucho, llega a más gente, sin que nadie pueda inflarlo.', 'Unique views on a post now count (with a gentle weight) toward recommending it: the more your video or post is seen, the further it reaches — and it cannot be inflated.', 'Les vues uniques d’une publication comptent désormais (avec un poids léger) pour la recommander : plus ta vidéo ou publication est vue, plus elle est diffusée — sans pouvoir être gonflée.'],

@@ -38,7 +38,7 @@ export function Home() {
   const { t, fail } = useApp();
   const [mode, setMode] = useState('for-you'), [topic, setTopic] = useState(''), [tune, setTune] = useState(false), [more, setMore] = useState(false);
   useEffect(() => { const m = localStorage.getItem('nx-feed'); if (MODES.some((x) => x[0] === m)) setMode(m!); }, []);
-  const path = `/feed?mode=${mode}${mode === 'latest' && topic ? `&topic=${topic}` : ''}`;
+  const path = `/feed?mode=${mode}&kind=text${mode === 'latest' && topic ? `&topic=${topic}` : ''}`;
   const q = useApi<{ posts: Post[]; next: string | null }>(path);
   const set = (f: (x: Post[]) => Post[]) => q.set((d) => d && { ...d, posts: f(d.posts) });
   const next = async () => { setMore(true); try { const r = await api('GET', `${path}&cursor=${encodeURIComponent(q.data!.next!)}`); q.set((d) => { const have = new Set(d!.posts.map((p) => p.id)); return { posts: [...d!.posts, ...r.posts.filter((p: Post) => !have.has(p.id))], next: r.next }; }); } catch (e) { fail(e); } finally { setMore(false); } };
