@@ -7,6 +7,13 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Envíanos tu opinión', 'Send us your feedback', 'Envoie-nous ton avis'],
+    items: [
+      ['Nuevo botón de Comentarios en el menú: reporta un fallo o propón una idea en un toque, durante la beta.', 'New Feedback button in the menu: report a bug or suggest an idea in one tap during the beta.', 'Nouveau bouton Commentaires dans le menu : signale un bug ou propose une idée en un geste pendant la bêta.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Videos sin fin', 'Endless videos', 'Vidéos sans fin'],
     items: [
       ['El reel de videos ahora carga más a medida que te desplazas, sin tener que tocar nada.', 'The video reel now loads more as you scroll, with nothing to tap.', 'Le fil de vidéos charge désormais la suite au fil du défilement, sans rien toucher.'],

@@ -3,6 +3,9 @@ import { AGENT_IDS } from '@nexusfera/agents/registry';
 import { defaultRoutes, getSetting, setSetting } from '@nexusfera/core/model-router/config';
 import { engine, one, q } from '@nexusfera/database/client';
 import { providers } from '@nexusfera/integrations/registry';
+import { usingRedis } from '@nexusfera/core/cache/cache';
+import { emailConfigured } from '@nexusfera/integrations/email';
+import { pushConfigured } from '../notifications/push';
 import { AppError, audit } from '@nexusfera/security/guard';
 import { DEFAULT_LEARN, DEFAULT_NEXUS } from '../ai/quota';
 import type { Me } from '../auth/auth';
@@ -16,6 +19,17 @@ export async function overview() {
     (SELECT count(*)::int FROM app_installs) AS app_installs`);
   return {
     totals, database: { engine: (await engine()).kind, latency_ms: Math.round(performance.now() - t) },
+    // Which integrations are live vs. running in a degraded/in-memory fallback. Booleans and mode names only — never a key or secret.
+    integrations: {
+      email: emailConfigured(),
+      push: pushConfigured,
+      voice_subtitles: !!process.env.GROQ_API_KEY,
+      errors: !!process.env.SENTRY_DSN,
+      cron_protected: !!process.env.CRON_SECRET,
+      ai: Object.values(providers).some((p) => p.configured()),
+      cache: usingRedis ? 'redis' : 'memory',
+      media: process.env.MEDIA_STORAGE ?? 'db',
+    },
     signups: await q(`SELECT d::date AS day,(SELECT count(*)::int FROM users WHERE created_at::date=d::date) AS n FROM generate_series(now()-interval '13 days',now(),'1 day') d ORDER BY 1`),
     alerts: await q(`SELECT a.id,a.event,a.severity,a.detail,a.created_at,p.handle FROM audit_log a LEFT JOIN profiles p ON p.user_id=a.user_id WHERE a.severity<>'info' ORDER BY a.created_at DESC LIMIT 40`),
   };

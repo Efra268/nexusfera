@@ -26,16 +26,26 @@ export function Moderation() {
 }
 export function Admin() {
   const { t } = useApp();
-  const [tab, setTab] = useState<'overview' | 'users' | 'verification' | 'ai'>('overview');
-  return <><div className="top"><h1>{t('admin')}</h1></div><div className="tabs" role="tablist">{(['overview', 'users', 'verification', 'ai'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{t(x)}</button>)}</div>{tab === 'overview' ? <Overview /> : tab === 'users' ? <Users /> : tab === 'verification' ? <Verifications /> : <AiPanel />}</>;
+  const [tab, setTab] = useState<'overview' | 'users' | 'verification' | 'ai' | 'feedback'>('overview');
+  return <><div className="top"><h1>{t('admin')}</h1></div><div className="tabs" role="tablist">{(['overview', 'users', 'verification', 'ai', 'feedback'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{t(x)}</button>)}</div>{tab === 'overview' ? <Overview /> : tab === 'users' ? <Users /> : tab === 'verification' ? <Verifications /> : tab === 'ai' ? <AiPanel /> : <Feedback />}</>;
 }
 function Overview() {
   const { t, locale } = useApp();
   const q = useApi('/admin/overview');
-  return <Load q={q}>{(d: any) => { const max = Math.max(1, ...d.signups.map((s: any) => s.n)); return <div className="pad stack" style={{ gap: '2.5rem' }}>
+  return <Load q={q}>{(d: any) => { const max = Math.max(1, ...d.signups.map((s: any) => s.n)); const ig = d.integrations ?? {}; const ok = (b: boolean) => <span className={b ? 'good' : 'mute'}>{t(b ? 'active' : 'degraded')}</span>; return <div className="pad stack" style={{ gap: '2.5rem' }}>
     <dl className="facts">{([['users', 'users_total'], ['active_day', 'active_day'], ['posts_day', 'posts_day'], ['messages_day', 'messages_day'], ['open_reports', 'open_reports'], ['open_verifications', 'verification'], ['failed_logins', 'failed_logins'], ['app_installs', 'downloads']] as [string, Key][]).map(([k, l]) => <div key={k}><dt>{t(l)}</dt><dd>{d.totals[k].toLocaleString(locale)}</dd></div>)}<div><dt>{t('db')} ({d.database.engine})</dt><dd>{d.database.latency_ms} ms</dd></div></dl>
+    <section><h2 style={{ marginBottom: '.6rem' }}>{t('integrations')}</h2><ul className="row wrap" style={{ gap: '.5rem 1.6rem', listStyle: 'none', padding: 0 }}>
+      <li>Email (SMTP): {ok(ig.email)}</li><li>Web Push: {ok(ig.push)}</li><li>Groq ({t('subtitles')}): {ok(ig.voice_subtitles)}</li><li>Sentry: {ok(ig.errors)}</li><li>Cron: {ok(ig.cron_protected)}</li><li>IA: {ok(ig.ai)}</li>
+      <li>Cache: <span className={ig.cache === 'redis' ? 'good' : 'mute'}>{ig.cache === 'redis' ? 'Redis' : t('degraded')}</span></li>
+      <li>Media: <span className={ig.media === 'db' || ig.media === 'netlify' ? 'good' : 'mute'}>{ig.media}</span></li>
+    </ul></section>
     <section><h2 style={{ marginBottom: '1rem' }}>{t('signups14')}</h2><div className="bars">{d.signups.map((s: any) => <div key={s.day} title={`${s.day}: ${s.n}`}><span>{s.n || ''}</span><i style={{ height: `${(80 * s.n) / max}%` }} /><span>{+s.day.slice(8, 10)}</span></div>)}</div></section>
     <section><h2 style={{ marginBottom: '.6rem' }}>{t('alerts')}</h2>{d.alerts.length ? <div className="scroll"><table className="data"><thead><tr><th>{t('date')}</th><th>{t('event')}</th><th>{t('user')}</th><th>{t('details')}</th></tr></thead><tbody>{d.alerts.map((a: any) => <tr key={a.id}><td>{ago(a.created_at, locale)}</td><td className={a.severity === 'critical' ? 'bad' : ''}>{a.event}</td><td>{a.handle && `@${a.handle}`}</td><td className="mute">{a.detail && Object.entries(a.detail).map(([k, v]) => `${k}: ${v}`).join(', ')}</td></tr>)}</tbody></table></div> : <p className="mute">{t('none')}</p>}</section></div>; }}</Load>;
+}
+function Feedback() {
+  const { t, locale } = useApp();
+  const q = useApi<any[]>('/admin/feedback');
+  return <Load q={q}>{(d) => d.length ? <div className="pad scroll"><table className="data"><thead><tr><th>{t('date')}</th><th>{t('feedback_label')}</th><th>{t('user')}</th><th>{t('details')}</th></tr></thead><tbody>{d.map((f) => <tr key={f.id}><td>{ago(f.created_at, locale)}</td><td style={{ whiteSpace: 'pre-wrap', maxWidth: 420 }}><strong className={f.kind === 'bug' ? 'bad' : ''}>{t(f.kind === 'bug' ? 'feedback_bug' : 'feedback_idea')}</strong><br />{f.message}</td><td>{f.handle ? `@${f.handle}` : '—'}</td><td className="small mute">{[f.path, f.locale, f.app].filter(Boolean).join(' · ')}</td></tr>)}</tbody></table></div> : <Empty>{t('no_feedback')}</Empty>}</Load>;
 }
 function Users() {
   const { t, me, locale, fail } = useApp();

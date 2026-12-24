@@ -3,13 +3,14 @@ import { AGENT_IDS, type AgentId } from '@nexusfera/agents/registry';
 import { TOPICS } from '@nexusfera/core/lexicon';
 import { aiAvailable } from '@nexusfera/core/model-router/config';
 import { AiUnavailable } from '@nexusfera/core/model-router/router';
-import { one } from '@nexusfera/database/client';
+import { one, engine } from '@nexusfera/database/client';
 import { AppError, rateLimit } from '@nexusfera/security/guard';
 import { background } from '@nexusfera/core/event-system/bus';
 import { drainJobs } from '@nexusfera/core/jobs/queue';
 import { captureError } from '@nexusfera/core/observe/log';
 import { seedRecurringJobs } from '../jobs/handlers';
 import * as admin from '../admin/admin';
+import * as feedback from '../feedback/feedback';
 import { maintainSometimes } from '../autopilot/autopilot';
 import * as ai from '../ai/assistant';
 import * as auth from '../auth/auth';
@@ -201,10 +202,15 @@ route('POST /learn/decks/:id/share', 'user', 'Share a deck into a community', z.
 route('POST /learn/decks/:id/clone', 'user', 'Copy a deck (own or shared in a community) with fresh progress', null, (c) => flash.cloneDeck(c.me, c.p.id));
 route('GET /communities/:slug/decks', 'user', 'Flashcard decks shared in a community', null, (c) => flash.listCommunityDecks(c.me, c.p.slug));
 route('GET /news', 'user', 'Headlines and when they were last updated. lang, category, national, region', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category')), c.query.get('national') ? (c.me.country || '') : null, isRegion(c.query.get('region') ?? '') ? c.query.get('region')! : null));
+// Public liveness probe for uptime monitors: a real DB round-trip, no secrets, cache disabled.
+route('GET /health', 'public', 'Liveness: ok plus the database engine in use', null, async () => { await one('SELECT 1 AS ok'); return { ok: true, db: (await engine()).kind, time: new Date().toISOString() }; });
 // Public, so a free external scheduler (e.g. cron-job.org) can keep news fresh even when nobody is online. Safe to call often: the 15-minute lock does the rest.
-route('GET /cron/refresh', 'public', 'Refresh news, drain the job queue and run daily upkeep; for an external scheduler', null, async () => { const added = await news.refreshIfStale().catch(() => 0); await seedRecurringJobs().catch(() => {}); const jobs = await drainJobs().catch(() => ({ done: 0, failed: 0 })); background.run(maintainSometimes()); return { ok: true, added, jobs }; });
+// Optional CRON_SECRET: when set, callers must pass it (?key= or X-Cron-Key header); when unset, the endpoint stays open so a scheduler works with no setup.
+route('GET /cron/refresh', 'public', 'Refresh news, drain the job queue and run daily upkeep; for an external scheduler', null, async (c) => { const secret = process.env.CRON_SECRET; if (secret && c.query.get('key') !== secret && c.req.headers.get('x-cron-key') !== secret) throw new AppError(403, 'forbidden'); const added = await news.refreshIfStale().catch(() => 0); await seedRecurringJobs().catch(() => {}); const jobs = await drainJobs().catch(() => ({ done: 0, failed: 0 })); background.run(maintainSometimes()); return { ok: true, added, jobs }; });
 route('POST /metrics/install', 'public', 'Record that the app was installed (PWA), reported by the client', z.object({ platform: z.string().max(20).optional() }), async (c) => { await rateLimit(`install:${c.ip}`, 30, 3600); return admin.recordInstall(c.body.platform ?? null, c.me?.id ?? null); });
 route('GET /news/:id/compare', 'user', 'Similar articles from other publishers', null, (c) => news.compare(c.p.id));
+// Beta feedback: a bug report or idea in one click, with the client's context (route, language, PWA/web + version).
+route('POST /feedback', 'user', 'Send beta feedback: a bug or an idea', feedback.FeedbackIn, (c) => feedback.submit(c.me, c.body));
 
 // Moderation and administration
 route('GET /mod/reports', 'moderator', 'Report queue. status', null, (c) => safety.queue(z.enum(['open', 'actioned', 'dismissed']).catch('open').parse(c.query.get('status'))));
@@ -212,6 +218,7 @@ route('POST /mod/reports/:id', 'moderator', 'Decide a report', z.object({ action
 route('GET /mod/appeals', 'moderator', 'Open appeals', null, () => safety.openAppeals());
 route('POST /mod/appeals/:id', 'moderator', 'Decide an appeal', z.object({ accept: z.boolean() }), (c) => safety.resolveAppeal(c.me, c.p.id, c.body.accept));
 route('GET /admin/overview', 'admin', 'Totals, health and security alerts', null, () => admin.overview());
+route('GET /admin/feedback', 'admin', 'Beta feedback inbox', null, () => feedback.listFeedback());
 route('GET /admin/users', 'admin', 'Find people. q', null, (c) => admin.listUsers((c.query.get('q') ?? '').trim().slice(0, 100)));
 route('PUT /admin/users/:id/role', 'admin', 'Change role', z.object({ role: z.enum(['user', 'moderator', 'admin']) }), (c) => admin.setRole(c.me, c.p.id, c.body.role));
 route('PUT /admin/users/:id/plus', 'admin', 'Grant or extend Nexusfera Plus by days (0 removes it)', z.object({ days: z.number().int().min(0).max(3650) }), (c) => plus.grantPlus(c.me, c.p.id, c.body.days));
