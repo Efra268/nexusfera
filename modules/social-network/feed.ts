@@ -30,7 +30,8 @@ export async function tasteVector(userId: string): Promise<{ model: string; vect
 export type Candidate = { id: string; author_id: string; topic: string; similarity: number; age_h: number; engagement: number; followed: boolean; interest: boolean; seen: number; mine: boolean; staff: boolean };
 type Scored = Candidate & { score: number; reason: Post['reason'] };
 
-/** Pure scoring, so the weights can be read and tested. Engagement is capped: popularity alone never wins. */
+/** Pure scoring, so the weights can be read and tested. Engagement blends reactions, comments, bookmarks and,
+ * lightly, unique views (20 views ~= 1 point), and is log-capped: popularity alone never wins. */
 export function scoreCandidate(c: Candidate, p: Prefs, mode: 'for-you' | 'discover'): Scored {
   const quality = Math.min(1, Math.log1p(c.engagement) / Math.log(40));
   const fresh = Math.exp(-c.age_h / (120 - p.freshness));
@@ -78,7 +79,7 @@ export async function feed(me: { id: string; interests: string[] }, mode: FeedMo
     `SELECT p.id,p.author_id,p.topic,
        ${taste ? `COALESCE(CASE WHEN p.embedding_model=$4 THEN 1-(p.embedding <=> $5::vector) END,0)::float` : '0'} AS similarity,
        (extract(epoch FROM now()-p.created_at)/3600)::float AS age_h,
-       ((SELECT count(*) FROM reactions r WHERE r.post_id=p.id)+2*(SELECT count(*) FROM comments k WHERE k.post_id=p.id)+3*(SELECT count(*) FROM bookmarks b WHERE b.post_id=p.id))::int AS engagement,
+       ((SELECT count(*) FROM reactions r WHERE r.post_id=p.id)+2*(SELECT count(*) FROM comments k WHERE k.post_id=p.id)+3*(SELECT count(*) FROM bookmarks b WHERE b.post_id=p.id)+(SELECT count(*) FROM post_views pv WHERE pv.post_id=p.id)/20)::int AS engagement,
        EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id) AS followed,
        p.topic=ANY($2::text[]) AS interest,
        p.author_id=$1 AS mine,

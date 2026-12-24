@@ -122,6 +122,7 @@ describe('recommendations', () => {
   it('diversity breaks up one loud author; popularity is capped', () => {
     const c = (id: string, author_id: string, engagement: number) => scoreCandidate({ id, author_id, topic: 'arts', similarity: 0, age_h: 1, engagement, followed: false, interest: false, seen: 0, mine: false, staff: false }, DEFAULT_PREFS, 'for-you');
     expect(c('a', 'x', 1e6).score).toBeCloseTo(c('b', 'x', 39).score, 5);
+    expect(c('v', 'x', 5).score).toBeGreaterThan(c('z', 'x', 0).score); // engagement (now fed by unique views) lifts popularity, within the cap
     const items = [c('1', 'x', 30), c('2', 'x', 30), c('3', 'x', 30), c('4', 'y', 8)];
     expect(diversify(items, 100, 4).map((i) => i.id).indexOf('4')).toBe(1);
   });

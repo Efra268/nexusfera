@@ -7,6 +7,13 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Las vistas te ayudan a llegar más lejos', 'Views help you reach further', 'Les vues t’aident à aller plus loin'],
+    items: [
+      ['Ahora las vistas únicas de una publicación cuentan (con peso suave) para recomendarla: si tu video o publicación se ve mucho, llega a más gente, sin que nadie pueda inflarlo.', 'Unique views on a post now count (with a gentle weight) toward recommending it: the more your video or post is seen, the further it reaches — and it cannot be inflated.', 'Les vues uniques d’une publication comptent désormais (avec un poids léger) pour la recommander : plus ta vidéo ou publication est vue, plus elle est diffusée — sans pouvoir être gonflée.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Tu país, en tu idioma', 'Your country, in your language', 'Ton pays, dans ta langue'],
     items: [
       ['En los perfiles, el país ahora aparece con su nombre traducido a tu idioma (en los 8 idiomas de la app), en lugar del código.', 'On profiles, the country now shows its name translated into your language (in all 8 app languages), instead of the code.', 'Sur les profils, le pays s’affiche désormais avec son nom traduit dans ta langue (dans les 8 langues de l’app), au lieu du code.'],
