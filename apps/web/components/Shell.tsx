@@ -8,6 +8,7 @@ import { api, useApi, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { useNexus } from './Nexus';
 import { InstallBanner, InstallButton } from './Pwa';
+import { SeasonGreeting } from './Season';
 import { Seal } from './Seal';
 import { Avatar, Dialog, Mark } from './ui';
 
@@ -30,6 +31,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return <>
     <a className="skip" href="#content">{t('skip')}</a>
     <InstallBanner />
+    <SeasonGreeting />
     <header className="topbar"><Link className="brand" href="/home"><Mark size={38} /><span>NEXUSFERA</span></Link><span className="row" style={{ gap: 0 }}><Link className="icon" href="/search" aria-label={t('search')}><Search size={21} /></Link><Link className="icon" href="/notifications" aria-label={t('notifications')} style={{ position: 'relative' }}><Bell size={21} />{!!badges.notifications && <span className="badge" style={{ position: 'absolute', top: 0, right: 0 }}>{badges.notifications}</span>}</Link><Link className="icon" href={`/u/${me.handle}`} aria-label={t('profile')} aria-current={at(`/u/${me.handle}`)} style={{ padding: '.2rem' }}><Avatar p={me} size={28} link={false} /></Link></span></header>
     <div className={`frame${wide ? ' wide' : ''}`}>
       <div className="rail"><Link className="brand" href="/home"><Mark size={46} /><span>NEXUSFERA</span></Link><nav aria-label="NEXUSFERA">{nav}</nav><span className="grow" /><InstallButton label={t('install')} />{out}</div>

@@ -25,6 +25,7 @@ export function AppProvider({ initial, children }: { initial: { me: Me; ai: bool
   const t = useMemo(() => translator(state.me.locale), [state.me.locale]);
   const refresh = useCallback(async () => { try { setState(await api('GET', '/me')); } catch { /* the next tick tries again */ } }, []);
   useEffect(() => { document.documentElement.lang = state.me.locale; document.documentElement.dir = dirOf(state.me.locale); }, [state.me.locale]);
+  useEffect(() => { displayTz = state.me.timezone || undefined; }, [state.me.timezone]);
   usePolling(refresh, 20_000);
   const toast = useCallback((text: string) => setNote({ text, id: Date.now() }), []);
   useEffect(() => { if (note) { const i = setTimeout(() => setNote(null), 5000); return () => clearTimeout(i); } }, [note]);
@@ -58,9 +59,11 @@ export function useApi<T = any>(path: string | null) {
   useEffect(() => { set(null); load(); }, [load]);
   return { data, set, error, load };
 }
+/** The region each person picks shows dates and times in their own time zone. */
+let displayTz: string | undefined;
 export function ago(iso: string, l: Locale) {
   const s = (Date.parse(iso) - Date.now()) / 1000, a = Math.abs(s);
-  if (a > 6 * 86400) return new Intl.DateTimeFormat(l, { day: 'numeric', month: 'short', ...(a > 300 * 86400 ? { year: 'numeric' } : {}) }).format(new Date(iso));
+  if (a > 6 * 86400) return new Intl.DateTimeFormat(l, { day: 'numeric', month: 'short', ...(a > 300 * 86400 ? { year: 'numeric' } : {}), timeZone: displayTz }).format(new Date(iso));
   const f = new Intl.RelativeTimeFormat(l, { numeric: 'auto', style: 'short' });
   return a < 60 ? f.format(0, 'second') : a < 3600 ? f.format(Math.round(s / 60), 'minute') : a < 86400 ? f.format(Math.round(s / 3600), 'hour') : f.format(Math.round(s / 86400), 'day');
 }

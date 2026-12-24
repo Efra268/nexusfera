@@ -5,6 +5,15 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Edición de Navidad: marcos de perfil y tu región', 'Christmas edition: profile frames and your region', 'Édition de Noël : cadres de profil et ta région'],
+    items: [
+      ['Los primeros marcos para el perfil, con tema navideño (Navidad, dorado, nieve, pino). Elígelo en Ajustes y aparecerá alrededor de tu foto en toda la app.', 'The first profile frames, Christmas-themed (Christmas, gold, snow, evergreen). Pick one in Settings and it appears around your photo everywhere.', 'Les premiers cadres de profil, sur le thème de Noël (Noël, doré, neige, sapin). Choisis-le dans les Réglages ; il entoure ta photo partout.'],
+      ['Ahora eliges tu región, para que las fechas y horas se muestren en tu zona.', 'You now choose your region, so dates and times show in your own zone.', 'Tu choisis maintenant ta région, pour afficher dates et heures dans ton fuseau.'],
+      ['Un saludo especial de Navidad aparecerá el 25 de diciembre.', 'A special Christmas greeting will appear on 25 December.', 'Un message spécial de Noël apparaîtra le 25 décembre.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Estudia a tu manera y cambia de idioma sin errores', 'Study your way, and switch language without errors', 'Étudie à ta façon et change de langue sans erreur'],
     items: [
       ['Al subir un documento, apuntes o diapositivas, ahora eliges cómo estudiarlos: solo los puntos clave, o los puntos clave con su explicación, y si quieres además un test.', 'When you upload a document, notes or slides, you now choose how to study: just the key points, or the key points with an explanation — and whether to also get a test.', 'En important un document, des notes ou des diapositives, tu choisis comment étudier : seulement les points clés, ou les points clés avec explication — et si tu veux aussi un test.'],

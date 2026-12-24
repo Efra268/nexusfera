@@ -45,6 +45,12 @@ ul, ol { padding: 0; list-style: none; }
 .appbar { display: flex; align-items: center; gap: .6rem; padding: .5rem .9rem calc(.5rem + env(safe-area-inset-top)); background: var(--ink); color: var(--bg); font-weight: 500; position: relative; z-index: 18; }
 .appbar .btn { min-height: 2.1rem; padding: .25rem 1rem; background: var(--bg); color: var(--ink); border-color: var(--bg); }
 .appbar .x { display: grid; place-items: center; border: 0; background: none; color: inherit; padding: .2rem; cursor: pointer; }
+/* Avatar frames: a festive ring drawn with box-shadow, so it never changes layout. */
+.avatar.fr { margin: 3px; }
+.fr-christmas { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #c0392b, 0 0 0 8px #1e8449; }
+.fr-gold { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #d4af37, 0 0 0 7px #a67c00; }
+.fr-snow { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #aed6f1, 0 0 0 8px #5dade2; }
+.fr-evergreen { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #145a32, 0 0 0 8px #d4af37; }
 .btn.risk { color: var(--danger); } .btn.slim { min-height: 2.1rem; padding: .2rem .85rem; font-size: .875rem; }
 .icon { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; border: 0; background: none; border-radius: 50%; color: var(--mute); }
 .icon:hover:not(:disabled) { background: var(--well); color: var(--ink); }

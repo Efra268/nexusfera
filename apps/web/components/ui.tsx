@@ -8,10 +8,11 @@ import { topicColor } from '@/lib/topics';
 export const Mark = ({ size = 30 }: { size?: number }) => <img src={size < 30 ? '/brand/orb.webp' : '/brand/mark.webp'} width={size} height={size} alt="" />;
 export const Orb = ({ color }: { color: string }) => <i className="orb" style={{ '--c': color } as any} aria-hidden="true" />;
 export const TopicOrb = ({ topic }: { topic: string }) => <Orb color={topicColor(topic)} />;
-export function Avatar({ p, size = 44, link = true }: { p: { handle?: string | null; name?: string | null; avatar_id?: string | null }; size?: number; link?: boolean }) {
+export function Avatar({ p, size = 44, link = true }: { p: { handle?: string | null; name?: string | null; avatar_id?: string | null; frame?: string | null }; size?: number; link?: boolean }) {
   const hue = 188 + ([...(p.handle ?? 'x')].reduce((a, c) => a + c.charCodeAt(0) * 7, 0) % 140);
   const style = { width: size, height: size, fontSize: size * .4, background: `linear-gradient(140deg, hsl(${hue} 80% 40%), hsl(${hue + 45} 75% 32%))` };
-  const face = p.avatar_id ? <img className="avatar" src={`/api/media/${p.avatar_id}`} alt="" style={{ width: size, height: size }} /> : <span className="avatar" style={style}>{(p.name || p.handle || '?').trim().slice(0, 1).toUpperCase()}</span>;
+  const fr = p.frame && p.frame !== 'none' ? ` fr fr-${p.frame}` : '';
+  const face = p.avatar_id ? <img className={`avatar${fr}`} src={`/api/media/${p.avatar_id}`} alt="" style={{ width: size, height: size }} /> : <span className={`avatar${fr}`} style={style}>{(p.name || p.handle || '?').trim().slice(0, 1).toUpperCase()}</span>;
   return link && p.handle ? <Link href={`/u/${p.handle}`} tabIndex={-1} aria-hidden="true" style={{ textDecoration: 'none', alignSelf: 'start' }}>{face}</Link> : face;
 }
 /** Plain text with working links, mentions and hashtags. Never renders HTML. */

@@ -6,7 +6,7 @@ import { notify } from './notifications';
 export async function profile(viewer: string, handle: string) {
   const p = await one(
     `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.country,p.occupation,p.university,p.interests,p.avatar_id,p.verified,u.created_at,p.user_id=$1 AS mine,
-      p.private,p.followers_public,p.following_public,
+      p.private,p.followers_public,p.following_public,p.frame,
       (SELECT count(*)::int FROM follows WHERE followee_id=p.user_id AND NOT pending) AS followers,(SELECT count(*)::int FROM follows WHERE follower_id=p.user_id AND NOT pending) AS following,
       EXISTS (SELECT 1 FROM follows WHERE follower_id=$1 AND followee_id=p.user_id AND NOT pending) AS followed,
       EXISTS (SELECT 1 FROM follows WHERE follower_id=$1 AND followee_id=p.user_id AND pending) AS requested,
@@ -38,14 +38,14 @@ export async function rejectFollow(me: Me, followerId: string) {
 }
 /** Pending follow requests waiting for my approval, newest first. */
 export const followRequests = (me: Me) => q(
-  `SELECT p.user_id AS id,p.handle,p.name,p.avatar_id,p.verified,f.created_at
+  `SELECT p.user_id AS id,p.handle,p.name,p.avatar_id,p.verified,p.frame,f.created_at
    FROM follows f JOIN profiles p ON p.user_id=f.follower_id JOIN users u ON u.id=p.user_id
    WHERE f.followee_id=$1 AND f.pending AND u.status='active'
      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=$1))
    ORDER BY f.created_at DESC LIMIT 100`, [me.id]);
 /** My "best friends" list, and adding to or removing from it. */
 export const closeFriends = (me: Me) => q(
-  `SELECT p.user_id AS id,p.handle,p.name,p.avatar_id,p.verified FROM close_friends cf JOIN profiles p ON p.user_id=cf.friend_id JOIN users u ON u.id=p.user_id
+  `SELECT p.user_id AS id,p.handle,p.name,p.avatar_id,p.verified,p.frame FROM close_friends cf JOIN profiles p ON p.user_id=cf.friend_id JOIN users u ON u.id=p.user_id
    WHERE cf.user_id=$1 AND u.status='active' ORDER BY cf.created_at DESC LIMIT 500`, [me.id]);
 export async function setCloseFriend(me: Me, id: string, on: boolean) {
   if (id === me.id) throw new AppError(400, 'own_profile');
@@ -60,7 +60,7 @@ export async function followList(me: Me, handle: string, rel: 'followers' | 'fol
   if (target.user_id !== me.id && !(rel === 'followers' ? target.followers_public : target.following_public)) throw new AppError(403, 'private_list');
   const join = rel === 'followers' ? 'JOIN follows f ON f.follower_id=p.user_id AND f.followee_id=$2 AND NOT f.pending' : 'JOIN follows f ON f.followee_id=p.user_id AND f.follower_id=$2 AND NOT f.pending';
   return q(
-    `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.avatar_id,p.verified,p.user_id=$1 AS mine,
+    `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.avatar_id,p.verified,p.frame,p.user_id=$1 AS mine,
        EXISTS (SELECT 1 FROM follows WHERE follower_id=$1 AND followee_id=p.user_id AND NOT pending) AS followed,
        EXISTS (SELECT 1 FROM close_friends cf WHERE cf.user_id=$1 AND cf.friend_id=p.user_id) AS close_friend
      FROM profiles p JOIN users u ON u.id=p.user_id ${join}
@@ -73,12 +73,17 @@ export async function block(me: Me, id: string, on: boolean) {
   await q('INSERT INTO blocks(blocker_id,blocked_id) SELECT $1,id FROM users WHERE id=$2 ON CONFLICT DO NOTHING', [me.id, id]);
   await q('DELETE FROM follows WHERE (follower_id=$1 AND followee_id=$2) OR (follower_id=$2 AND followee_id=$1)', [me.id, id]);
 }
-export async function updateProfile(me: Me, i: Partial<Pick<Me, 'name' | 'bio' | 'country' | 'occupation' | 'university' | 'locale' | 'interests' | 'show_presence' | 'read_receipts' | 'private' | 'followers_public' | 'following_public'>> & { avatar_id?: string | null }) {
+/** The avatar frames a user may choose; the first set is Christmas-themed. */
+export const FRAMES = ['none', 'christmas', 'gold', 'snow', 'evergreen'] as const;
+const isTimezone = (tz: string) => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; } };
+export async function updateProfile(me: Me, i: Partial<Pick<Me, 'name' | 'bio' | 'country' | 'occupation' | 'university' | 'locale' | 'interests' | 'show_presence' | 'read_receipts' | 'private' | 'followers_public' | 'following_public' | 'timezone' | 'frame'>> & { avatar_id?: string | null }) {
   if (i.avatar_id && !(await one(`SELECT 1 FROM media WHERE id=$1 AND owner_id=$2 AND kind='image' AND received=parts`, [i.avatar_id, me.id]))) throw new AppError(400, 'bad_media');
+  if (i.timezone !== undefined && !isTimezone(i.timezone)) throw new AppError(400, 'bad_timezone');
+  if (i.frame !== undefined && !FRAMES.includes(i.frame as any)) throw new AppError(400, 'bad_frame');
   const n = { ...me, ...i };
   // A badge vouches for a name. Under another name it could be used to impersonate, so it has to be asked for again.
-  await q('UPDATE profiles SET name=$2,bio=$3,country=$4,locale=$5,interests=$6,show_presence=$7,read_receipts=$8,avatar_id=$9,occupation=$11,university=$12,private=$13,followers_public=$14,following_public=$15,verified=CASE WHEN $10 THEN verified END WHERE user_id=$1',
-    [me.id, n.name, n.bio, n.country, n.locale, n.interests, n.show_presence, n.read_receipts, n.avatar_id, n.name === me.name || me.role === 'admin', n.occupation, n.university, n.private, n.followers_public, n.following_public]);
+  await q('UPDATE profiles SET name=$2,bio=$3,country=$4,locale=$5,interests=$6,show_presence=$7,read_receipts=$8,avatar_id=$9,occupation=$11,university=$12,private=$13,followers_public=$14,following_public=$15,timezone=$16,frame=$17,verified=CASE WHEN $10 THEN verified END WHERE user_id=$1',
+    [me.id, n.name, n.bio, n.country, n.locale, n.interests, n.show_presence, n.read_receipts, n.avatar_id, n.name === me.name || me.role === 'admin', n.occupation, n.university, n.private, n.followers_public, n.following_public, n.timezone, n.frame]);
 }
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 const PLAIN = (col: string) => `translate(lower(${col}),'áéíóúàèìòùâêîôûäëïöüãõñç','aeiouaeiouaeiouaeiouaonc')`;
@@ -87,7 +92,7 @@ const SAME_AGE = `(u.birthdate > current_date - interval '18 years') = $2`;
 export async function findPeople(me: Me, o: { text: string; kind?: string; topic?: string }) {
   const words = plain(o.text).replace(/@/g, ' ').split(/\s+/).filter(Boolean).slice(0, 6), first = words[0] ?? '';
   return q(
-    `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.country,p.avatar_id,p.verified,p.user_id=$1 AS mine,
+    `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.country,p.avatar_id,p.verified,p.frame,p.user_id=$1 AS mine,
        (SELECT count(*)::int FROM follows WHERE followee_id=p.user_id) AS followers,
        EXISTS (SELECT 1 FROM follows WHERE follower_id=$1 AND followee_id=p.user_id) AS followed
      FROM profiles p JOIN users u ON u.id=p.user_id
@@ -99,7 +104,7 @@ export async function findPeople(me: Me, o: { text: string; kind?: string; topic
     [me.id, me.age < 18, words.map((w) => w.replace(/[\\%_]/g, '\\$&')), first.replace(/[\\%_]/g, '\\$&'), o.kind ?? null, o.topic ?? null]);
 }
 export const suggestions = (me: Me) => q(
-  `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.avatar_id,p.verified,cardinality(ARRAY(SELECT unnest(p.interests) INTERSECT SELECT unnest($2::text[]))) AS shared
+  `SELECT p.user_id AS id,p.handle,p.name,p.bio,p.avatar_id,p.verified,p.frame,cardinality(ARRAY(SELECT unnest(p.interests) INTERSECT SELECT unnest($2::text[]))) AS shared
    FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id<>$1 AND u.status='active' AND (u.birthdate > current_date - interval '18 years') = $3
      AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.user_id)
      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=$1))

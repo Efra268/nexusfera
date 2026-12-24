@@ -131,6 +131,15 @@ describe('account privacy, list visibility and best friends', () => {
     for (const l of ['ru', 'ar', 'de', 'pt', 'it', 'en', 'es'] as const) await a.ok('PATCH', '/me', { locale: l });
     expect((await a.ok('GET', '/me')).me.locale).toBe('es');
   });
+  it('saves a region and a profile frame, and rejects invalid ones', async () => {
+    const a = await person();
+    await a.ok('PATCH', '/me', { timezone: 'America/El_Salvador', frame: 'christmas' });
+    const me = (await a.ok('GET', '/me')).me;
+    expect(me.timezone).toBe('America/El_Salvador');
+    expect(me.frame).toBe('christmas');
+    expect((await a.call('PATCH', '/me', { timezone: 'Not/AReal_Zone' })).status).toBe(400);
+    expect((await a.call('PATCH', '/me', { frame: 'rainbow' })).status).toBe(400);
+  });
   it('private accounts approve followers and hide posts until then', async () => {
     const [a, b] = [await person(), await person()];
     await a.ok('PATCH', '/me', { private: true });

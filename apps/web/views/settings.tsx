@@ -5,14 +5,18 @@ import { useEffect, useRef, useState } from 'react';
 import { Avatar, Dialog, Empty, Load, TopicOrb } from '@/components/ui';
 import { api, uploadFile, useApi, useApp } from '@/lib/client';
 import { LOCALES, type Key } from '@/lib/i18n';
+import { TIMEZONES } from '@/lib/timezones';
 import { TOPICS } from '@/lib/topics';
+
+const FRAMES = ['none', 'christmas', 'gold', 'snow', 'evergreen'] as const;
 import { UNIVERSITIES } from '@/lib/academics';
 import { countryOptions } from '@/lib/countries';
 
 export const setTheme = (v: string) => { document.cookie = `nx_theme=${v};path=/;max-age=31536000;samesite=lax`; document.documentElement.dataset.theme = v === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : v; };
 export function Settings() {
   const { me, t, refresh, toast, fail } = useApp();
-  const [f, set] = useState({ name: me.name, bio: me.bio, country: me.country, occupation: me.occupation, university: me.university, locale: me.locale, interests: me.interests, show_presence: me.show_presence, read_receipts: me.read_receipts, private: me.private, followers_public: me.followers_public, following_public: me.following_public });
+  const [f, set] = useState({ name: me.name, bio: me.bio, country: me.country, occupation: me.occupation, university: me.university, locale: me.locale, interests: me.interests, show_presence: me.show_presence, read_receipts: me.read_receipts, private: me.private, followers_public: me.followers_public, following_public: me.following_public, timezone: me.timezone, frame: me.frame });
+  const zones = (() => { const d = Intl.DateTimeFormat().resolvedOptions().timeZone; const list = [...TIMEZONES]; for (const z of [f.timezone, d]) if (z && !list.some(([v]) => v === z)) list.unshift([z, z]); return list; })();
   const [student, setStudent] = useState(!!me.university);
   const [pw, setPw] = useState({ current: '', next: '' }), [del, setDel] = useState<string | null>(null), [theme, pick] = useState('system'), file = useRef<HTMLInputElement>(null);
   useEffect(() => { pick(document.cookie.match(/nx_theme=(\w+)/)?.[1] ?? 'system'); }, []);
@@ -27,6 +31,8 @@ export function Settings() {
       <label className="check"><input type="checkbox" checked={student} onChange={(e) => { setStudent(e.target.checked); if (!e.target.checked) set({ ...f, university: '' }); }} /><span>{t('is_student')}</span></label>
       {student && <label className="field">{t('university')}<select value={f.university} onChange={(e) => set({ ...f, university: e.target.value })}><option value="">{t('choose_university')}</option>{UNIVERSITIES.map((u) => <option key={u} value={u}>{u}</option>)}</select></label>}
       <label className="field">{t('language')}<select value={f.locale} onChange={(e) => set({ ...f, locale: e.target.value as any })}>{Object.entries(LOCALES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label className="field">{t('region')}<select value={f.timezone} onChange={(e) => set({ ...f, timezone: e.target.value })}>{zones.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select><small>{t('region_hint')}</small></label>
+      <div className="field">{t('profile_frame')}<div className="chips">{FRAMES.map((x) => <button type="button" key={x} className="chip" aria-pressed={f.frame === x} onClick={() => set({ ...f, frame: x })}><Avatar p={{ ...me, frame: x }} size={30} link={false} />{t(`fr_${x}` as Key)}</button>)}</div><small>{t('frame_hint')}</small></div>
       <div className="field">{t('interests')}<div className="chips">{TOPICS.slice(1).map((x) => <button type="button" key={x} className="chip" aria-pressed={f.interests.includes(x)} onClick={() => set({ ...f, interests: f.interests.includes(x) ? f.interests.filter((y) => y !== x) : [...f.interests, x] })}><TopicOrb topic={x} />{t(`t_${x}`)}</button>)}</div></div>
       <h2>{t('privacy')}</h2>
       <label className="check"><input type="checkbox" checked={f.private} onChange={(e) => set({ ...f, private: e.target.checked })} /><span>{t('private_account')}<small>{t('private_account_hint')}</small></span></label>
