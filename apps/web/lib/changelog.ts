@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Notas de voz', 'Voice notes', 'Notes vocales'],
+    items: [
+      ['Graba y envía notas de voz en mensajes y publicaciones con el botón del micrófono.', 'Record and send voice notes in messages and posts with the mic button.', 'Enregistrez et envoyez des notes vocales dans les messages et publications avec le bouton micro.'],
+      ['Generamos subtítulos automáticos para que todo el mundo pueda seguirlas.', 'We generate automatic subtitles so everyone can follow along.', 'Nous générons des sous-titres automatiques pour que tout le monde puisse suivre.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Buscador más inteligente', 'Smarter search', 'Recherche plus intelligente'],
     items: [
       ['La búsqueda de comunidades ahora entiende el significado, no solo las palabras exactas.', 'Community search now understands meaning, not just exact words.', 'La recherche de communautés comprend désormais le sens, pas seulement les mots exacts.'],

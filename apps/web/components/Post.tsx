@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import type { Post } from '@nexusfera/modules/social-network/posts';
 import { ago, api, useApp } from '@/lib/client';
+import { AudioNote } from '@/components/Voice';
 import type { Key } from '@/lib/i18n';
 import { Composer } from './Composer';
 import { useNexus } from './Nexus';
@@ -12,7 +13,7 @@ import { ReportDialog } from './Report';
 import { Avatar, Dialog, Mark, Menu, RichText, TopicOrb } from './ui';
 
 export const REACTIONS: [string, string, Key][] = [['like', '❤️', 'like'], ['insight', '💡', 'insight'], ['love', '🤩', 'love'], ['laugh', '😄', 'laugh'], ['disagree', '🤔', 'disagree']];
-const Media = ({ items }: { items: Post['media'] }) => items.length ? <div className={`pics n${items.length}`}>{items.map((m) => m.kind === 'image' ? <a key={m.id} href={`/api/media/${m.id}`} target="_blank" rel="noreferrer"><img src={`/api/media/${m.id}`} alt="" loading="lazy" /></a> : <video key={m.id} src={`/api/media/${m.id}`} controls playsInline preload="metadata" />)}</div> : null;
+const Media = ({ items }: { items: Post['media'] }) => items.length ? <div className={`pics n${items.length}`}>{items.map((m) => m.kind === 'image' ? <a key={m.id} href={`/api/media/${m.id}`} target="_blank" rel="noreferrer"><img src={`/api/media/${m.id}`} alt="" loading="lazy" /></a> : m.kind === 'audio' ? <AudioNote key={m.id} id={m.id} transcript={m.transcript} /> : <video key={m.id} src={`/api/media/${m.id}`} controls playsInline preload="metadata" />)}</div> : null;
 
 export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?: boolean; onChange(p: Post): void; onRemove(): void }) {
   const { t, locale, ai, toast, fail } = useApp();

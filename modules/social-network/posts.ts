@@ -15,7 +15,7 @@ export type Post = {
   author: { id: string; handle: string; name: string; avatar_id: string | null; verified: Verified | null; followed: boolean };
   pinned: boolean | null;
   community: { slug: string; name: string } | null;
-  media: { id: string; kind: 'image' | 'video' }[];
+  media: { id: string; kind: 'image' | 'video' | 'audio'; transcript?: string | null }[];
   poll: { id: string; label: string; votes: number }[] | null; my_vote: string | null;
   reactions: Record<string, number>; my_reaction: string | null; comments: number; reposts: number; reposted: boolean; saved: boolean;
   repost: Post | null; reason?: { code: string; topic?: string };
@@ -39,7 +39,7 @@ export async function hydrate(viewer: string, ids: string[], nested = false): Pr
       json_build_object('id',a.user_id,'handle',a.handle,'name',a.name,'avatar_id',a.avatar_id,'verified',a.verified,'frame',a.frame,
         'followed',EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=a.user_id)) AS author,
       (SELECT json_build_object('slug',c.slug,'name',c.name) FROM communities c WHERE c.id=p.community_id) AS community,
-      COALESCE((SELECT json_agg(json_build_object('id',m.id,'kind',m.kind) ORDER BY pm.position) FROM post_media pm JOIN media m ON m.id=pm.media_id WHERE pm.post_id=p.id),'[]') AS media,
+      COALESCE((SELECT json_agg(json_build_object('id',m.id,'kind',m.kind,'transcript',m.transcript) ORDER BY pm.position) FROM post_media pm JOIN media m ON m.id=pm.media_id WHERE pm.post_id=p.id),'[]') AS media,
       (SELECT json_agg(json_build_object('id',o.id,'label',o.label,'votes',(SELECT count(*) FROM poll_votes v WHERE v.option_id=o.id)) ORDER BY o.position) FROM poll_options o WHERE o.post_id=p.id) AS poll,
       (SELECT option_id FROM poll_votes v WHERE v.post_id=p.id AND v.user_id=$1) AS my_vote,
       COALESCE((SELECT json_object_agg(kind,n) FROM (SELECT kind,count(*) AS n FROM reactions r WHERE r.post_id=p.id GROUP BY kind) x),'{}') AS reactions,

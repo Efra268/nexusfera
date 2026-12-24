@@ -28,3 +28,14 @@ export function sniffMedia(b: Uint8Array): { kind: 'image' | 'video'; mime: stri
   if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return { kind: 'video', mime: 'video/webm' };
   return null;
 }
+
+/** Sniffs a voice-note container for the dedicated audio endpoint. WebM/Ogg are treated as audio here. */
+export function sniffAudio(b: Uint8Array): { kind: 'audio'; mime: string } | null {
+  const s = (o: number, n: number) => String.fromCharCode(...b.subarray(o, o + n));
+  if (s(0, 4) === 'OggS') return { kind: 'audio', mime: 'audio/ogg' };
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return { kind: 'audio', mime: 'audio/webm' };
+  if (s(0, 4) === 'RIFF' && s(8, 4) === 'WAVE') return { kind: 'audio', mime: 'audio/wav' };
+  if (s(0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe6) === 0xe2)) return { kind: 'audio', mime: 'audio/mpeg' };
+  if (s(4, 4) === 'ftyp' && /^(M4A|mp4|isom|dash)/.test(s(8, 4))) return { kind: 'audio', mime: 'audio/mp4' };
+  return null;
+}

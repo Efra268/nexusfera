@@ -93,3 +93,8 @@ export async function uploadFile(file: File): Promise<{ id: string; kind: 'image
   for (let n = 1; n < m.parts; n++) await api('PUT', `/media/${m.id}/parts/${n}`, blob.slice(n * PART, (n + 1) * PART));
   return m;
 }
+
+/** Upload a recorded voice note; its subtitles are transcribed in the background. */
+export async function uploadAudio(blob: Blob): Promise<{ id: string; kind: 'audio' }> {
+  return api('POST', '/media/audio', blob);
+}

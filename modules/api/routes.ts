@@ -20,7 +20,7 @@ import * as flash from '../education/flashcards';
 import { embed } from '@nexusfera/integrations/embeddings';
 import * as msg from '../messaging/messaging';
 import * as push from '../notifications/push';
-import { LIMITS, PART, saveMedia, savePart, serveMedia } from '../multimedia/media';
+import { LIMITS, PART, saveAudio, saveMedia, savePart, serveMedia } from '../multimedia/media';
 import * as news from '../news/news';
 import { isCountry, isRegion } from '@nexusfera/core/countries';
 import * as safety from '../safety/safety';
@@ -118,6 +118,7 @@ async function rawBody(req: Request, max: number) {
 }
 route('POST /media', 'user', 'Upload one image or video as the raw request body. For a file over 4 MiB: total=bytes, and only its first 4 MiB here', null, async (c) =>
   saveMedia(c.me.id, await rawBody(c.req, LIMITS.video), z.coerce.number().int().positive().max(1e9).optional().catch(undefined).parse(c.query.get('total') ?? undefined)));
+route('POST /media/audio', 'user', 'Upload a voice note (raw audio body). Subtitles are generated in the background', null, async (c) => saveAudio(c.me.id, await rawBody(c.req, LIMITS.audio)));
 route('PUT /media/:id/parts/:n', 'user', 'Next part of a large file, in order (1, 2, …), 4 MiB each but the last', null, async (c) => savePart(c.me.id, c.p.id, z.coerce.number().int().min(1).catch(0).parse(c.p.n), await rawBody(c.req, PART)));
 route('GET /media/:id', 'user', 'Image or video, with the permissions of where it was shared', null, (c) => serveMedia(c.me.id, c.p.id, c.req.headers.get('range')));
 

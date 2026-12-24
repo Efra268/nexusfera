@@ -2,6 +2,7 @@ import { q } from '@nexusfera/database/client';
 import { enqueue, onJob } from '@nexusfera/core/jobs/queue';
 import { badges, notify } from '../social-network/notifications';
 import { pushToUser, summaryFor } from '../notifications/push';
+import { transcribeMedia } from '../multimedia/media';
 
 /**
  * Background-job handlers. Importing this module registers them; it has no other effect.
@@ -13,6 +14,12 @@ import { pushToUser, summaryFor } from '../notifications/push';
  * back at creation (they must not fire before the post is public), so send them now.
  * Visibility itself is already time-gated in SQL, so this job only delivers notifications.
  */
+// Generate subtitles for a freshly uploaded voice note (Groq Whisper, best-effort).
+onJob('audio.transcribe', async (p) => {
+  const mediaId = String(p.mediaId ?? '');
+  if (mediaId) await transcribeMedia(mediaId);
+});
+
 onJob('post.activate', async (p) => {
   const postId = String(p.postId ?? '');
   const actorId = String(p.actorId ?? '');

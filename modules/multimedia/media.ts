@@ -1,8 +1,10 @@
 import { one, q } from '@nexusfera/database/client';
-import { AppError, rateLimit, sniffMedia } from '@nexusfera/security/guard';
+import { AppError, rateLimit, sniffAudio, sniffMedia } from '@nexusfera/security/guard';
+import { enqueue } from '@nexusfera/core/jobs/queue';
+import { transcribe } from '@nexusfera/integrations/transcribe';
 import { storage } from './storage';
 
-export const LIMITS = { image: 8 * 1024 * 1024, video: 80 * 1024 * 1024 };
+export const LIMITS = { image: 8 * 1024 * 1024, video: 80 * 1024 * 1024, audio: 12 * 1024 * 1024 };
 /** Size of every part but the last, and the most a single answer carries. */
 export const PART = 4 * 1024 * 1024;
 const key = (id: string, part: number) => (part ? `${id}.${part}` : id); // id is always a database uuid, never user text
@@ -35,12 +37,32 @@ export async function saveMedia(ownerId: string, bytes: Uint8Array, total = byte
   await storage().put(key(m!.id, 0), bytes);
   return m!;
 }
+/** Stores a voice note (single part) and queues its transcription for subtitles. */
+export async function saveAudio(ownerId: string, bytes: Uint8Array) {
+  await rateLimit(`upload:${ownerId}`, 40, 3600);
+  const kind = sniffAudio(bytes);
+  if (!kind) throw new AppError(415, 'bad_file_type');
+  if (bytes.length > LIMITS.audio) throw new AppError(413, 'file_too_big');
+  const m = await one('INSERT INTO media(owner_id,kind,mime,bytes,parts) VALUES ($1,$2,$3,$4,1) RETURNING id,kind,mime,parts,received', [ownerId, 'audio', kind.mime, bytes.length]);
+  await storage().put(key(m!.id, 0), bytes);
+  await enqueue('audio.transcribe', { mediaId: m!.id }, { dedupe: `tr:${m!.id}` });
+  return m!;
+}
 export async function savePart(ownerId: string, id: string, n: number, bytes: Uint8Array) {
   const m = await one('SELECT bytes,parts,received FROM media WHERE id=$1 AND owner_id=$2', [id, ownerId]);
   if (!m) throw new AppError(404, 'not_found');
   if (n !== m.received || n >= m.parts || bytes.length !== Math.min(PART, m.bytes - n * PART)) throw new AppError(400, 'bad_part');
   await storage().put(key(id, n), bytes);
   await q('UPDATE media SET received=$2 WHERE id=$1 AND received=$3', [id, n + 1, n]);
+}
+/** Transcribe a stored voice note into subtitles. Idempotent; a no-op if the key is unset. */
+export async function transcribeMedia(mediaId: string) {
+  const m = await one('SELECT id,mime,bytes,parts,received FROM media WHERE id=$1 AND kind=$2', [mediaId, 'audio']);
+  if (!m || m.received !== m.parts) return;
+  const buf = await storage().read(key(m.id, 0), 0, m.bytes);
+  if (!buf) return;
+  const tr = await transcribe(new Uint8Array(buf), m.mime);
+  if (tr) await q('UPDATE media SET transcript=$2, transcript_lang=$3 WHERE id=$1', [m.id, tr.text, tr.lang]);
 }
 export async function deleteFiles(files: { id: string; parts: number }[]) {
   await Promise.all(files.flatMap((f) => Array.from({ length: f.parts }, (_, n) => storage().remove(key(f.id, n)))));
