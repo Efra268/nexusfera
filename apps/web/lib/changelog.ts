@@ -16,6 +16,14 @@ export const CHANGELOG: Update[] = [
   },
   {
     date: '2026-12-24',
+    title: ['Emojis y stickers', 'Emojis and stickers', 'Émojis et autocollants'],
+    items: [
+      ['Ahora puedes enviar emojis y stickers en los comentarios y en los chats privados, y crear tus propios stickers desde una imagen.', 'You can now send emojis and stickers in comments and private chats, and create your own stickers from an image.', 'Tu peux maintenant envoyer des émojis et des autocollants dans les commentaires et les chats privés, et créer tes propres autocollants à partir d’une image.'],
+      ['Da me gusta y edita comentarios, además de responder y mencionar como ya podías.', 'Like and edit comments, on top of replying and mentioning as before.', 'Aime et modifie les commentaires, en plus de répondre et de mentionner comme avant.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Edita tus publicaciones', 'Edit your posts', 'Modifie tes publications'],
     items: [
       ['Ahora puedes editar el texto de tus publicaciones desde el menú (···) → Editar. Queda una marca de "editado".', 'You can now edit the text of your posts from the (···) menu → Edit. An "edited" mark is shown.', 'Tu peux maintenant modifier le texte de tes publications depuis le menu (···) → Modifier. Une mention « modifié » apparaît.'],

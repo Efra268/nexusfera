@@ -2,6 +2,7 @@ import { one, q, tx } from '@nexusfera/database/client';
 import { AppError, audit, rateLimit } from '@nexusfera/security/guard';
 import { ageOn, type Me } from '../auth/auth';
 import { reviewMessage } from '../safety/safety';
+import { validateSticker } from '../social-network/stickers';
 
 /** Publishes the public key used for end-to-end chats. Adults only; a minor's chats are always readable for safety review. */
 export async function setPublicKey(me: Me, publicKey: string) {
@@ -80,7 +81,7 @@ async function membership(me: Me, id: string) {
 export async function openConversation(me: Me, id: string, after?: string) {
   const c = await membership(me, id);
   const messages = (await q(
-    `SELECT m.id,m.body,m.media_id,m.encrypted,m.created_at,m.sender_id=$2 AS mine,p.handle,p.name,p.avatar_id,p.verified FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id
+    `SELECT m.id,m.body,m.media_id,m.sticker,m.encrypted,m.created_at,m.sender_id=$2 AS mine,p.handle,p.name,p.avatar_id,p.verified FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id
      WHERE m.conversation_id=$1 AND m.created_at > $3 ORDER BY m.created_at DESC LIMIT 100`, [id, me.id, after ?? '-infinity'])).reverse();
   await q('UPDATE conversation_members SET last_read_at=clock_timestamp() WHERE conversation_id=$1 AND user_id=$2', [id, me.id]);
   // In channels the member list is private. Presence and receipts respect each person's setting, and work both ways.
@@ -109,10 +110,12 @@ export async function pinMessage(me: Me, id: string, on: boolean) {
     await t('UPDATE messages SET pinned_at=COALESCE(pinned_at,now()),pinned_by=$2 WHERE id=$1', [id, me.id]);
   });
 }
-export async function sendMessage(me: Me, id: string, body: string, mediaId?: string, encrypted = false) {
+export async function sendMessage(me: Me, id: string, body: string, mediaId?: string, encrypted = false, sticker?: string) {
   await rateLimit(`message:${me.id}`, 60, 60);
   const c = await membership(me, id);
-  if (!body && !mediaId) throw new AppError(400, 'empty_message');
+  const sticky = sticker ? await validateSticker(me, sticker) : null;
+  if (!body && !mediaId && !sticky) throw new AppError(400, 'empty_message');
+  if (sticky && encrypted) throw new AppError(403, 'cannot_encrypt'); // a sticker is not encrypted
   if (c.kind === 'channel' && c.role !== 'owner') throw new AppError(403, 'read_only');
   const others = c.kind === 'channel' ? [] : (await q('SELECT user_id FROM conversation_members WHERE conversation_id=$1 AND user_id<>$2', [id, me.id])).map((r) => r.user_id);
   // Checked on every message: people turn 18, block each other or get suspended after a chat begins.
@@ -128,11 +131,11 @@ export async function sendMessage(me: Me, id: string, body: string, mediaId?: st
     if (!(await one('SELECT 1 FROM media WHERE id=$1 AND owner_id=$2 AND received=parts', [mediaId, me.id]))) throw new AppError(400, 'bad_media');
   }
   const m = await tx(async (t) => {
-    const [m] = await t('INSERT INTO messages(conversation_id,sender_id,body,media_id,encrypted) VALUES ($1,$2,$3,$4,$5) RETURNING id,created_at', [id, me.id, body, mediaId ?? null, encrypted]);
+    const [m] = await t('INSERT INTO messages(conversation_id,sender_id,body,media_id,encrypted,sticker) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,created_at', [id, me.id, body, mediaId ?? null, encrypted, sticky]);
     await t('UPDATE conversations SET last_message_at=$2 WHERE id=$1', [id, m.created_at]);
     return m;
   });
   // Encrypted adult-to-adult text is unreadable here and carries no minor, so there is nothing to review.
-  if (!encrypted) await reviewMessage(id, m.id, me.id, body, minor);
-  return { ...m, encrypted };
+  if (!encrypted && body) await reviewMessage(id, m.id, me.id, body, minor);
+  return { ...m, encrypted, sticker: sticky };
 }

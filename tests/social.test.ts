@@ -59,7 +59,7 @@ describe('posts', () => {
     const m = await a.ok('POST', '/media', PNG);
     expect((await b.raw('GET', `/media/${m.id}`)).status).toBe(404); // not shared yet
     expect((await b.call('POST', '/posts', { body: 'stolen', media: [m.id] })).status).toBe(400);
-    await a.ok('POST', '/posts', { media: [m.id] });
+    const p = await a.ok('POST', '/posts', { media: [m.id] });
     // A large video in parts: in order, exact sizes, unusable until complete, served whole and by ranges across parts.
     const M4 = 4 * 1024 * 1024, big = Buffer.alloc(M4 + 1000, 7); Buffer.from('1a45dfa3', 'hex').copy(big); big[M4] = 99;
     expect((await a.call('POST', `/media?total=${500 * 1024 * 1024}`, big.subarray(0, M4))).data.error).toBe('file_too_big');
@@ -76,6 +76,14 @@ describe('posts', () => {
     expect([r.status, r.headers.get('content-type'), (await r.arrayBuffer()).byteLength]).toEqual([206, 'image/png', 8]);
     const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0, 6, 71, 80, 83, 33, 0xff, 0xdb, 0, 3, 9, 0xff, 0xda, 1, 2]);
     expect([...stripJpegMetadata(jpeg)]).toEqual([0xff, 0xd8, 0xff, 0xdb, 0, 3, 9, 0xff, 0xda, 1, 2]);
+    // Stickers: a built-in on a comment, and saving/sending one of your own images.
+    await a.ok('POST', `/posts/${p.id}/comments`, { sticker: 'p:fire' });
+    const sv = await a.ok('POST', '/stickers', { media_id: m.id });
+    expect((await a.ok('GET', '/stickers')).mine.map((x: any) => x.id)).toContain(sv.id);
+    await a.ok('POST', `/posts/${p.id}/comments`, { sticker: `m:${m.id}` });
+    expect((await a.call('POST', `/posts/${p.id}/comments`, { sticker: 'p:nope' })).data.error).toBe('bad_sticker');
+    expect((await a.call('POST', `/posts/${p.id}/comments`, {})).status).toBe(400); // neither text nor sticker
+    expect((await a.ok('GET', `/posts/${p.id}`)).comments.some((x: any) => x.sticker === 'p:fire')).toBe(true);
   });
 });
 

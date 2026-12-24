@@ -23,6 +23,7 @@ import * as stories from '../social-network/stories';
 import * as feed from '../social-network/feed';
 import { badges, listNotifications } from '../social-network/notifications';
 import * as people from '../social-network/people';
+import * as stickers from '../social-network/stickers';
 import * as posts from '../social-network/posts';
 import * as ver from '../verification/verification';
 
@@ -92,10 +93,13 @@ route('PUT /posts/:id/saved', 'user', 'Save or unsave', z.object({ on: z.boolean
 route('PUT /posts/:id/pin', 'user', 'Keep own post first on own profile', z.object({ on: z.boolean() }), (c) => posts.pinPost(c.me, c.p.id, c.body.on));
 route('POST /posts/:id/vote', 'user', 'Vote in a poll', z.object({ option: id }), (c) => posts.vote(c.me, c.p.id, c.body.option));
 route('POST /posts/:id/not-interested', 'user', 'Show less like this', null, (c) => feed.notInterested(c.me.id, c.p.id));
-route('POST /posts/:id/comments', 'user', 'Comment or reply', z.object({ body: line(2000, 1), parentId: id.optional() }), (c) => posts.addComment(c.me, c.p.id, c.body.body, c.body.parentId));
+route('POST /posts/:id/comments', 'user', 'Comment or reply', z.object({ body: line(2000).default(''), parentId: id.optional(), sticker: line(80).optional() }), (c) => posts.addComment(c.me, c.p.id, c.body.body, c.body.parentId, c.body.sticker));
 route('PATCH /comments/:id', 'user', 'Edit own comment', z.object({ body: line(2000, 1) }), (c) => posts.editComment(c.me, c.p.id, c.body.body));
 route('PUT /comments/:id/like', 'user', 'Like or unlike a comment', z.object({ on: z.boolean() }), (c) => posts.likeComment(c.me, c.p.id, c.body.on));
 route('DELETE /comments/:id', 'user', 'Delete own comment', null, (c) => posts.deleteComment(c.me, c.p.id));
+route('GET /stickers', 'user', 'Built-in stickers and the viewer\'s own', null, (c) => stickers.listStickers(c.me));
+route('POST /stickers', 'user', 'Save an uploaded image as a sticker', z.object({ media_id: id }), (c) => stickers.createSticker(c.me, c.body.media_id));
+route('DELETE /stickers/:id', 'user', 'Delete one of my stickers', null, (c) => stickers.deleteSticker(c.me, c.p.id));
 async function rawBody(req: Request, max: number) {
   if (Number(req.headers.get('content-length') ?? 0) > max) throw new AppError(413, 'file_too_big');
   const chunks: Uint8Array[] = []; let n = 0;
@@ -128,7 +132,7 @@ route('GET /channels', 'user', 'Public channels', null, (c) => msg.listChannels(
 route('POST /channels/:id/join', 'user', 'Join a public channel', null, (c) => msg.joinChannel(c.me, c.p.id));
 route('GET /conversations/:id', 'user', 'Messages; after=ISO date returns only newer ones', null, (c) => msg.openConversation(c.me, c.p.id, z.iso.datetime().optional().catch(undefined).parse(c.query.get('after') ?? undefined)));
 route('PUT /me/keys', 'user', 'Publish my end-to-end public key (adults only)', z.object({ publicKey: z.string().max(400) }), (c) => msg.setPublicKey(c.me, c.body.publicKey));
-route('POST /conversations/:id/messages', 'user', 'Send a message; encrypted=true for end-to-end text', z.object({ body: line(8000).default(''), mediaId: id.optional(), encrypted: z.boolean().default(false) }), (c) => msg.sendMessage(c.me, c.p.id, c.body.body, c.body.mediaId, c.body.encrypted));
+route('POST /conversations/:id/messages', 'user', 'Send a message; encrypted=true for end-to-end text', z.object({ body: line(8000).default(''), mediaId: id.optional(), encrypted: z.boolean().default(false), sticker: line(80).optional() }), (c) => msg.sendMessage(c.me, c.p.id, c.body.body, c.body.mediaId, c.body.encrypted, c.body.sticker));
 route('PUT /messages/:id/pin', 'user', 'Pin a message for everyone in the conversation (up to 3)', z.object({ on: z.boolean() }), (c) => msg.pinMessage(c.me, c.p.id, c.body.on));
 route('DELETE /conversations/:id', 'user', 'Leave a conversation', null, (c) => msg.leaveConversation(c.me, c.p.id));
 
