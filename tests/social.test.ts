@@ -25,6 +25,10 @@ describe('posts', () => {
     expect((await b.ok('GET', '/notifications')).map((n: any) => n.kind)).toContain('reply');
     await b.ok('PUT', `/posts/${p.id}/saved`, { on: true });
     expect(await b.ok('GET', '/saved')).toHaveLength(1);
+    // The author can edit their own post; it re-detects language/tags and is marked edited. Others cannot.
+    const e = await a.ok('PATCH', `/posts/${p.id}`, { body: 'Now in English about history #Rome' });
+    expect(e).toMatchObject({ body: 'Now in English about history #Rome', lang: 'en', tags: ['rome'], edited: true });
+    expect((await b.call('PATCH', `/posts/${p.id}`, { body: 'hacked' })).status).toBe(404);
     const rp = await b.ok('POST', '/posts', { repostOf: p.id });
     expect(rp.repost.id).toBe(p.id);
     expect(await b.ok('POST', '/posts', { repostOf: p.id })).toEqual({ undone: true });

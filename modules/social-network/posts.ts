@@ -9,7 +9,7 @@ import { reviewPublic } from '../safety/safety';
 import { notify } from './notifications';
 
 export type Post = {
-  id: string; body: string; lang: string; topic: string; tags: string[]; created_at: string; mine: boolean;
+  id: string; body: string; lang: string; topic: string; tags: string[]; created_at: string; edited: boolean; mine: boolean;
   author: { id: string; handle: string; name: string; avatar_id: string | null; verified: Verified | null; followed: boolean };
   pinned: boolean | null;
   community: { slug: string; name: string } | null;
@@ -32,7 +32,7 @@ export const VISIBLE = `p.hidden_at IS NULL
 export async function hydrate(viewer: string, ids: string[], nested = false): Promise<Post[]> {
   if (!ids.length) return [];
   const rows = await q(
-    `SELECT p.id,p.body,p.lang,p.topic,p.tags,p.created_at,p.repost_of,p.author_id=$1 AS mine,p.id=a.pinned_post AS pinned,
+    `SELECT p.id,p.body,p.lang,p.topic,p.tags,p.created_at,p.edited_at IS NOT NULL AS edited,p.repost_of,p.author_id=$1 AS mine,p.id=a.pinned_post AS pinned,
       json_build_object('id',a.user_id,'handle',a.handle,'name',a.name,'avatar_id',a.avatar_id,'verified',a.verified,'frame',a.frame,
         'followed',EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=a.user_id)) AS author,
       (SELECT json_build_object('slug',c.slug,'name',c.name) FROM communities c WHERE c.id=p.community_id) AS community,
@@ -109,6 +109,20 @@ export async function deletePost(me: Me, id: string) {
   const gone = await q(
     `DELETE FROM posts p WHERE p.id=$1 AND (p.author_id=$2 OR EXISTS (SELECT 1 FROM community_members m WHERE m.community_id=p.community_id AND m.user_id=$2 AND m.role IN ('owner','moderator'))) RETURNING id`, [id, me.id]);
   if (!gone.length) throw new AppError(404, 'not_found');
+}
+/** Edit the text of one's own post. Re-detects language and tags, re-checks the content, and marks the post as edited. */
+export async function editPost(me: Me, id: string, body: string) {
+  const p = await one<{ repost_of: string | null; media: number; poll: boolean }>(
+    `SELECT p.repost_of, (SELECT count(*)::int FROM post_media WHERE post_id=p.id) AS media, EXISTS (SELECT 1 FROM poll_options WHERE post_id=p.id) AS poll
+     FROM posts p WHERE p.id=$1 AND p.author_id=$2 AND p.hidden_at IS NULL`, [id, me.id]);
+  if (!p) throw new AppError(404, 'not_found');
+  if (p.repost_of && !body) throw new AppError(400, 'empty_post'); // a bare repost has no text to edit
+  if (!body && !p.media && !p.poll) throw new AppError(400, 'empty_post');
+  const tags = [...new Set([...body.matchAll(/#([\p{L}\p{N}_]{2,40})/gu)].map((m) => m[1].toLowerCase()))].slice(0, 10);
+  await q('UPDATE posts SET body=$2,lang=$3,tags=$4,edited_at=now() WHERE id=$1', [id, body, detectLang(body), tags]);
+  await reviewPublic('post', id, me.id, body);
+  await emit('post.created', { postId: id, text: body });
+  return (await hydrate(me.id, [id]))[0];
 }
 export async function react(me: Me, id: string, kind: string | null) {
   const p = await mustSee(me.id, id);

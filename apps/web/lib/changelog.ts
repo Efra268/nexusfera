@@ -16,6 +16,13 @@ export const CHANGELOG: Update[] = [
   },
   {
     date: '2026-12-24',
+    title: ['Edita tus publicaciones', 'Edit your posts', 'Modifie tes publications'],
+    items: [
+      ['Ahora puedes editar el texto de tus publicaciones desde el menú (···) → Editar. Queda una marca de "editado".', 'You can now edit the text of your posts from the (···) menu → Edit. An "edited" mark is shown.', 'Tu peux maintenant modifier le texte de tes publications depuis le menu (···) → Modifier. Une mention « modifié » apparaît.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Guía de estudio con tus apuntes y NexusIA', 'Study guide from your notes with NexusIA', 'Guide d’étude avec tes notes et NexusIA'],
     items: [
       ['Sube apuntes, PDF, diapositivas o documentos y NEXUSFERA te arma una guía de estudio ordenada, fiel a tu material.', 'Upload notes, a PDF, slides or documents and NEXUSFERA builds you an ordered study guide, faithful to your material.', 'Téléverse des notes, un PDF, des diapositives ou des documents et NEXUSFERA te crée un guide d’étude ordonné, fidèle à ton contenu.'],

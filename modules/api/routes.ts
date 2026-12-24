@@ -85,6 +85,7 @@ route('GET /saved', 'user', 'Saved posts', null, (c) => feed.savedPosts(c.me.id)
 route('GET /videos', 'user', 'Posts with video', null, (c) => feed.videoPosts(c.me.id));
 route('POST /posts', 'user', 'Publish, quote or repost', z.object({ body: line(5000).default(''), topic: topic.optional(), media: z.array(id).max(4).default([]), poll: z.array(line(80, 1)).max(6).refine((p) => p.length !== 1, 'at least two options').default([]), communitySlug: line(40).optional(), repostOf: id.optional(), audience: z.enum(['public', 'close']).optional() }), (c) => posts.createPost(c.me, c.body));
 route('GET /posts/:id', 'user', 'One post with comments', null, async (c) => ({ post: await posts.getPost(c.me.id, c.p.id), comments: await posts.listComments(c.me.id, c.p.id) }));
+route('PATCH /posts/:id', 'user', 'Edit the text of own post', z.object({ body: line(5000).default('') }), (c) => posts.editPost(c.me, c.p.id, c.body.body));
 route('DELETE /posts/:id', 'user', 'Delete own post (or as community staff)', null, (c) => posts.deletePost(c.me, c.p.id));
 route('PUT /posts/:id/reaction', 'user', 'React; null removes the reaction', z.object({ kind: z.enum(['like', 'insight', 'love', 'laugh', 'disagree']).nullable() }), (c) => posts.react(c.me, c.p.id, c.body.kind));
 route('PUT /posts/:id/saved', 'user', 'Save or unsave', z.object({ on: z.boolean() }), (c) => posts.bookmark(c.me, c.p.id, c.body.on));

@@ -17,8 +17,8 @@ const Media = ({ items }: { items: Post['media'] }) => items.length ? <div class
 export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?: boolean; onChange(p: Post): void; onRemove(): void }) {
   const { t, locale, ai, toast, fail } = useApp();
   const nexus = useNexus();
-  const [dialog, setDialog] = useState<'quote' | 'report' | 'delete' | null>(null);
-  const [tr, setTr] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const [dialog, setDialog] = useState<'quote' | 'report' | 'delete' | 'edit' | null>(null);
+  const [tr, setTr] = useState<string | null>(null), [busy, setBusy] = useState(false), [edit, setEdit] = useState('');
   // A plain repost shows the original post, and every action applies to that one.
   const plain = !post.body && !post.media.length && !post.poll && post.repost;
   const p = plain ? post.repost! : post;
@@ -34,13 +34,14 @@ export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?
     <div style={{ gridColumn: 1 }}><Avatar p={p.author} /></div>
     <div style={{ minWidth: 0, gridColumn: 2 }}>
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <div className="who grow"><Link href={`/u/${p.author.handle}`}>{p.author.name}<Seal v={p.author.verified} /></Link><span className="mute">@{p.author.handle}</span><Link className="mute" href={`/p/${p.id}`}><time dateTime={p.created_at} title={new Date(p.created_at).toLocaleString(locale)}>{ago(p.created_at, locale)}</time></Link>
+        <div className="who grow"><Link href={`/u/${p.author.handle}`}>{p.author.name}<Seal v={p.author.verified} /></Link><span className="mute">@{p.author.handle}</span><Link className="mute" href={`/p/${p.id}`}><time dateTime={p.created_at} title={new Date(p.created_at).toLocaleString(locale)}>{ago(p.created_at, locale)}</time></Link>{p.edited && <span className="mute" title={t('edited')}> · {t('edited')}</span>}
           {p.community && <Link className="mute" href={`/c/${p.community.slug}`}>{p.community.name}</Link>}{!r && p.topic !== 'general' && <span className="mute row" style={{ gap: '.35rem' }}><TopicOrb topic={p.topic} />{t(`t_${p.topic}` as Key)}</span>}</div>
         <Menu label={t('more')} icon={<Ellipsis size={19} />}>
           <button onClick={() => act(async () => { await navigator.clipboard.writeText(`${location.origin}/p/${p.id}`); toast(t('copied')); })}>{t('copy_link')}</button>
           {!p.mine && <button onClick={() => act(async () => { await api('POST', `/posts/${p.id}/not-interested`); toast(t('hidden_like')); onRemove(); })}>{t('not_interested')}</button>}
           {!p.mine && <button onClick={() => setDialog('report')}>{t('report')}</button>}
           {p.mine && <button onClick={() => act(async () => { await api('PUT', `/posts/${p.id}/pin`, { on: !p.pinned }); put({ ...p, pinned: !p.pinned }); toast(t(p.pinned ? 'changes_saved' : 'pin_done')); })}>{t(p.pinned ? 'unpin_post' : 'pin_post')}</button>}
+          {p.mine && <button onClick={() => { setEdit(p.body); setDialog('edit'); }}>{t('edit')}</button>}
           {p.mine && <button className="bad" onClick={() => setDialog('delete')}>{t('delete')}</button>}
         </Menu>
       </div>
@@ -63,6 +64,10 @@ export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?
       </div>
     </div>
     {dialog === 'quote' && <Dialog title={t('quote')} onClose={() => setDialog(null)}><Composer quote={p} onPost={() => { setDialog(null); put({ ...p, reposts: p.reposts + 1 }); }} /><div className="inner"><strong>{p.author.name}</strong><p>{p.body.slice(0, 300)}</p></div></Dialog>}
+    {dialog === 'edit' && <Dialog title={t('edit_post')} onClose={() => setDialog(null)}>
+      <textarea rows={5} maxLength={5000} autoFocus value={edit} onChange={(e) => setEdit(e.target.value)} style={{ width: '100%', resize: 'vertical' }} />
+      <div className="row end"><button className="btn" onClick={() => setDialog(null)}>{t('cancel')}</button><button className="btn main" disabled={busy} aria-busy={busy} onClick={() => act(async () => { setBusy(true); try { put(await api('PATCH', `/posts/${p.id}`, { body: edit })); setDialog(null); } finally { setBusy(false); } })}>{t('save_changes')}</button></div>
+    </Dialog>}
     {dialog === 'report' && <ReportDialog kind="post" id={p.id} onClose={() => setDialog(null)} />}
     {dialog === 'delete' && <Dialog title={t('delete')} onClose={() => setDialog(null)}><p>{t('delete_post_q')}</p><div className="row end"><button className="btn" onClick={() => setDialog(null)}>{t('cancel')}</button><button className="btn risk" onClick={() => act(async () => { await api('DELETE', `/posts/${p.id}`); setDialog(null); onRemove(); })}>{t('delete')}</button></div></Dialog>}
   </article>;
