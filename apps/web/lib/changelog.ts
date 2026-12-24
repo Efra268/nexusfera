@@ -16,6 +16,13 @@ export const CHANGELOG: Update[] = [
   },
   {
     date: '2026-12-24',
+    title: ['Descubre personas', 'Discover people', 'Découvre des personnes'],
+    items: [
+      ['En Buscar → Personas ahora te sugerimos a quién seguir según tus intereses en común, sin repetir a quienes ya sigues.', 'In Search → People we now suggest who to follow based on your shared interests, without repeating people you already follow.', 'Dans Recherche → Personnes, nous te suggérons désormais qui suivre selon vos intérêts communs, sans répéter ceux que tu suis déjà.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Emojis y stickers', 'Emojis and stickers', 'Émojis et autocollants'],
     items: [
       ['Ahora puedes enviar emojis y stickers en los comentarios y en los chats privados, y crear tus propios stickers desde una imagen.', 'You can now send emojis and stickers in comments and private chats, and create your own stickers from an image.', 'Tu peux maintenant envoyer des émojis et des autocollants dans les commentaires et les chats privés, et créer tes propres autocollants à partir d’une image.'],

@@ -143,6 +143,19 @@ describe('recommendations', () => {
   });
 });
 
+describe('discover people', () => {
+  it('browses people by shared interests and hides those already followed', async () => {
+    const me = await person({ interests: ['math', 'science'] });
+    const b = await person({ interests: ['math', 'arts'] });
+    await person({ interests: ['sports'] });
+    const browse = await me.ok('GET', '/people');
+    const hit = browse.find((p: any) => p.id === b.id);
+    expect(hit).toBeTruthy();
+    expect(hit.shared).toBe(1); // math in common
+    await me.ok('PUT', `/users/${b.id}/follow`, { on: true });
+    expect((await me.ok('GET', '/people')).some((p: any) => p.id === b.id)).toBe(false); // followed drops out of discovery
+  });
+});
 describe('account privacy, list visibility and best friends', () => {
   it('saves any of the eight interface languages', async () => {
     const a = await person();
