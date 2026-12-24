@@ -47,6 +47,12 @@ export function Settings() {
     <FollowRequests />
     <BestFriends />
     <VerificationSection />
+    <section className="pad rule stack"><h2>{t('plus_title')}</h2>
+      {me.plus
+        ? <p><strong>{t('plus_active')}</strong>{me.plus_until && <> · {t('plus_until_label')} {new Date(me.plus_until).toLocaleDateString(me.locale)}</>}</p>
+        : <p className="mute">{t('plus_free')}</p>}
+      <p className="small mute">{t('plus_perk_ai')} {t('plus_soon')}</p>
+    </section>
     <PushSection />
     <InstallSection />
     <Standing />

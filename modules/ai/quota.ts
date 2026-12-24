@@ -2,6 +2,7 @@ import { getSetting } from '@nexusfera/core/model-router/config';
 import { rateLimit, AppError } from '@nexusfera/security/guard';
 import { q } from '@nexusfera/database/client';
 import { track } from '@nexusfera/core/observe/log';
+import { PLUS_AI_FACTOR, isPlus } from '../plus/plus';
 
 /**
  * AI usage is budgeted per account in a fixed window that resets every 6 hours.
@@ -29,15 +30,16 @@ export async function spendAi(me: { id: string }, kind: AiKind = 'nexus') {
   // Owner's stop button: an administrator can pause Nexus instantly from the control center.
   if (await getSetting('ai.paused', false)) throw new AppError(503, 'ai_paused');
   await rateLimit(`ai-minute:${kind}:${me.id}`, 12, 60);
-  const limit = kind === 'learn'
+  const factor = (await isPlus(me.id)) ? PLUS_AI_FACTOR : 1; // Nexusfera Plus perk: a larger AI allowance
+  const limit = (kind === 'learn'
     ? await getSetting('ai.learn_limit', DEFAULT_LEARN)
-    : await getSetting('ai.nexus_limit', DEFAULT_NEXUS);
+    : await getSetting('ai.nexus_limit', DEFAULT_NEXUS)) * factor;
   try { await rateLimit(`ai-${kind}:${me.id}`, limit, WINDOW); }
   catch { throw new AppError(429, 'ai_daily_limit'); }
   // Token backstop: cap total tokens consumed in this pool over the window.
-  const tokenCap = kind === 'learn'
+  const tokenCap = (kind === 'learn'
     ? await getSetting('ai.learn_tokens', DEFAULT_LEARN_TOKENS)
-    : await getSetting('ai.nexus_tokens', DEFAULT_NEXUS_TOKENS);
+    : await getSetting('ai.nexus_tokens', DEFAULT_NEXUS_TOKENS)) * factor;
   const op = kind === 'learn' ? '= ANY($2)' : '<> ALL($2)';
   const [used] = await q<{ t: string }>(
     `SELECT COALESCE(SUM(input_tokens + output_tokens), 0)::bigint AS t FROM ai_usage

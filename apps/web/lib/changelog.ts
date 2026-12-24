@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Preparando Nexusfera Plus', 'Nexusfera Plus is coming', 'Nexusfera Plus arrive'],
+    items: [
+      ['Estamos preparando Nexusfera Plus. En Ajustes puedes ver tu estado; de momento se activa manualmente.', 'We’re preparing Nexusfera Plus. You can see your status in Settings; for now it’s enabled manually.', 'Nous préparons Nexusfera Plus. Vous voyez votre statut dans Réglages ; pour l’instant activé manuellement.'],
+      ['Con Plus tendrás más uso de IA en NexusIA y Aprender. Pronto podrás suscribirte.', 'With Plus you get more AI usage in NexusIA and Learn. Subscriptions are coming soon.', 'Avec Plus, plus d’IA dans NexusIA et Apprendre. Les abonnements arrivent bientôt.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Notas de voz', 'Voice notes', 'Notes vocales'],
     items: [
       ['Graba y envía notas de voz en mensajes y publicaciones con el botón del micrófono.', 'Record and send voice notes in messages and posts with the mic button.', 'Enregistrez et envoyez des notes vocales dans les messages et publications avec le bouton micro.'],

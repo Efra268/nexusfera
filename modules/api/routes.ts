@@ -18,6 +18,7 @@ import * as edu from '../education/education';
 import * as materials from '../education/materials';
 import * as flash from '../education/flashcards';
 import { embed } from '@nexusfera/integrations/embeddings';
+import * as plus from '../plus/plus';
 import * as msg from '../messaging/messaging';
 import * as push from '../notifications/push';
 import { LIMITS, PART, saveAudio, saveMedia, savePart, serveMedia } from '../multimedia/media';
@@ -212,6 +213,7 @@ route('POST /mod/appeals/:id', 'moderator', 'Decide an appeal', z.object({ accep
 route('GET /admin/overview', 'admin', 'Totals, health and security alerts', null, () => admin.overview());
 route('GET /admin/users', 'admin', 'Find people. q', null, (c) => admin.listUsers((c.query.get('q') ?? '').trim().slice(0, 100)));
 route('PUT /admin/users/:id/role', 'admin', 'Change role', z.object({ role: z.enum(['user', 'moderator', 'admin']) }), (c) => admin.setRole(c.me, c.p.id, c.body.role));
+route('PUT /admin/users/:id/plus', 'admin', 'Grant or extend Nexusfera Plus by days (0 removes it)', z.object({ days: z.number().int().min(0).max(3650) }), (c) => plus.grantPlus(c.me, c.p.id, c.body.days));
 route('POST /admin/users/:id/sanction', 'admin', 'Suspend, ban or reinstate', z.object({ action: z.enum(['suspend', 'ban', 'reinstate']), note: line(1000, 1), days: z.number().int().min(1).max(365).default(7) }), (c) => safety.sanctionUser(c.me, c.p.id, c.body.action, c.body.note, c.body.days));
 route('GET /admin/verifications', 'admin', 'Pending badge requests', null, () => ver.openRequests());
 route('POST /admin/verifications/:id', 'admin', 'Approve (optionally with a corrected title) or reject with a reason', z.object({ approve: z.boolean(), note: line(1000).default(''), title: line(80).optional() }), (c) => ver.resolveRequest(c.me, c.p.id, c.body.approve, c.body.note, c.body.title));
