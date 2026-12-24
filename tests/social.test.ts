@@ -140,6 +140,12 @@ describe('account privacy, list visibility and best friends', () => {
     expect((await a.call('PATCH', '/me', { timezone: 'Not/AReal_Zone' })).status).toBe(400);
     expect((await a.call('PATCH', '/me', { frame: 'rainbow' })).status).toBe(400);
   });
+  it('shows presence on a profile and rejects a cover that is not your media', async () => {
+    const a = await person();
+    const prof = (await a.ok('GET', `/users/${a.handle}`)).profile;
+    expect(typeof prof.online).toBe('boolean');
+    expect((await a.call('PATCH', '/me', { cover_id: 'not-your-media' })).status).toBe(400);
+  });
   it('private accounts approve followers and hide posts until then', async () => {
     const [a, b] = [await person(), await person()];
     await a.ok('PATCH', '/me', { private: true });

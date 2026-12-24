@@ -24,11 +24,11 @@ export function Profile({ handle }: { handle: string }) {
   const [list, setList] = useState<null | 'followers' | 'following'>(null);
   const act = async (f: () => Promise<unknown>) => { try { await f(); await q.load(); } catch (e) { fail(e); } };
   return <Load q={q}>{({ profile: p, posts }) => <>
-    <div style={{ height: '7rem', background: 'var(--arc)' }} />
+    <div className="cover" style={p.cover_id ? { backgroundImage: `url(/api/media/${p.cover_id})` } : undefined} />
     <div className="pad stack" style={{ marginTop: '-4.4rem' }}>
-      <div className="row" style={{ alignItems: 'flex-end' }}><span style={{ border: '5px solid var(--bg)', borderRadius: '50%', background: 'var(--bg)' }}><Avatar p={p} size={100} link={false} /></span><span className="grow" />
+      <div className="row" style={{ alignItems: 'flex-end' }}><span style={{ border: '5px solid var(--bg)', borderRadius: '50%', background: 'var(--bg)' }}><Avatar p={p} size={100} link={false} online={p.online} /></span><span className="grow" />
         {p.mine ? <Link className="btn" href="/settings">{t('edit_profile')}</Link> : <div className="row wrap end">{!p.blocked && <><button className="btn" onClick={() => act(async () => router.push(`/messages?c=${(await api('POST', '/conversations', { kind: 'direct', members: [p.id] })).id}`))}>{t('message')}</button><button className={`btn${p.followed || p.requested ? '' : ' main'}`} onClick={() => act(() => api('PUT', `/users/${p.id}/follow`, { on: !(p.followed || p.requested) }))}>{t(p.requested ? 'requested' : p.followed ? 'unfollow' : 'follow')}</button></>}</div>}</div>
-      <div><h1>{p.name}<Seal v={p.verified} /></h1><p className="mute">@{p.handle}{p.country && `, ${p.country}`}</p></div>
+      <div><h1>{p.name}<Seal v={p.verified} /></h1><p className="mute">@{p.handle}{p.country && `, ${p.country}`}{p.online && <> · <span style={{ color: '#2ecc71', fontWeight: 600 }}>● {t('online')}</span></>}</p></div>
       {p.verified && <SealNote v={p.verified} />}
       {p.bio && <p style={{ whiteSpace: 'pre-wrap' }}>{p.bio}</p>}
       {(p.occupation || p.university) && <p className="row wrap small mute" style={{ gap: '.3rem 1.2rem' }}>{p.occupation && <span className="row" style={{ gap: '.4rem' }}><Briefcase size={15} />{p.occupation}</span>}{p.university && <span className="row" style={{ gap: '.4rem' }}><GraduationCap size={15} />{p.university}</span>}</p>}
@@ -47,7 +47,7 @@ function FollowList({ handle, rel, onClose }: { handle: string; rel: 'followers'
   const q = useApi<any[]>(`/users/${encodeURIComponent(handle)}/${rel}`);
   return <Dialog title={t(rel === 'followers' ? 'followers' : 'follows')} onClose={onClose}>
     <Load q={q}>{(d) => d.length ? <ul className="items">{d.map((p) => <li key={p.id} className="row" style={{ paddingInlineEnd: '.25rem', gap: 0 }}>
-      <Link className="grow" style={{ minWidth: 0 }} href={`/u/${p.handle}`} onClick={onClose}><Avatar p={p} size={44} link={false} /><span className="grow clip"><strong>{p.name}<Seal v={p.verified} /></strong> <span className="mute">@{p.handle}</span>{p.bio && <><br /><span className="small mute clip">{p.bio}</span></>}</span></Link>
+      <Link className="grow" style={{ minWidth: 0 }} href={`/u/${p.handle}`} onClick={onClose}><Avatar p={p} size={44} link={false} online={p.online} /><span className="grow clip"><strong>{p.name}<Seal v={p.verified} /></strong> <span className="mute">@{p.handle}</span>{p.bio && <><br /><span className="small mute clip">{p.bio}</span></>}</span></Link>
       {!p.mine && <button className={`btn slim${p.followed ? '' : ' main'}`} onClick={async () => { try { await api('PUT', `/users/${p.id}/follow`, { on: !p.followed }); q.set(d.map((x) => (x.id === p.id ? { ...x, followed: !p.followed } : x))); } catch (e) { fail(e); } }}>{t(p.followed ? 'unfollow' : 'follow')}</button>}</li>)}</ul> : <Empty>{t(rel === 'followers' ? 'no_followers' : 'no_following')}</Empty>}</Load>
   </Dialog>;
 }
@@ -70,7 +70,7 @@ function People({ term }: { term: string }) {
   const q = useApi<any[]>(`/people?q=${encodeURIComponent(term)}&kind=${kind}&topic=${topic}`);
   const kinds: [string, Key][] = [['', 'anyone'], ['founder', 'v_founder'], ['expert', 'k_expert'], ['creator', 'k_creator'], ['media', 'v_media'], ['official', 'v_official'], ['candidate', 'v_candidate']];
   return <><div className="row pad" style={{ paddingBlock: '.9rem', borderBottom: '1px solid var(--line)' }}><select aria-label={t('badge_filter')} value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</select><select aria-label={t('topic')} value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">{t('any_topic')}</option>{TOPICS.slice(1).map((x) => <option key={x} value={x}>{t(`t_${x}`)}</option>)}</select></div>
-    <Load q={q}>{(d) => d.length ? <>{!term && !kind && !topic && <h2 className="pad" style={{ paddingBottom: 0 }}>{t('people_browse')}</h2>}<ul className="items">{d.map((p) => <li key={p.id} className="row" style={{ paddingInlineEnd: '1.25rem', gap: 0 }}><Link className="grow" style={{ minWidth: 0 }} href={`/u/${p.handle}`}><Avatar p={p} size={46} link={false} /><span className="grow clip"><strong>{p.name}<Seal v={p.verified} /></strong> <span className="mute">@{p.handle}</span><br /><span className="small mute">{p.verified?.title || p.bio || `${p.followers} ${t('followers')}`}</span></span></Link>
+    <Load q={q}>{(d) => d.length ? <>{!term && !kind && !topic && <h2 className="pad" style={{ paddingBottom: 0 }}>{t('people_browse')}</h2>}<ul className="items">{d.map((p) => <li key={p.id} className="row" style={{ paddingInlineEnd: '1.25rem', gap: 0 }}><Link className="grow" style={{ minWidth: 0 }} href={`/u/${p.handle}`}><Avatar p={p} size={46} link={false} online={p.online} /><span className="grow clip"><strong>{p.name}<Seal v={p.verified} /></strong> <span className="mute">@{p.handle}</span><br /><span className="small mute">{p.verified?.title || p.bio || `${p.followers} ${t('followers')}`}</span></span></Link>
       {!p.mine && <button className={`btn slim${p.followed ? '' : ' main'}`} onClick={async () => { try { await api('PUT', `/users/${p.id}/follow`, { on: !p.followed }); q.set(d.map((x) => (x.id === p.id ? { ...x, followed: !p.followed } : x))); } catch (e) { fail(e); } }}>{t(p.followed ? 'unfollow' : 'follow')}</button>}</li>)}</ul></> : <Empty>{t('no_results')}</Empty>}</Load></>;
 }
 export function Notifications() {

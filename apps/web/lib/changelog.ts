@@ -5,6 +5,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Fondo de perfil y quién está en línea', 'Profile background and who is online', 'Fond de profil et qui est en ligne'],
+    items: [
+      ['Pon una imagen de fondo en tu perfil. Si no eliges ninguna, se muestra un diseño propio de NEXUSFERA para que siempre luzca bien.', 'Set a background image on your profile. With none, a built-in NEXUSFERA design is shown so it always looks finished.', 'Mets une image de fond sur ton profil. Sans image, un design NEXUSFERA intégré s’affiche pour un rendu toujours soigné.'],
+      ['Ahora se ve quién está conectado: un punto verde en el avatar y un aviso de “en línea”, respetando tu ajuste de presencia.', 'You can now see who is online: a green dot on the avatar and an “online” note, respecting your presence setting.', 'On voit maintenant qui est en ligne : un point vert sur l’avatar et une mention « en ligne », selon ton réglage de présence.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Edición de Navidad: marcos de perfil y tu región', 'Christmas edition: profile frames and your region', 'Édition de Noël : cadres de profil et ta région'],
     items: [
       ['Los primeros marcos para el perfil, con tema navideño (Navidad, dorado, nieve, pino). Elígelo en Ajustes y aparecerá alrededor de tu foto en toda la app.', 'The first profile frames, Christmas-themed (Christmas, gold, snow, evergreen). Pick one in Settings and it appears around your photo everywhere.', 'Les premiers cadres de profil, sur le thème de Noël (Noël, doré, neige, sapin). Choisis-le dans les Réglages ; il entoure ta photo partout.'],
