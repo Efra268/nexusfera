@@ -7,6 +7,7 @@ import { AppError, rateLimit } from '@nexusfera/security/guard';
 import type { Me } from '../auth/auth';
 import { reviewPublic } from '../safety/safety';
 import { notify } from './notifications';
+import { enqueue } from '@nexusfera/core/jobs/queue';
 import { validateSticker } from './stickers';
 
 export type Post = {
@@ -104,6 +105,9 @@ export async function createPost(me: Me, i: { body: string; topic?: string; medi
   if (!sched) {
     if (original) await notify(original.author_id, me.id, 'repost', `/p/${id}`);
     await mentions(me, i.body, `/p/${id}`);
+  } else {
+    // Deliver the held-back notifications as a background job when the post goes live.
+    await enqueue('post.activate', { postId: id, actorId: me.id, body: i.body, repostAuthorId: original?.author_id ?? null }, { runAt: sched });
   }
   await reviewPublic('post', id, me.id, i.body);
   await emit('post.created', { postId: id, text: [i.body, ...i.poll].join(' ') });

@@ -6,6 +6,8 @@ import { AiUnavailable } from '@nexusfera/core/model-router/router';
 import { one } from '@nexusfera/database/client';
 import { AppError, rateLimit } from '@nexusfera/security/guard';
 import { background } from '@nexusfera/core/event-system/bus';
+import { drainJobs } from '@nexusfera/core/jobs/queue';
+import { seedRecurringJobs } from '../jobs/handlers';
 import * as admin from '../admin/admin';
 import { maintainSometimes } from '../autopilot/autopilot';
 import * as ai from '../ai/assistant';
@@ -54,7 +56,7 @@ route('POST /auth/login', 'public', 'Sign in', z.object({ email: z.string().max(
 route('POST /auth/forgot', 'public', 'Email a one-time password-reset code. email, locale', z.object({ email: z.email().max(200), locale: locale.optional() }), (c) => auth.requestReset(c.body.email, c.ip, c.body.locale ?? 'es'));
 route('POST /auth/reset', 'public', 'Set a new password with the emailed code. email, code, password', z.object({ email: z.email().max(200), code: z.string().length(6), password }), async (c) => withCookie(await auth.resetPassword(c.body.email, c.body.code, c.body.password, ua(c.req), c.ip)));
 route('POST /auth/logout', 'restricted', 'Sign out', null, async (c) => { await auth.logout(c.token); return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'set-cookie': cookie('', 0) } }); });
-route('GET /me', 'restricted', 'Own profile, unread counts and AI availability', null, async (c) => { background.run(maintainSometimes()); return { me: c.me, badges: await badges(c.me.id), ai: await aiAvailable() }; });
+route('GET /me', 'restricted', 'Own profile, unread counts and AI availability', null, async (c) => { background.run(maintainSometimes()); background.run(drainJobs({ budget: 5 }).then(() => {})); return { me: c.me, badges: await badges(c.me.id), ai: await aiAvailable() }; });
 route('PATCH /me', 'user', 'Edit own profile and privacy', z.object({ name: line(60, 1), bio: line(300), country: z.string().refine((c) => c === '' || isCountry(c), 'bad_country'), occupation: line(80), university: line(120), locale, interests: z.array(topic).max(15), show_presence: z.boolean(), read_receipts: z.boolean(), private: z.boolean(), followers_public: z.boolean(), following_public: z.boolean(), timezone: z.string().max(60), frame: z.string().max(20), avatar_id: id.nullable(), cover_id: z.union([id, z.string().regex(/^preset:[a-z]{1,40}$/)]).nullable() }).partial(), (c) => people.updateProfile(c.me, c.body));
 route('GET /season/greeting', 'user', 'A personalised season greeting (a gift; no AI quota spent)', null, (c) => season.greeting(c.me));
 route('POST /season/claim', 'user', 'Claim a season gift: a commemorative badge plus the festive frame and cover', z.object({ season: z.string().max(20) }), (c) => season.claim(c.me, c.body.season));
@@ -176,7 +178,7 @@ route('GET /learn/quizzes/:id', 'user', 'Open exercises', null, (c) => edu.getQu
 route('POST /learn/quizzes/:id', 'user', 'Submit answers and get the correction', z.object({ answers: z.array(z.number().int().min(0).max(3)).max(10) }), (c) => edu.submitQuiz(c.me, c.p.id, c.body.answers));
 route('GET /news', 'user', 'Headlines and when they were last updated. lang, category, national, region', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category')), c.query.get('national') ? (c.me.country || '') : null, isRegion(c.query.get('region') ?? '') ? c.query.get('region')! : null));
 // Public, so a free external scheduler (e.g. cron-job.org) can keep news fresh even when nobody is online. Safe to call often: the 15-minute lock does the rest.
-route('GET /cron/refresh', 'public', 'Refresh news and run daily upkeep; for an external scheduler', null, async () => { const added = await news.refreshIfStale().catch(() => 0); background.run(maintainSometimes()); return { ok: true, added }; });
+route('GET /cron/refresh', 'public', 'Refresh news, drain the job queue and run daily upkeep; for an external scheduler', null, async () => { const added = await news.refreshIfStale().catch(() => 0); await seedRecurringJobs().catch(() => {}); const jobs = await drainJobs().catch(() => ({ done: 0, failed: 0 })); background.run(maintainSometimes()); return { ok: true, added, jobs }; });
 route('POST /metrics/install', 'public', 'Record that the app was installed (PWA), reported by the client', z.object({ platform: z.string().max(20).optional() }), async (c) => { await rateLimit(`install:${c.ip}`, 30, 3600); return admin.recordInstall(c.body.platform ?? null, c.me?.id ?? null); });
 route('GET /news/:id/compare', 'user', 'Similar articles from other publishers', null, (c) => news.compare(c.p.id));
 
