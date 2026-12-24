@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { countryOptions } from '@/lib/countries';
 import { Mark, TopicOrb } from '@/components/ui';
 import { ApiError, api } from '@/lib/client';
-import { errorText, LOCALES, translator, type Locale } from '@/lib/i18n';
+import { dirOf, errorText, LOCALES, translator, type Locale } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
 
 export function Landing({ locale: first }: { locale: Locale }) {
@@ -26,7 +26,7 @@ export function Landing({ locale: first }: { locale: Locale }) {
     } catch (x) { setError(x instanceof ApiError ? x : new ApiError('server')); setBusy(false); }
   };
   const lines = t('tagline').split(/(?<=\.) /);
-  return <div className="land">    <header><span className="brand"><Mark size={48} /><span>NEXUSFERA</span></span><select aria-label={t('language')} value={locale} onChange={(e) => { const l = e.target.value as Locale; setLocale(l); document.cookie = `nx_lang=${l};path=/;max-age=31536000;samesite=lax`; document.documentElement.lang = l; }}>{Object.entries(LOCALES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></header>
+  return <div className="land">    <header><span className="brand"><Mark size={48} /><span>NEXUSFERA</span></span><select aria-label={t('language')} value={locale} onChange={(e) => { const l = e.target.value as Locale; setLocale(l); document.cookie = `nx_lang=${l};path=/;max-age=31536000;samesite=lax`; document.documentElement.lang = l; document.documentElement.dir = dirOf(l); }}>{Object.entries(LOCALES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></header>
     <main><div><img className="emblem" src="/brand/emblem.webp" width={670} height={500} alt="" fetchPriority="high" /><h1>{lines.map((l) => <span key={l}>{l} </span>)}</h1><p className="pitch">{t('pitch')}</p></div>
       <form onSubmit={submit} aria-label={t(titleKey)}><h2>{t(titleKey)}</h2>
         {up && <><label className="field">{t('name')}<input {...text('name')} maxLength={60} autoComplete="name" /></label><label className="field">{t('handle')}<input {...text('handle')} pattern="[a-z0-9_]{3,24}" maxLength={24} autoComplete="username" autoCapitalize="none" /><small>{t('handle_hint')}</small></label></>}

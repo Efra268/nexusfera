@@ -35,7 +35,7 @@ function route<S extends z.ZodType = z.ZodType<undefined>>(def: string, access: 
 const id = z.uuid();
 const line = (max: number, min = 0) => z.string().trim().min(min).max(max);
 const topic = z.enum(TOPICS);
-const locale = z.enum(['es', 'en', 'fr']);
+const locale = z.enum(['es', 'en', 'fr', 'pt', 'it', 'de', 'ru', 'ar']);
 const password = z.string().min(10).max(200);
 const handle = z.string().toLowerCase().regex(/^[a-z0-9_]{3,24}$/);
 const pct = z.number().int().min(0).max(100);

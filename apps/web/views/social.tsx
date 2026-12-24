@@ -164,7 +164,7 @@ const CATS: [string, Key][] = [['', 'all'], ['world', 'world'], ['politics', 'po
 export function News() {
   const { t, locale, me } = useApp();
   const nexus = useNexus();
-  const [lang, setLang] = useState<string>(locale), [cat, setCat] = useState(''), [national, setNational] = useState(false), [region, setRegion] = useState(''), [cmp, setCmp] = useState<any>(null);
+  const [lang, setLang] = useState<string>(['es', 'en', 'fr'].includes(locale) ? locale : 'all'), [cat, setCat] = useState(''), [national, setNational] = useState(false), [region, setRegion] = useState(''), [cmp, setCmp] = useState<any>(null);
   const path = region ? `/news?region=${region}` : national ? '/news?national=1' : `/news?lang=${lang}&category=${cat}`;
   const q = useApi<{ articles: any[]; updated_at: string | null }>(path), [next, setNext] = useState<any>(null);
   useEffect(() => setNext(null), [path]);

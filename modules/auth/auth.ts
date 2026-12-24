@@ -11,7 +11,7 @@ export const TERMS_VERSION = '2026-12';
 export const MIN_AGE = 13; // younger accounts need verifiable parental consent, which does not exist yet
 export type Me = {
   id: string; email: string; role: 'user' | 'moderator' | 'admin'; status: 'active' | 'suspended' | 'banned'; suspended_until: string | null;
-  age: number; handle: string; name: string; bio: string; country: string; occupation: string; university: string; avatar_id: string | null; verified: Verified | null; locale: 'es' | 'en' | 'fr'; interests: string[];
+  age: number; handle: string; name: string; bio: string; country: string; occupation: string; university: string; avatar_id: string | null; verified: Verified | null; locale: 'es' | 'en' | 'fr' | 'pt' | 'it' | 'de' | 'ru' | 'ar'; interests: string[];
   show_presence: boolean; read_receipts: boolean; public_key: string | null;
 };
 export function ageOn(birthdate: string, now = new Date()) {

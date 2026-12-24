@@ -1,7 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Me } from '@nexusfera/modules/auth/auth';
-import { errorText, translator, type Locale, type Tr } from './i18n';
+import { dirOf, errorText, translator, type Locale, type Tr } from './i18n';
 
 export class ApiError extends Error { constructor(public code: string, public fields: string[] = []) { super(code); } }
 export async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
@@ -24,7 +24,7 @@ export function AppProvider({ initial, children }: { initial: { me: Me; ai: bool
   const [note, setNote] = useState<{ text: string; id: number } | null>(null);
   const t = useMemo(() => translator(state.me.locale), [state.me.locale]);
   const refresh = useCallback(async () => { try { setState(await api('GET', '/me')); } catch { /* the next tick tries again */ } }, []);
-  useEffect(() => { document.documentElement.lang = state.me.locale; }, [state.me.locale]);
+  useEffect(() => { document.documentElement.lang = state.me.locale; document.documentElement.dir = dirOf(state.me.locale); }, [state.me.locale]);
   usePolling(refresh, 20_000);
   const toast = useCallback((text: string) => setNote({ text, id: Date.now() }), []);
   useEffect(() => { if (note) { const i = setTimeout(() => setNote(null), 5000); return () => clearTimeout(i); } }, [note]);

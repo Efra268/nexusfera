@@ -53,6 +53,6 @@ const D = {
     ['15. Contact', "Via le compte GitHub du titulaire (Efra268)."]]],
 } as const;
 export default async function Terms() {
-  const [title, note, parts] = D[await visitorLocale()];
+  const [title, note, parts] = D[await visitorLocale() as keyof typeof D] ?? D.es;
   return <main className="plain"><Link className="brand" href="/"><Mark size={46} /><span>NEXUSFERA</span></Link><h1 style={{ marginTop: '2.5rem' }}>{title}</h1><p className="mute">{note}</p>{parts.map(([h, p]) => <section key={h}><h2>{h}</h2><p>{p}</p></section>)}<p className="mute" style={{ marginTop: '2rem' }}><Link href="/privacidad">→ Política de privacidad</Link></p></main>;
 }
