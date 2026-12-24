@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Post } from '@nexusfera/modules/social-network/posts';
 import { REGIONS } from '@nexusfera/core/countries';
 import { countryName } from '@/lib/countries';
+import { Comments, type C } from '@/components/Comments';
 import { Composer } from '@/components/Composer';
 import { PostList } from '@/components/PostList';
 import { REACTIONS } from '@/components/Post';
@@ -178,14 +179,11 @@ function VideoItem({ p, onChange, onComments }: { p: Post; onChange(p: Post): vo
   </li>;
 }
 function CommentsSheet({ post, onClose, onChange }: { post: Post; onClose(): void; onChange(p: Post): void }) {
-  const { t, me, locale, fail } = useApp();
-  const q = useApi<{ post: Post; comments: any[] }>(`/posts/${post.id}`);
-  const [text, setText] = useState(''), [busy, setBusy] = useState(false);
-  const send = async () => { if (!text.trim() || busy) return; setBusy(true); try { await api('POST', `/posts/${post.id}/comments`, { body: text }); setText(''); await q.load(); onChange({ ...post, comments: post.comments + 1 }); } catch (e) { fail(e); } finally { setBusy(false); } };
-  return <Dialog title={t('comments')} onClose={onClose}><Load q={q}>{(d) => <div className="stack">
-    {d.comments.length ? <ul className="thread" style={{ maxHeight: '45dvh', overflow: 'auto' }}>{d.comments.filter((c) => !c.parent_id).map((c) => <li key={c.id}><Avatar p={c} size={34} /><div><div className="who"><Link href={`/u/${c.handle}`}>{c.name}<Seal v={c.verified} /></Link><span className="mute small">{ago(c.created_at, locale)}</span></div><p style={{ whiteSpace: 'pre-wrap' }}><RichText text={c.body} /></p></div></li>)}</ul> : <p className="mute" style={{ textAlign: 'center', padding: 'var(--s5)' }}>{t('no_comments')}</p>}
-    <form className="row" style={{ alignItems: 'flex-end' }} onSubmit={(e) => { e.preventDefault(); send(); }}><Avatar p={me} size={34} link={false} /><textarea className="grow" rows={1} style={{ minHeight: '2.6rem' }} maxLength={2000} value={text} placeholder={t('comment')} aria-label={t('comment')} onChange={(e) => setText(e.target.value)} /><button className="btn main" disabled={!text.trim() || busy}>{t('comment')}</button></form>
-  </div>}</Load></Dialog>;
+  const { t } = useApp();
+  const q = useApi<{ post: Post; comments: C[] }>(`/posts/${post.id}`);
+  return <Dialog title={t('comments')} onClose={onClose}><Load q={q}>{(d) =>
+    <Comments postId={post.id} comments={d.comments} reload={q.load} maxHeight="45dvh" onAdd={() => onChange({ ...post, comments: post.comments + 1 })} />
+  }</Load></Dialog>;
 }
 const CATS: [string, Key][] = [['', 'all'], ['world', 'world'], ['politics', 'politics_n'], ['science', 'science_n'], ['technology', 'technology_n'], ['economy', 'economy'], ['culture', 'culture'], ['sports', 'sports_n']];
 export function News() {

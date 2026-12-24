@@ -7,6 +7,20 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Comentarios en tu idioma', 'Comments in your language', 'Commentaires dans ta langue'],
+    items: [
+      ['Toca Traducir en cualquier comentario y lo verás en el idioma que configuraste; vuelve al original con un toque.', 'Tap Translate on any comment to read it in your chosen language, and switch back to the original in one tap.', 'Touche Traduire sur n’importe quel commentaire pour le lire dans ta langue, et reviens à l’original en un geste.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
+    title: ['Comentarios con más vida', 'Livelier comments', 'Des commentaires plus vivants'],
+    items: [
+      ['Ahora en los comentarios de videos y publicaciones puedes usar emojis y stickers, dar me gusta y responder, todo desde el mismo lugar.', 'Comments on videos and posts now support emojis and stickers, likes and replies — all from one place.', 'Les commentaires des vidéos et des publications acceptent désormais emojis et stickers, j’aime et réponses — au même endroit.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Varias cuentas, un toque', 'Several accounts, one tap', 'Plusieurs comptes, un geste'],
     items: [
       ['Ahora puedes tener varias cuentas en el mismo dispositivo y cambiar entre ellas sin cerrar sesión, desde el menú.', 'You can now keep several accounts on one device and switch between them without signing out, from the menu.', 'Tu peux désormais garder plusieurs comptes sur un appareil et passer de l’un à l’autre sans te déconnecter, depuis le menu.'],

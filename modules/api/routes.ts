@@ -156,6 +156,7 @@ route('POST /posts/views', 'user', 'Mark posts as seen (unique viewers)', z.obje
 route('POST /posts/:id/comments', 'user', 'Comment or reply', z.object({ body: line(2000).default(''), parentId: id.optional(), sticker: line(80).optional() }), (c) => posts.addComment(c.me, c.p.id, c.body.body, c.body.parentId, c.body.sticker));
 route('PATCH /comments/:id', 'user', 'Edit own comment', z.object({ body: line(2000, 1) }), (c) => posts.editComment(c.me, c.p.id, c.body.body));
 route('PUT /comments/:id/like', 'user', 'Like or unlike a comment', z.object({ on: z.boolean() }), (c) => posts.likeComment(c.me, c.p.id, c.body.on));
+route('POST /comments/:id/translate', 'user', 'Translate a comment', z.object({ to: locale }), async (c) => ({ text: await ai.translateComment(c.me, c.p.id, c.body.to) }));
 route('DELETE /comments/:id', 'user', 'Delete own comment', null, (c) => posts.deleteComment(c.me, c.p.id));
 route('GET /stickers', 'user', 'Built-in stickers and the viewer\'s own', null, (c) => stickers.listStickers(c.me));
 route('POST /stickers', 'user', 'Save an uploaded image as a sticker', z.object({ media_id: id }), (c) => stickers.createSticker(c.me, c.body.media_id));

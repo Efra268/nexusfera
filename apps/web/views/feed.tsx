@@ -1,19 +1,17 @@
 'use client';
-import { Heart, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Prefs } from '@nexusfera/modules/social-network/feed';
 import type { Post } from '@nexusfera/modules/social-network/posts';
 import { Composer } from '@/components/Composer';
 import { PostList } from '@/components/PostList';
 import { Seal } from '@/components/Seal';
-import type { Verified } from '@nexusfera/modules/verification/verification';
-import { ReportDialog } from '@/components/Report';
 import { PostView } from '@/components/Post';
-import { Picker, Sticker } from '@/components/Picker';
+import { Comments, type C } from '@/components/Comments';
 import { StoryBar } from '@/components/Stories';
-import { Avatar, Dialog, Empty, Load, RichText, TopicOrb } from '@/components/ui';
+import { Dialog, Empty, Load, TopicOrb } from '@/components/ui';
 import { CHANGELOG, latestUpdate } from '@/lib/changelog';
-import { ago, api, useApi, useApp } from '@/lib/client';
+import { api, useApi, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
 import Link from 'next/link';
@@ -71,28 +69,12 @@ export function Posts({ path, title, empty }: { path: string; title: string; emp
 }
 export const Saved = () => <Posts path="/saved" title={useApp().t('saved')} empty="no_saved" />;
 
-type C = { id: string; parent_id: string | null; body: string; sticker: string | null; created_at: string; edited: boolean; mine: boolean; handle: string; name: string; avatar_id: string | null; verified: Verified | null; likes: number; liked: boolean };
 export function PostPage({ id }: { id: string }) {
-  const { t, me, locale, fail } = useApp();
+  const { t } = useApp();
   const router = useRouter();
   const q = useApi<{ post: Post; comments: C[] }>(`/posts/${id}`);
-  const [text, setText] = useState(''), [to, setTo] = useState<C | null>(null), [report, setReport] = useState<string | null>(null), [busy, setBusy] = useState(false);
-  const [edit, setEdit] = useState<{ id: string; body: string } | null>(null);
-  const send = async () => { setBusy(true); try { await api('POST', `/posts/${id}/comments`, { body: text, parentId: to?.id }); setText(''); setTo(null); await q.load(); } catch (e) { fail(e); } finally { setBusy(false); } };
-  const sendSticker = async (sticker: string) => { setBusy(true); try { await api('POST', `/posts/${id}/comments`, { body: '', parentId: to?.id, sticker }); setTo(null); await q.load(); } catch (e) { fail(e); } finally { setBusy(false); } };
-  const like = async (c: C) => { try { await api('PUT', `/comments/${c.id}/like`, { on: !c.liked }); await q.load(); } catch (e) { fail(e); } };
-  const saveEdit = async () => { if (!edit) return; try { await api('PATCH', `/comments/${edit.id}`, { body: edit.body }); setEdit(null); await q.load(); } catch (e) { fail(e); } };
-  const one = (c: C) => <><Avatar p={c} size={c.parent_id ? 28 : 36} /><div><div className="post" style={{ display: 'block', padding: 0, border: 0 }}><div className="who"><Link href={`/u/${c.handle}`}>{c.name}<Seal v={c.verified} /></Link><span className="mute">{ago(c.created_at, locale)}{c.edited && ` · ${t('edited')}`}</span></div></div>
-    {edit?.id === c.id
-      ? <div className="stack" style={{ gap: '.4rem', marginTop: '.3rem' }}><textarea className="grow" rows={2} maxLength={2000} value={edit.body} onChange={(e) => setEdit({ id: c.id, body: e.target.value })} style={{ width: '100%', fontSize: '1rem' }} /><div className="row"><button className="btn slim" onClick={() => setEdit(null)}>{t('cancel')}</button><button className="btn main slim" disabled={!edit.body.trim()} onClick={saveEdit}>{t('save_changes')}</button></div></div>
-      : <>{c.body && <p style={{ whiteSpace: 'pre-wrap' }}><RichText text={c.body} /></p>}{c.sticker && <Sticker refr={c.sticker} size={110} />}</>}
-    <div style={{ marginInlineStart: '-.6rem' }}><button className={`act${c.liked ? ' on' : ''}`} aria-pressed={c.liked} onClick={() => like(c)}><Heart size={16} fill={c.liked ? 'currentColor' : 'none'} />{c.likes || ''}</button><button className="act" onClick={() => { setTo(c); document.getElementById('comment')?.focus(); }}>{t('reply')}</button>{c.mine && <button className="act" onClick={() => setEdit({ id: c.id, body: c.body })}>{t('edit')}</button>}{c.mine ? <button className="act" onClick={async () => { try { await api('DELETE', `/comments/${c.id}`); q.load(); } catch (e) { fail(e); } }}>{t('delete')}</button> : <button className="act" onClick={() => setReport(c.id)}>{t('report')}</button>}</div></div></>;
   return <><div className="top"><h1>{t('comments')}</h1></div><div className="rule" /><Load q={q}>{(d) => <>
     <PostView post={d.post} lead onChange={(post) => q.set({ ...d, post })} onRemove={() => router.push('/home')} />
-    <form className="composer" style={{ paddingTop: '1rem' }} onSubmit={(e) => { e.preventDefault(); send(); }}>
-      {to && <p className="small mute">{t('reply')}: @{to.handle} <button type="button" className="btn slim" onClick={() => setTo(null)}>{t('cancel')}</button></p>}
-      <div className="row" style={{ alignItems: 'flex-end' }}><Avatar p={me} size={36} link={false} /><Picker onEmoji={(e) => setText((x) => x + e)} onSticker={sendSticker} /><textarea id="comment" className="grow" rows={1} style={{ minHeight: '2.6rem', fontSize: '1rem' }} maxLength={2000} value={text} placeholder={t('comment')} aria-label={t('comment')} onChange={(e) => setText(e.target.value)} /><button className="btn main" disabled={!text.trim() || busy}>{t('comment')}</button></div>
-    </form>
-    <ul className="thread" style={{ paddingBottom: '2rem' }}>{d.comments.filter((c) => !c.parent_id).map((c) => { const kids = d.comments.filter((x) => x.parent_id === c.id); return <li key={c.id}>{one(c)}{kids.length > 0 && <ul style={{ gridColumn: 2 }}>{kids.map((k) => <li key={k.id}>{one(k)}</li>)}</ul>}</li>; })}</ul>
-  </>}</Load>{report && <ReportDialog kind="comment" id={report} onClose={() => setReport(null)} />}</>;
+    <Comments postId={id} comments={d.comments} reload={q.load} />
+  </>}</Load></>;
 }

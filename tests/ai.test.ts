@@ -194,6 +194,15 @@ describe('learning, translation, news', () => {
     for (let i = 0; i < 2; i++) expect(await a.ok('POST', `/posts/${p.id}/translate`, { to: 'en' })).toEqual({ text: 'How cool!' });
     expect(ai.calls).toHaveLength(1);
   });
+  it('translates a comment once per language and reuses it', async () => {
+    const p = await a.ok('POST', '/posts', { body: 'hilo' });
+    await a.ok('POST', `/posts/${p.id}/comments`, { body: '¡Qué chévere!' });
+    const cid = (await a.ok('GET', `/posts/${p.id}`)).comments[0].id;
+    const before = ai.calls.length;
+    script = () => ({ text: 'How cool!' });
+    for (let i = 0; i < 2; i++) expect(await a.ok('POST', `/comments/${cid}/translate`, { to: 'en' })).toEqual({ text: 'How cool!' });
+    expect(ai.calls.length - before).toBe(1); // cached after the first
+  });
   it('parses RSS and Atom, drops undated or linkless items, and strips markup', () => {
     const rss = `<rss><channel><item><title><![CDATA[Uno &amp; dos]]></title><link>https://e.x/opinion/1</link><description>&lt;p&gt;Hola &lt;b&gt;tú&lt;/b&gt;&lt;/p&gt;</description><pubDate>Mon, 01 Dec 2025 10:00:00 GMT</pubDate></item><item><title>Sin fecha</title><link>https://e.x/2</link></item><item><title>JS</title><link>javascript:alert(1)</link><pubDate>Mon, 01 Dec 2025 10:00:00 GMT</pubDate></item></channel></rss>`;
     expect(parseFeed(rss)).toEqual([{ url: 'https://e.x/opinion/1', title: 'Uno & dos', summary: 'Hola tú', published: '2025-12-01T10:00:00.000Z', opinion: true }]);
