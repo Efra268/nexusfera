@@ -17,3 +17,5 @@ export async function verifyPassword(pw: string, stored: string) {
 }
 export const newToken = () => randomBytes(32).toString('base64url');
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+/** Constant-time string compare, for hashes/tokens of equal length. */
+export const safeEqual = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };

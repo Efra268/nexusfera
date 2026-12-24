@@ -10,6 +10,7 @@ export const CHANGELOG: Update[] = [
       ['Nueva pestaña “Nacional” en Noticias: titulares de medios de tu propio país.', 'New “National” tab in News: headlines from your own country’s outlets.', 'Nouvel onglet « National » dans Actualités : les titres des médias de ton pays.'],
       ['Nuevos temas para estudiantes: Escuela, Bachillerato y Universidad, para publicar y filtrar lo tuyo.', 'New student topics: School, High school and University, to post and filter what’s yours.', 'Nouveaux thèmes étudiants : École, Lycée et Université, pour publier et filtrer.'],
       ['Al crear tu cuenta eliges tu país; así personalizamos tus noticias y tu experiencia.', 'When you sign up you choose your country, so we can tailor your news and experience.', 'À l’inscription tu choisis ton pays, pour personnaliser tes actualités et ton expérience.'],
+      ['¿Olvidaste tu contraseña? Ahora puedes recuperarla: te enviamos un código a tu correo para crear una nueva.', 'Forgot your password? You can now reset it: we email you a code to set a new one.', 'Mot de passe oublié ? Tu peux le réinitialiser : nous t’envoyons un code par e-mail.'],
     ],
   },
   {

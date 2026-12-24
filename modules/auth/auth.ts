@@ -1,6 +1,8 @@
+import { randomInt } from 'node:crypto';
 import { one, q, tx } from '@nexusfera/database/client';
-import { hashPassword, newToken, sha256, verifyPassword } from '@nexusfera/security/crypto';
+import { hashPassword, newToken, safeEqual, sha256, verifyPassword } from '@nexusfera/security/crypto';
 import { AppError, audit, rateLimit } from '@nexusfera/security/guard';
+import { emailConfigured, sendEmail } from '@nexusfera/integrations/email';
 import type { Verified } from '../verification/verification';
 import { deleteFiles } from '../multimedia/media';
 
@@ -82,6 +84,48 @@ export async function changePassword(me: Me, current: string, next: string, toke
   await q('UPDATE users SET password_hash=$2 WHERE id=$1', [me.id, await hashPassword(next)]);
   await q('DELETE FROM sessions WHERE user_id=$1 AND token_hash<>$2', [me.id, sha256(token)]); // sign out everywhere else
   await audit('password.changed', { userId: me.id });
+}
+const RESET_TTL_MIN = 20, RESET_MAX_TRIES = 6;
+const resetMail = (locale: string, code: string): [string, string] => {
+  const m: Record<string, [string, string]> = {
+    es: ['Tu código de NEXUSFERA', `Tu código para restablecer la contraseña es:\n\n    ${code}\n\nCaduca en ${RESET_TTL_MIN} minutos y solo sirve una vez. Si no lo pediste, ignora este correo: tu contraseña seguirá igual.`],
+    en: ['Your NEXUSFERA code', `Your password reset code is:\n\n    ${code}\n\nIt expires in ${RESET_TTL_MIN} minutes and works once. If you didn't request it, ignore this email: your password stays the same.`],
+    fr: ['Ton code NEXUSFERA', `Ton code de réinitialisation est :\n\n    ${code}\n\nIl expire dans ${RESET_TTL_MIN} minutes et ne sert qu'une fois. Si tu ne l'as pas demandé, ignore cet e-mail.`],
+  };
+  return m[locale] ?? m.es;
+};
+/** Step 1: email a one-time code. Always resolves the same way, so it never reveals whether an email is registered. */
+export async function requestReset(email: string, ip: string, locale = 'es') {
+  email = email.toLowerCase();
+  if (ip) await rateLimit(`reset-ip:${ip}`, 6, 3600);
+  await rateLimit(`reset:${sha256(email)}`, 4, 3600);
+  const u = await one('SELECT id FROM users WHERE lower(email)=$1', [email]);
+  if (u && emailConfigured()) {
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    await q(`INSERT INTO password_resets(user_id,code_hash,expires_at,attempts) VALUES ($1,$2,now()+make_interval(mins=>$3),0)
+             ON CONFLICT (user_id) DO UPDATE SET code_hash=excluded.code_hash, expires_at=excluded.expires_at, attempts=0, created_at=now()`, [u.id, sha256(code), RESET_TTL_MIN]);
+    const [subject, body] = resetMail(locale, code);
+    await sendEmail(email, subject, body).catch((e) => console.error('[reset] email', e?.message));
+    await audit('password.reset_requested', { userId: u.id });
+  }
+  return { ok: true, email_configured: emailConfigured() };
+}
+/** Step 2: check the code, set a new password, sign out every session and sign in. */
+export async function resetPassword(email: string, code: string, next: string, ua: string, ip: string) {
+  email = email.toLowerCase();
+  if (ip) await rateLimit(`reset-verify-ip:${ip}`, 12, 3600);
+  await rateLimit(`reset-verify:${sha256(email)}`, 10, 3600);
+  const u = await one('SELECT id FROM users WHERE lower(email)=$1', [email]);
+  const bad = (): never => { throw new AppError(400, 'bad_code'); };
+  if (!u) return bad();
+  const r = await one('SELECT code_hash, expires_at, attempts FROM password_resets WHERE user_id=$1', [u.id]);
+  if (!r || Date.parse(r.expires_at) < Date.now() || r.attempts >= RESET_MAX_TRIES) { await q('DELETE FROM password_resets WHERE user_id=$1', [u.id]); return bad(); }
+  if (!safeEqual(r.code_hash, sha256(code))) { await q('UPDATE password_resets SET attempts=attempts+1 WHERE user_id=$1', [u.id]); return bad(); }
+  await q('UPDATE users SET password_hash=$2 WHERE id=$1', [u.id, await hashPassword(next)]);
+  await q('DELETE FROM password_resets WHERE user_id=$1', [u.id]);
+  await q('DELETE FROM sessions WHERE user_id=$1', [u.id]); // sign out everywhere, then start one fresh session below
+  await audit('password.reset', { userId: u.id });
+  return openSession(u.id, ua);
 }
 export async function deleteAccount(me: Me, password: string) {
   await confirm(me, password);
