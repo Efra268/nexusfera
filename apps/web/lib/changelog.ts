@@ -1,6 +1,8 @@
 // Novedades de NEXUSFERA: cada mejora o actualización se añade aquí (la más reciente primero) y se muestra en la app.
 // Add each improvement at the top. `date` is ISO (YYYY-MM-DD). Text is [es, en, fr].
-export type Update = { date: string; title: [string, string, string]; items: [string, string, string][] };
+// `after` (YYYY-MM-DD): hide the entry until that date in the reader's own time zone (used to keep a surprise).
+// `gift`: a season token (e.g. 'xmas2026'); tapping the entry lets the reader claim that gift.
+export type Update = { date: string; title: [string, string, string]; items: [string, string, string][]; after?: string; gift?: string };
 
 export const CHANGELOG: Update[] = [
   {
@@ -13,21 +15,13 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
-    title: ['Más cariño en el saludo de Navidad', 'More warmth in the Christmas greeting', 'Plus de tendresse dans le message de Noël'],
+    date: '2026-12-25',
+    after: '2026-12-25',
+    gift: 'xmas2026',
+    title: ['🎄 Sorpresa de Navidad', '🎄 Christmas surprise', '🎄 Surprise de Noël'],
     items: [
-      ['Nieve cayendo al abrir el saludo, para un ambiente de fiesta.', 'Snow falling when the greeting opens, for a festive feel.', 'De la neige qui tombe à l’ouverture du message, pour une ambiance de fête.'],
-      ['Un saludo personalizado para ti, escrito con tu nombre y tus intereses.', 'A personalized greeting for you, written with your name and interests.', 'Un message personnalisé pour toi, écrit avec ton prénom et tes centres d’intérêt.'],
-      ['Una insignia conmemorativa “Navidad 2026” en tu perfil al recibir el regalo.', 'A commemorative “Christmas 2026” badge on your profile when you claim the gift.', 'Un badge commémoratif « Noël 2026 » sur ton profil en recevant le cadeau.'],
-      ['Comparte una tarjeta navideña con tu avatar y el mensaje, con un toque.', 'Share a Christmas card with your avatar and the message, in one tap.', 'Partage une carte de Noël avec ton avatar et le message, en un geste.'],
-    ],
-  },
-  {
-    date: '2026-12-24',
-    title: ['Un regalo de Navidad para tu perfil', 'A Christmas gift for your profile', 'Un cadeau de Noël pour ton profil'],
-    items: [
-      ['El saludo del 25 de diciembre te regala un marco y un fondo navideños: tócalo para aplicarlos a tu perfil al instante.', 'The 25 December greeting gifts you a Christmas frame and background: tap to apply them to your profile at once.', 'Le message du 25 décembre t’offre un cadre et un fond de Noël : touche pour les appliquer aussitôt à ton profil.'],
-      ['También puedes poner el fondo navideño cuando quieras desde Ajustes → Fondo del perfil.', 'You can also set the Christmas background anytime from Settings → Profile cover.', 'Tu peux aussi mettre le fond de Noël quand tu veux depuis Réglages → Fond du profil.'],
+      ['¡Feliz Navidad! Toca esta novedad para recibir tu regalo: un marco y un fondo navideños para tu perfil, y la insignia “Navidad 2026”.', 'Merry Christmas! Tap this update to claim your gift: a Christmas frame and background for your profile, and the “Christmas 2026” badge.', 'Joyeux Noël ! Touche cette nouveauté pour recevoir ton cadeau : un cadre et un fond de Noël pour ton profil, et le badge « Noël 2026 ».'],
+      ['Al abrir la app hoy también verás un saludo especial con nieve, un mensaje personalizado y una tarjeta para compartir.', 'Opening the app today also shows a special greeting with snow, a personalized message, and a card to share.', 'En ouvrant l’app aujourd’hui, tu verras aussi un message spécial avec de la neige, un texte personnalisé et une carte à partager.'],
     ],
   },
   {
