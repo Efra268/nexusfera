@@ -76,9 +76,16 @@ export async function block(me: Me, id: string, on: boolean) {
 }
 /** The avatar frames a user may choose; the first set is Christmas-themed. */
 export const FRAMES = ['none', 'christmas', 'gold', 'snow', 'evergreen', 'newyear'] as const;
+/** Built-in profile covers served from /covers/<name>.svg, usable without uploading an image. */
+export const PRESET_COVERS = ['xmas'];
 const isTimezone = (tz: string) => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; } };
 export async function updateProfile(me: Me, i: Partial<Pick<Me, 'name' | 'bio' | 'country' | 'occupation' | 'university' | 'locale' | 'interests' | 'show_presence' | 'read_receipts' | 'private' | 'followers_public' | 'following_public' | 'timezone' | 'frame'>> & { avatar_id?: string | null; cover_id?: string | null }) {
-  for (const mid of [i.avatar_id, i.cover_id]) if (mid && !(await one(`SELECT 1 FROM media WHERE id=$1 AND owner_id=$2 AND kind='image' AND received=parts`, [mid, me.id]))) throw new AppError(400, 'bad_media');
+  if (i.avatar_id && !(await one(`SELECT 1 FROM media WHERE id=$1 AND owner_id=$2 AND kind='image' AND received=parts`, [i.avatar_id, me.id]))) throw new AppError(400, 'bad_media');
+  if (i.cover_id) {
+    // A cover is either a built-in design (preset:<name>) or one of the user's own uploaded images.
+    if (i.cover_id.startsWith('preset:')) { if (!PRESET_COVERS.includes(i.cover_id.slice(7))) throw new AppError(400, 'bad_media'); }
+    else if (!(await one(`SELECT 1 FROM media WHERE id=$1 AND owner_id=$2 AND kind='image' AND received=parts`, [i.cover_id, me.id]))) throw new AppError(400, 'bad_media');
+  }
   if (i.timezone !== undefined && !isTimezone(i.timezone)) throw new AppError(400, 'bad_timezone');
   if (i.frame !== undefined && !FRAMES.includes(i.frame as any)) throw new AppError(400, 'bad_frame');
   const n = { ...me, ...i };

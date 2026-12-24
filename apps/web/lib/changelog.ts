@@ -5,6 +5,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-24',
+    title: ['Un regalo de Navidad para tu perfil', 'A Christmas gift for your profile', 'Un cadeau de Noël pour ton profil'],
+    items: [
+      ['El saludo del 25 de diciembre te regala un marco y un fondo navideños: tócalo para aplicarlos a tu perfil al instante.', 'The 25 December greeting gifts you a Christmas frame and background: tap to apply them to your profile at once.', 'Le message du 25 décembre t’offre un cadre et un fond de Noël : touche pour les appliquer aussitôt à ton profil.'],
+      ['También puedes poner el fondo navideño cuando quieras desde Ajustes → Fondo del perfil.', 'You can also set the Christmas background anytime from Settings → Profile cover.', 'Tu peux aussi mettre le fond de Noël quand tu veux depuis Réglages → Fond du profil.'],
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: ['Fondo de perfil y quién está en línea', 'Profile background and who is online', 'Fond de profil et qui est en ligne'],
     items: [
       ['Pon una imagen de fondo en tu perfil. Si no eliges ninguna, se muestra un diseño propio de NEXUSFERA para que siempre luzca bien.', 'Set a background image on your profile. With none, a built-in NEXUSFERA design is shown so it always looks finished.', 'Mets une image de fond sur ton profil. Sans image, un design NEXUSFERA intégré s’affiche pour un rendu toujours soigné.'],

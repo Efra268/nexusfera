@@ -145,6 +145,9 @@ describe('account privacy, list visibility and best friends', () => {
     const prof = (await a.ok('GET', `/users/${a.handle}`)).profile;
     expect(typeof prof.online).toBe('boolean');
     expect((await a.call('PATCH', '/me', { cover_id: 'not-your-media' })).status).toBe(400);
+    expect((await a.call('PATCH', '/me', { cover_id: 'preset:bogus' })).status).toBe(400);
+    await a.ok('PATCH', '/me', { cover_id: 'preset:xmas' });
+    expect((await a.ok('GET', `/users/${a.handle}`)).profile.cover_id).toBe('preset:xmas');
   });
   it('private accounts approve followers and hide posts until then', async () => {
     const [a, b] = [await person(), await person()];

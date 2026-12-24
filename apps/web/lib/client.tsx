@@ -59,6 +59,8 @@ export function useApi<T = any>(path: string | null) {
   useEffect(() => { set(null); load(); }, [load]);
   return { data, set, error, load };
 }
+/** A profile cover is either a built-in design (preset:<name>) or an uploaded image. */
+export const coverUrl = (id: string) => id.startsWith('preset:') ? `/covers/${id.slice(7)}.svg` : `/api/media/${id}`;
 /** The region each person picks shows dates and times in their own time zone. */
 let displayTz: string | undefined;
 export function ago(iso: string, l: Locale) {

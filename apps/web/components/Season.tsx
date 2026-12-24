@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useApp } from '@/lib/client';
+import { api, useApp } from '@/lib/client';
 import { Dialog } from './ui';
 
 const KEY = 'nx-xmas-2026';
@@ -11,8 +11,10 @@ const localDay = (tz?: string) => {
 };
 /** A one-time Christmas greeting from NEXUSFERA, shown from local midnight on 25 December and only once. */
 export function SeasonGreeting() {
-  const { t, me } = useApp();
+  const { t, me, refresh, fail } = useApp();
   const [show, setShow] = useState(false);
+  const [claimed, setClaimed] = useState(false);
+  const gift = async () => { try { await api('PATCH', '/me', { frame: 'christmas', cover_id: 'preset:xmas' }); await refresh(); setClaimed(true); } catch (e) { fail(e); } };
   useEffect(() => {
     try { if (localStorage.getItem(KEY)) return; } catch { return; }
     const check = () => { if (localDay(me.timezone) === '2026-12-25') setShow(true); };
@@ -27,7 +29,13 @@ export function SeasonGreeting() {
       <img src="/nativity.webp" alt="" style={{ width: 300, maxWidth: '100%', borderRadius: 12 }} />
       <p style={{ fontSize: '1.05rem', lineHeight: 1.55, margin: 0 }}>{t('xmas_body')}</p>
       <p className="mute small" style={{ margin: 0 }}>{t('xmas_from')}</p>
-      <button className="btn main" onClick={close}>{t('close')}</button>
+      <div className="stack" style={{ width: '100%', gap: '.5rem', borderTop: '1px solid var(--line)', paddingTop: '1rem' }}>
+        <p className="small" style={{ margin: 0 }}>🎁 {t('xmas_gift_note')}</p>
+        {claimed
+          ? <p className="small" style={{ margin: 0, color: '#2ecc71', fontWeight: 600 }}>✓ {t('xmas_claimed')}</p>
+          : <button className="btn main" onClick={gift}>{t('xmas_gift')}</button>}
+      </div>
+      <button className="btn" onClick={close}>{t('close')}</button>
     </div>
   </Dialog>;
 }
