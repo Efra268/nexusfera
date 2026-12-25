@@ -6,6 +6,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 
 export const CHANGELOG: Update[] = [
   {
+    date: '2026-12-25',
+    title: ['Mejor en cada pantalla', 'Better on every screen', 'Mieux sur chaque écran'],
+    items: [
+      ['Afinamos NEXUSFERA para que se vea y funcione bien en teléfono, tablet, laptop y computadora.', 'We tuned NEXUSFERA to look and work well on phone, tablet, laptop and desktop.', 'Nous avons peaufiné NEXUSFERA pour un bon rendu sur téléphone, tablette, portable et ordinateur.'],
+      ['En los videos: en computadora y laptop ahora se ven en una tarjeta vertical centrada, y cargamos solo el video que estás viendo para ahorrar tus datos en el teléfono.', 'For videos: on desktop and laptop they now show as a centered vertical card, and we load only the video you’re watching to save your mobile data.', 'Pour les vidéos : sur ordinateur et portable, elles s’affichent dans une carte verticale centrée, et nous ne chargeons que la vidéo en cours pour économiser tes données.'],
+    ],
+  },
+  {
     date: '2026-12-24',
     title: ['Notificaciones en tu celular', 'Notifications on your phone', 'Notifications sur ton téléphone'],
     items: [
