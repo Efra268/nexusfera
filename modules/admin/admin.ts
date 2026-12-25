@@ -67,3 +67,17 @@ export async function setRole(me: Me, id: string, role: string) {
   if (!(await q('UPDATE users SET role=$2 WHERE id=$1 RETURNING id', [id, role])).length) throw new AppError(404, 'not_found');
   await audit('admin.role', { userId: me.id, severity: 'warning', detail: { target: id, role } });
 }
+
+/** The post pinned as the welcome at the top of new users' feed (stored in the settings kv). */
+export async function welcomePost() {
+  const r = await one<{ value: { id?: string } }>(`SELECT value FROM settings WHERE key='feed.welcome'`);
+  return { postId: r?.value?.id ?? null };
+}
+/** Pin a post as the welcome for new users; postId null clears it. */
+export async function setWelcomePost(me: Me, postId: string | null) {
+  if (postId && !(await one('SELECT 1 FROM posts WHERE id=$1 AND hidden_at IS NULL', [postId]))) throw new AppError(404, 'not_found');
+  if (postId) await q(`INSERT INTO settings(key,value) VALUES ('feed.welcome',$1) ON CONFLICT (key) DO UPDATE SET value=$1, updated_at=now()`, [JSON.stringify({ id: postId })]);
+  else await q(`DELETE FROM settings WHERE key='feed.welcome'`);
+  await audit('admin.welcome_post', { userId: me.id, severity: 'info', detail: { post: postId } });
+  return { postId };
+}

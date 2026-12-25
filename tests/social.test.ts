@@ -284,3 +284,33 @@ describe('account privacy, list visibility and best friends', () => {
   });
 });
 
+describe('welcome post for new users', () => {
+  it('pins the admin-chosen post to the top of a new user\'s feed, and clears', async () => {
+    const admin = await person({ role: 'admin' });
+    const author = await person();
+    const p = await author.ok('POST', '/posts', { body: 'Bienvenidos a NEXUSFERA' });
+    const fresh = await person(); // account created just now
+
+    // Nothing pinned yet: no post is forced to the top with the welcome reason.
+    let f = await fresh.ok('GET', '/feed?mode=latest');
+    expect(f.posts[0]?.reason?.code).not.toBe('welcome');
+
+    await admin.ok('PUT', '/admin/welcome', { postId: p.id });
+    f = await fresh.ok('GET', '/feed?mode=latest');
+    expect(f.posts[0].id).toBe(p.id);
+    expect(f.posts[0].reason.code).toBe('welcome');
+    expect(f.posts.filter((x: { id: string }) => x.id === p.id)).toHaveLength(1); // no duplicate
+
+    // An account older than the welcome window does not get it pinned.
+    const old = await person();
+    await q(`UPDATE users SET created_at = now() - interval '40 days' WHERE id=$1`, [old.id]);
+    expect((await old.ok('GET', '/feed?mode=latest')).posts[0]?.reason?.code).not.toBe('welcome');
+
+    // Only an admin may set the welcome post.
+    expect((await author.call('PUT', '/admin/welcome', { postId: p.id })).status).toBe(403);
+
+    await admin.ok('PUT', '/admin/welcome', { postId: null });
+    expect((await fresh.ok('GET', '/feed?mode=latest')).posts[0]?.reason?.code).not.toBe('welcome');
+  });
+});
+

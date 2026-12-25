@@ -279,6 +279,8 @@ route('GET /admin/verifications', 'admin', 'Pending badge requests', null, () =>
 route('POST /admin/verifications/:id', 'admin', 'Approve (optionally with a corrected title) or reject with a reason', z.object({ approve: z.boolean(), note: line(1000).default(''), title: line(80).optional() }), (c) => ver.resolveRequest(c.me, c.p.id, c.body.approve, c.body.note, c.body.title));
 route('PUT /admin/users/:id/verified', 'admin', 'Grant or withdraw (null) a badge', z.object({ verified: claim.nullable() }), (c) => ver.setVerified(c.me, c.p.id, c.body.verified));
 route('GET /admin/ai', 'admin', 'Providers, routing, usage and cost', null, () => admin.aiStatus());
+route('GET /admin/welcome', 'admin', 'The post pinned as the welcome for new users', null, () => admin.welcomePost());
+route('PUT /admin/welcome', 'admin', 'Pin a post as the welcome for new users (postId null clears it)', z.object({ postId: id.nullable() }), (c) => admin.setWelcomePost(c.me, c.body.postId));
 route('PUT /admin/ai', 'admin', 'Change model routing, limits and agents', admin.AiConfig, (c) => admin.saveAi(c.me, c.body));
 
 const compiled = ROUTES.map((r) => ({ ...r, parts: r.path.slice(1).split('/') }));

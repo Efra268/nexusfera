@@ -69,9 +69,26 @@ const HAS_VIDEO = `EXISTS (SELECT 1 FROM post_media pm JOIN media m ON m.id=pm.m
 export type FeedMode = 'for-you' | 'following' | 'latest' | 'discover';
 /** `kind` splits the feed: 'video' only videos, 'text' everything but videos, undefined both. */
 export type FeedKind = 'video' | 'text';
+/** The site's welcome post, pinned at the very top of the feed's first page for brand-new accounts
+ *  (their first 21 days). An admin chooses which post via PUT /admin/welcome; nothing shows when unset. */
+async function welcomePost(me: { id: string }): Promise<Post[]> {
+  const row = await one<{ wid: string | null; fresh: boolean }>(
+    `SELECT (SELECT value->>'id' FROM settings WHERE key='feed.welcome') AS wid,
+            ((now() - u.created_at) < make_interval(days => 21)) AS fresh
+     FROM users u WHERE u.id=$1`, [me.id]);
+  if (!row?.wid || !row.fresh) return [];
+  if (!(await one(`SELECT 1 FROM posts p WHERE p.id=$2 AND ${VISIBLE}`, [me.id, row.wid]))) return [];
+  const [p] = await hydrate(me.id, [row.wid]);
+  return p ? [{ ...p, reason: { code: 'welcome', topic: p.topic } }] : [];
+}
+/** Put the welcome post first, dropping any duplicate of it from the page. */
+const withWelcome = (posts: Post[], welcome: Post[]): Post[] =>
+  welcome.length ? [...welcome, ...posts.filter((p) => p.id !== welcome[0].id)] : posts;
+
 /** `latest` is the General tab: every topic, or only `topic`. `cursor` is a timestamp in chronological modes and an offset in ranked modes. */
 export async function feed(me: { id: string; interests: string[] }, mode: FeedMode, cursor?: string, topic?: string, kind?: FeedKind): Promise<{ posts: Post[]; next: string | null }> {
   const prefs = await getPrefs(me.id);
+  const welcome = !cursor ? await welcomePost(me) : [];
   const kindSql = kind === 'video' ? `AND ${HAS_VIDEO}` : kind === 'text' ? `AND NOT ${HAS_VIDEO}` : '';
   if (mode === 'for-you' && !prefs.personalized) mode = 'latest';
   if (mode === 'latest' || mode === 'following') {
@@ -79,7 +96,7 @@ export async function feed(me: { id: string; interests: string[] }, mode: FeedMo
       `SELECT p.id,p.created_at FROM posts p WHERE ${VISIBLE} AND p.created_at < $2 ${kindSql}
        ${mode === 'following' ? 'AND (p.author_id=$1 OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id) OR EXISTS (SELECT 1 FROM community_members m WHERE m.community_id=p.community_id AND m.user_id=$1))' : topic ? 'AND p.topic=$3' : 'AND p.topic<>ALL($3::text[])'}
        ORDER BY p.created_at DESC LIMIT ${PAGE}`, [me.id, cursor ?? 'infinity', ...(mode === 'latest' ? [topic ?? prefs.muted_topics] : [])]);
-    return { posts: await hydrate(me.id, rows.map((r) => r.id)), next: rows.length === PAGE ? rows.at(-1)!.created_at : null };
+    return { posts: withWelcome(await hydrate(me.id, rows.map((r) => r.id)), welcome), next: rows.length === PAGE ? rows.at(-1)!.created_at : null };
   }
   const offset = Math.max(0, Number(cursor) || 0);
   const taste = mode === 'for-you' ? await tasteVector(me.id) : null;
@@ -101,7 +118,7 @@ export async function feed(me: { id: string; interests: string[] }, mode: FeedMo
   const ranked = diversify(rows.map((c) => scoreCandidate(c, prefs, mode as any)), prefs.diversity, offset + PAGE).slice(offset);
   const why = new Map(ranked.map((r) => [r.id, r.reason]));
   const posts = (await hydrate(me.id, ranked.map((r) => r.id))).map((p) => ({ ...p, reason: why.get(p.id) }));
-  return { posts, next: offset + PAGE < rows.length ? String(offset + PAGE) : null };
+  return { posts: withWelcome(posts, welcome), next: offset + PAGE < rows.length ? String(offset + PAGE) : null };
 }
 export async function recordSignals(userId: string, items: { id: string; ms: number }[]) {
   if (!items.length) return;
