@@ -47,7 +47,7 @@ export function Home() {
     <Composer topic={mode === 'latest' ? topic : ''} onPost={(p) => set((x) => [p, ...x])} />
     <div className="tabs" role="tablist">{MODES.map(([m, k]) => <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); localStorage.setItem('nx-feed', m); }}>{t(k)}</button>)}</div>
     {mode === 'latest' && <div className="topics" role="group" aria-label={t('topic')}>{TOPICS.map((x, i) => { const v = i ? x : ''; return <button key={x} className="chip" aria-pressed={topic === v} onClick={() => setTopic(v)}><TopicOrb topic={x} />{t(`t_${x}`)}</button>; })}</div>}
-    <Load q={q}>{(d) => <>{d.posts.length ? <PostList posts={d.posts} set={set} /> : <Empty>{t(mode === 'following' ? 'empty_following' : mode === 'latest' && topic ? 'empty_topic' : 'empty_feed')}</Empty>}{d.next && <div className="pad" style={{ textAlign: 'center' }}><button className="btn" disabled={more} onClick={next}>{t('load_more')}</button></div>}</>}</Load>
+    <Load q={q}>{(d) => <>{d.posts.length ? <PostList posts={d.posts} set={set} /> : <Empty>{t(mode === 'following' ? 'empty_following' : mode === 'latest' && topic ? 'empty_topic' : 'empty_feed')}</Empty>}{d.next && <div className="pad" style={{ textAlign: 'center' }}><button className="btn" disabled={more} aria-busy={more} onClick={next}>{t('load_more')}</button></div>}</>}</Load>
     {tune && <Tune onClose={() => setTune(false)} onSaved={q.load} />}
   </>;
 }

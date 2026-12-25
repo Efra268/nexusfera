@@ -40,7 +40,7 @@ export function RecordButton({ onDone, disabled }: { onDone: (m: { id: string; k
   };
 
   if (state === 'up') return <button type="button" className="icon" disabled aria-busy aria-label={t('voice_note')}><Mic size={21} /></button>;
-  if (state === 'rec') return <button type="button" className="icon" style={{ color: 'var(--bad)' }} aria-label={t('stop_rec')} title={`${t('recording')} ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`} onClick={stop}><Square size={19} /></button>;
+  if (state === 'rec') return <button type="button" className="icon" style={{ color: 'var(--danger)' }} aria-label={t('stop_rec')} title={`${t('recording')} ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`} onClick={stop}><Square size={19} /></button>;
   return <button type="button" className="icon" disabled={disabled} aria-label={t('record_voice')} title={t('record_voice')} onClick={start}><Mic size={21} /></button>;
 }
 

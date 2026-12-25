@@ -6,7 +6,7 @@
 :root {
   --blue: #2447ff; --violet: #5a1fd0; --cyan: #00b8dc; --magenta: #dd1f8c;
   --bg: #ffffff; --well: #f2f3fc; --ink: #150b30; --mute: #625c7e; --line: #dfdff0;
-  --accent: var(--blue); --on-accent: #ffffff; --danger: #c4183c; --ok: #0a7a55; --topic-l: 38%;
+  --accent: var(--blue); --on-accent: #ffffff; --danger: #c4183c; --ok: #0a7a55; --visited: #7a2a9e; --topic-l: 38%;
   --arc: linear-gradient(100deg, var(--cyan), var(--blue) 38%, var(--violet) 62%, var(--magenta) 84%, #f7a531);
   --word: linear-gradient(95deg, #0096d6, #2447ff 35%, #7a1fe0 58%, #dd1f8c 80%, #d9681d);
   --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2.25rem; --s7: 3.5rem;
@@ -15,16 +15,18 @@
 }
 :root[data-theme='dark'] {
   --bg: #130c28; --well: #1e1540; --ink: #f2effd; --mute: #aca4cd; --line: #32285a;
-  --accent: #8b9dff; --on-accent: #130c28; --danger: #ff8197; --ok: #54dba8; --word: linear-gradient(95deg, #45f1fd, #2f8dff 30%, #a07bff 52%, #ff6fc0 76%, #ffde7e); --topic-l: 70%;
+  --accent: #8b9dff; --on-accent: #130c28; --danger: #ff8197; --ok: #54dba8; --visited: #d3a6ff; --word: linear-gradient(95deg, #45f1fd, #2f8dff 30%, #a07bff 52%, #ff6fc0 76%, #ffde7e); --topic-l: 70%;
   color-scheme: dark;
 }
 /* Base -------------------------------------------------------------------- */
 * { box-sizing: border-box; margin: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body { font: 400 1rem/1.55 'Lexend Variable', system-ui, sans-serif; background: var(--bg); color: var(--ink); overflow-wrap: anywhere; }
-h1, h2, h3 { line-height: 1.2; font-weight: 600; text-wrap: balance; }
+h1, h2, h3 { line-height: 1.2; font-weight: 600; text-wrap: balance; overflow-wrap: break-word; }
 h1 { font-size: 1.5rem; } h2 { font-size: 1.15rem; } h3 { font-size: 1rem; }
 a { color: var(--accent); text-underline-offset: .2em; }
+/* Outside links inside content show whether they were already opened. */
+:is(.body, .md, .story h2) a[target=_blank]:visited { color: var(--visited); }
 img, video { max-width: 100%; display: block; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; } button:disabled { cursor: default; opacity: .5; }
@@ -38,6 +40,11 @@ ul, ol { padding: 0; list-style: none; }
 /* Controls ---------------------------------------------------------------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.6rem; padding: .4rem 1.15rem; border: 1.5px solid var(--line); border-radius: 99px; background: var(--bg); font-weight: 500; text-decoration: none; color: var(--ink); white-space: nowrap; }
 .btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:active:not(:disabled) { background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
+/* Any button can show it is working: set aria-busy. */
+:is(.btn, .act, .icon)[aria-busy=true]::before { content: ''; flex: none; width: 1rem; height: 1rem; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+:is(.btn, .act, .icon)[aria-busy=true] > svg { display: none; }
+@keyframes spin { to { transform: rotate(1turn); } }
 .btn.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.main:hover:not(:disabled) { filter: brightness(1.12); }
 .count { border: 0; background: none; padding: 0; color: var(--ink); cursor: pointer; font: inherit; }
@@ -67,7 +74,7 @@ ul, ol { padding: 0; list-style: none; }
 .dot { position: absolute; right: 2%; bottom: 2%; border-radius: 50%; background: #9aa3ad; box-shadow: 0 0 0 2px var(--bg); }
 .dot.on { background: #2ecc71; }
 /* Profile cover: a custom built-in design when no image is set, replaced by the chosen photo. */
-.cover { height: 10rem; background: radial-gradient(120% 140% at 15% 0%, color-mix(in oklab, var(--accent) 55%, transparent), transparent 60%), radial-gradient(120% 140% at 90% 20%, color-mix(in oklab, var(--arc) 70%, transparent), transparent 55%), linear-gradient(120deg, var(--arc), color-mix(in oklab, var(--accent) 30%, var(--arc))); background-size: cover; background-position: center; }
+.cover { height: 10rem; background: radial-gradient(120% 140% at 15% 0%, color-mix(in oklab, var(--accent) 55%, transparent), transparent 60%), radial-gradient(120% 140% at 90% 20%, color-mix(in oklab, var(--magenta) 60%, transparent), transparent 55%), linear-gradient(120deg, var(--cyan), var(--blue) 45%, var(--violet)); background-size: cover; background-position: center; }
 /* Falling snow, shown only while the Christmas greeting is open */
 .snow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 60; }
 .snow i { position: absolute; top: -6%; border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(255,255,255,.8); animation: snowfall linear infinite; }
@@ -110,7 +117,7 @@ ul, ol { padding: 0; list-style: none; }
 .btn.risk { color: var(--danger); } .btn.slim { min-height: 2.1rem; padding: .2rem .85rem; font-size: .875rem; }
 .icon { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; border: 0; background: none; border-radius: 50%; color: var(--mute); }
 .icon:hover:not(:disabled) { background: var(--well); color: var(--ink); }
-label.field, .field { display: grid; gap: .3rem; font-weight: 500; font-size: .95rem; } .field small { font-weight: 400; color: var(--mute); }
+label.field, .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; font-weight: 500; font-size: .95rem; } .field small { font-weight: 400; color: var(--mute); } .field small.bad { color: var(--danger); } .req { color: var(--danger); }
 input:not([type=checkbox], [type=radio], [type=range]), textarea, select { width: 100%; padding: .65rem .85rem; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); font-weight: 400; }
 input:focus, textarea:focus, select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 [aria-invalid=true] { border-color: var(--danger) !important; }
@@ -133,6 +140,7 @@ dialog { margin: auto; width: min(32rem, calc(100vw - 2rem)); max-height: calc(1
 .toast { position: fixed; inset: auto 1rem 5.5rem; z-index: 60; display: grid; justify-items: center; pointer-events: none; } .toast p { background: var(--ink); color: var(--bg); padding: .7rem 1.2rem; border-radius: 12px; max-width: 34rem; animation: rise .22s ease-out; }
 @keyframes rise { from { transform: translateY(12px); opacity: 0; } }
 .avatar { flex: none; border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-weight: 600; color: #fff; text-decoration: none; }
+.lost img { width: min(20rem, 80vw); height: auto; } .lost h1 { color: var(--ink); }
 .empty { padding: var(--s7) var(--s5); text-align: center; color: var(--mute); max-width: 34rem; margin-inline: auto; display: grid; gap: var(--s4); justify-items: center; }
 .bones { padding: var(--s5); display: grid; gap: var(--s4); } .bones i { height: 1rem; border-radius: 6px; background: var(--well); animation: breathe 1.3s ease-in-out infinite alternate; } .bones i:nth-child(3n) { width: 60%; margin-bottom: var(--s5); } @keyframes breathe { to { opacity: .45; } }
 .badge { min-width: 1.25rem; height: 1.25rem; padding: 0 .35rem; border-radius: 99px; background: var(--magenta); color: #fff; font-size: .75rem; line-height: 1.25rem; text-align: center; font-weight: 600; }
@@ -145,7 +153,7 @@ dialog { margin: auto; width: min(32rem, calc(100vw - 2rem)); max-height: calc(1
 .rail nav { display: grid; gap: .1rem; } .rail nav a { display: flex; align-items: center; gap: .85rem; padding: .58rem .8rem; border-radius: 99px; color: var(--ink); text-decoration: none; }
 .rail nav a:hover { background: var(--well); } .rail nav a[aria-current=page] { font-weight: 600; background: var(--well); } .rail nav a[aria-current=page] svg { color: var(--accent); } .rail .badge { margin-inline-start: auto; }
 .column { border-inline: 1px solid var(--line); min-width: 0; min-height: 100dvh; }
-.top { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s5) var(--s5) var(--s4); min-height: 4.6rem; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s4); padding: var(--s5) var(--s5) var(--s4); min-height: 4.6rem; }
 .pad { padding: var(--s5); } .rule { border-top: 1px solid var(--line); }
 .aside { padding: var(--s5) var(--s5); display: grid; gap: var(--s6); align-content: start; position: sticky; top: 0; max-height: 100dvh; overflow-y: auto; } .aside ul { display: grid; gap: var(--s4); margin-top: var(--s3); }
 .bottom, .topbar { display: none; }
@@ -217,9 +225,9 @@ dialog { margin: auto; width: min(32rem, calc(100vw - 2rem)); max-height: calc(1
 .fresh { position: sticky; top: .6rem; z-index: 11; display: flex; justify-content: center; height: 0; } .fresh .btn { box-shadow: 0 6px 20px rgb(21 11 48 / .25); }
 @media (max-width: 860px) { .fresh { top: 4.2rem; } }
 /* Visual polish ------------------------------------------------------------ */
-.btn.main { background: linear-gradient(105deg, var(--cyan) -10%, var(--blue) 45%, var(--violet)); background-size: 170% auto; border-color: transparent; color: #fff; box-shadow: 0 6px 18px color-mix(in srgb, var(--blue) 32%, transparent); transition: filter .15s, transform .15s, background-position .45s; }
-.btn.main:hover:not(:disabled) { filter: brightness(1.07) saturate(1.05); transform: translateY(-1px); background-position: right center; }
-.btn.main:active:not(:disabled) { transform: translateY(0); }
+.btn.main { background: linear-gradient(105deg, #0a6cc4, var(--blue) 45%, var(--violet)); background-size: 170% auto; border-color: transparent; color: #fff; box-shadow: 0 6px 18px color-mix(in srgb, var(--blue) 32%, transparent); transition: filter .15s, transform .15s, background-position .45s; }
+.btn.main:hover:not(:disabled) { filter: saturate(1.1); transform: translateY(-1px); background-position: right center; }
+.btn.main:active:not(:disabled) { transform: translateY(0); filter: brightness(.88); }
 .rail nav a[aria-current=page] { background: color-mix(in srgb, var(--accent) 16%, var(--well)); box-shadow: inset 3px 0 0 var(--accent); }
 .brand span, .land h1 { background-size: 220% auto; animation: shimmer 9s linear infinite; }
 @keyframes shimmer { to { background-position: 220% center; } }
