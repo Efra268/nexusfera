@@ -1,0 +1,16 @@
+# Dependabot keeps dependencies patched and raises security updates automatically.
+# Read by GitHub's Dependabot service; opens weekly pull requests and security fixes.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      dependencies:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
