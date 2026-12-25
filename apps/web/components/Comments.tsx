@@ -79,7 +79,7 @@ export function Comments({ postId, comments, reload, onAdd, maxHeight }: { postI
         <button type="button" className="icon" title={t('add_media')} aria-label={t('add_media')} disabled={busy || uploading || !!photo} onClick={() => fileRef.current?.click()}><ImagePlus size={20} /></button>
         <input ref={fileRef} type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
         <textarea ref={ta} id="comment" className="grow" rows={1} style={{ minHeight: '2.6rem', fontSize: '1rem' }} maxLength={2000} value={text} placeholder={t('comment')} aria-label={t('comment')} onChange={(e) => onText(e.target.value, e.target.selectionStart ?? e.target.value.length)} onKeyDown={(e) => { if (e.key === 'Escape' && sugg.length) { e.preventDefault(); setSugg([]); } }} onBlur={() => setTimeout(() => setSugg([]), 150)} />
-        <button className="btn main" disabled={(!text.trim() && !photo) || busy || uploading}>{t('comment')}</button>
+        <button className="btn main" disabled={(!text.trim() && !photo) || busy || uploading} aria-busy={busy || uploading}>{t('comment')}</button>
       </div>
     </form>
     {comments.length

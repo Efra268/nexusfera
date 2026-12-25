@@ -4,6 +4,7 @@ import type { Kind, Verified } from '@nexusfera/modules/verification/verificatio
 import { api, useApi, useApp } from '@/lib/client';
 import type { Key, Tr } from '@/lib/i18n';
 import { TOPICS, topicColor } from '@/lib/topics';
+import { Req } from './ui';
 
 type Shown = Pick<Verified, 'kind' | 'topic' | 'title'>;
 export type Draft = { kind: Kind; topic: string; title: string };
@@ -32,7 +33,7 @@ export function ClaimFields({ d, set }: { d: Draft; set(d: Draft): void }) {
   const kinds: [Kind, Key][] = [['founder', 'v_founder'], ['expert', 'k_expert'], ['creator', 'k_creator'], ['media', 'v_media'], ['official', 'v_official'], ['candidate', 'v_candidate']];
   return <><label className="field">{t('v_kind')}<select value={d.kind} onChange={(e) => set({ ...d, kind: e.target.value as Kind })}>{kinds.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</select></label>
     {(d.kind === 'expert' || d.kind === 'creator') && <label className="field">{t('topic')}<select value={d.topic} onChange={(e) => set({ ...d, topic: e.target.value })}>{TOPICS.map((x) => <option key={x} value={x}>{t(`t_${x}`)}</option>)}</select></label>}
-    <label className="field">{t('v_title')}<input required minLength={2} maxLength={80} value={d.title} onChange={(e) => set({ ...d, title: e.target.value })} /><small>{t('v_title_hint')}</small></label>
+    <label className="field"><Req>{t('v_title')}</Req><input required minLength={2} maxLength={80} value={d.title} onChange={(e) => set({ ...d, title: e.target.value })} /><small>{t('v_title_hint')}</small></label>
     <p>{t('v_badge')}: <strong>{sealText(t, d)}</strong><Seal v={d} /></p></>;
 }
 export function VerificationSection() {
@@ -45,5 +46,5 @@ export function VerificationSection() {
     {v ? <p>{sealText(t, v)}{v.title && `. ${v.title}`}<Seal v={v} /></p> : <p className="mute">{t(me.age < 18 ? 'e_verification_adults' : 'v_ask')}</p>}
     {r?.status === 'open' && <p className="note">{t('v_waiting')} <strong>{sealText(t, r)}</strong></p>}{r?.status === 'rejected' && !v && <p className="note">{t('v_rejected', { n: r.note })}</p>}
     {!v && r?.status !== 'open' && me.age >= 18 && (open ? <form className="stack" onSubmit={async (e) => { e.preventDefault(); try { await api('POST', '/me/verification', { ...d, proof }); toast(t('v_sent')); setOpen(false); q.load(); } catch (x) { fail(x); } }}><ClaimFields d={d} set={set} />
-      <label className="field">{t('v_proof')}<textarea required minLength={20} maxLength={2000} rows={4} value={proof} onChange={(e) => setProof(e.target.value)} /><small>{t('v_proof_hint')}</small></label><button className="btn main" style={{ justifySelf: 'start' }}>{t('v_send')}</button></form> : <button className="btn" style={{ justifySelf: 'start' }} onClick={() => setOpen(true)}>{t('v_send')}</button>)}</section>;
+      <label className="field"><Req>{t('v_proof')}</Req><textarea required minLength={20} maxLength={2000} rows={4} value={proof} onChange={(e) => setProof(e.target.value)} /><small>{t('v_proof_hint')}</small></label><button className="btn main" style={{ justifySelf: 'start' }}>{t('v_send')}</button></form> : <button className="btn" style={{ justifySelf: 'start' }} onClick={() => setOpen(true)}>{t('v_send')}</button>)}</section>;
 }

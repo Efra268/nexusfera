@@ -36,7 +36,7 @@ export function FeedbackButton() {
       </div>
       <label className="field">{t('feedback_label')}<textarea rows={4} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} /></label>
       <p className="small mute">{t('feedback_hint')}</p>
-      <div className="row end"><button className="btn" onClick={() => setOpen(false)}>{t('cancel')}</button><button className="btn main" disabled={!message.trim() || busy} onClick={send}>{t('send')}</button></div>
+      <div className="row end"><button className="btn" onClick={() => setOpen(false)}>{t('cancel')}</button><button className="btn main" disabled={!message.trim() || busy} aria-busy={busy} onClick={send}>{t('send')}</button></div>
     </Dialog>}
   </>;
 }

@@ -64,6 +64,9 @@ export function RichText({ text }: { text: string }) {
     : <a key={i} href={s} target="_blank" rel="noopener noreferrer nofollow">{s.replace(/^https?:\/\/(www\.)?/, '').slice(0, 48)}</a>)}</>;
 }
 export const Bones = () => { const { t } = useApp(); return <div className="bones" role="status"><span className="vh">{t('loading')}</span>{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</div>; };
+/** The label of a required field. The star is visual: the input itself carries `required`. */
+export const Req = ({ children }: { children: ReactNode }) => <span>{children} <span className="req" aria-hidden="true">*</span></span>;
+export const ReqNote = ({ text }: { text: string }) => <p className="small mute"><span className="req">*</span> {text}</p>;
 export const Empty = ({ children }: { children: ReactNode }) => <div className="empty">{children}</div>;
 /** Loading, failure and success of a request, in one place. */
 export function Load<T>({ q, children }: { q: { data: T | null; error: string | null; load(): void }; children: (d: T) => ReactNode }) {

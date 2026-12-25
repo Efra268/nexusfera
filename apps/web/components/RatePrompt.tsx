@@ -24,7 +24,7 @@ function RateForm({ onClose }: { onClose(): void }) {
       {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" className="icon" aria-label={`${n}`} aria-pressed={stars === n} style={{ color: 'var(--main, #f5a623)' }} onMouseEnter={() => setHover(n)} onFocus={() => setHover(n)} onClick={() => setStars(n)}><Star size={30} fill={(hover || stars) >= n ? 'currentColor' : 'none'} /></button>)}
     </div>
     {stars > 0 && <label className="field">{t('rate_comment_ph')}<textarea rows={2} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} /></label>}
-    <div className="row end"><button className="btn" onClick={onClose}>{t('rate_later')}</button><button className="btn main" disabled={!stars || busy} onClick={send}>{t('send')}</button></div>
+    <div className="row end"><button className="btn" onClick={onClose}>{t('rate_later')}</button><button className="btn main" disabled={!stars || busy} aria-busy={busy} onClick={send}>{t('send')}</button></div>
   </Dialog>;
 }
 
