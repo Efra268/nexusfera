@@ -37,6 +37,7 @@ Para programar: `npm install` y `npm run dev`.
 - [Despliegue](documentation/DESPLIEGUE.md)
 - [Seguridad: qué hay y qué falta](documentation/SEGURIDAD.md)
 - [Pruebas](documentation/PRUEBAS.md)
+- [Lista de comprobación de diseño](documentation/DISENO_CHECKLIST.md)
 - [Hoja de ruta](documentation/HOJA_DE_RUTA.md)
 
 ## Carpetas
