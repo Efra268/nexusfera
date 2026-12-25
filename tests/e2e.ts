@@ -41,6 +41,7 @@ const problems: string[] = [], expected = /status of (400|401|403|404|409|503)/;
 let passed = 0;
 const open = async (name: string, opts = {}) => {
   const c = await browser.newContext({ locale: 'es-ES', viewport: { width: 1380, height: 860 }, permissions: ['clipboard-write', 'clipboard-read'], ...opts }), p = await c.newPage();
+  await p.addInitScript(() => { try { localStorage.setItem('nx-xmas-2026', '1'); } catch { /* storage blocked */ } }); // on 25 and 26 December the greeting would cover the page
   p.setDefaultTimeout(8000);
   p.on('console', (m: any) => { if (['error', 'warning'].includes(m.type()) && !expected.test(m.text())) problems.push(`${name}: ${m.text().slice(0, 300)}`); });
   p.on('pageerror', (e: any) => problems.push(`${name}: ${e.message}`));
@@ -72,10 +73,18 @@ try {
     const png = await ada.evaluate(() => { const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d')!; const l = g.createLinearGradient(0, 0, 640, 360); l.addColorStop(0, '#00b8dc'); l.addColorStop(1, '#dd1f8c'); g.fillStyle = l; g.fillRect(0, 0, 640, 360); return c.toDataURL('image/png').split(',')[1]; });
     await ada.locator('.composer input[type=file]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }); await ada.locator('.composer img[src*="/api/media/"]').waitFor();
     await ada.getByLabel('¿Qué quieres compartir?').fill('Una foto'); await btn(ada, 'Publicar').click(); const img = post(ada, 'Una foto').locator('.pics img'); await img.waitFor(); await ada.waitForFunction(() => [...document.querySelectorAll('.pics img')].some((i: any) => i.naturalWidth === 640)); });
+  await step('the Christmas video plays first until it is watched, then goes last, and leaves when the season ends', async () => {
+    const at = (iso: string) => open('xmas', { storageState: undefined }).then(async (p) => { await p.context().addCookies(await ada.context().cookies()); await p.clock.setFixedTime(new Date(iso)); await p.goto(`${U}/videos`); return p; });
+    const p = await at('2026-12-26T18:00:00Z'), v = p.locator('.reel video[src="/brand/navidad.mp4"]');
+    await v.waitFor(); await p.waitForFunction(() => (document.querySelector('.reel video') as any).currentTime > 0.1);
+    assert.equal(await p.evaluate(() => localStorage.getItem('nx-xmas-video-2026')), null); await p.screenshot({ path: `${shots}/xmas-video.png` });
+    await v.evaluate((x: any) => { x.currentTime = x.duration * .9; }); await p.waitForFunction(() => localStorage.getItem('nx-xmas-video-2026')); await p.context().close();
+    const late = await at('2027-01-08T18:00:00Z'); await see(late, /Aún no hay vídeos/); assert.equal(await late.locator('.reel').count(), 0); await late.context().close(); });
   await step('video: upload, publish and play in Videos', async () => {
     const webm = await ada.evaluate(async () => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d')!; let n = 0; const i = setInterval(() => { g.fillStyle = `hsl(${n++ * 9} 80% 50%)`; g.fillRect(0, 0, 320, 240); }, 40); const r = new MediaRecorder(c.captureStream(25), { mimeType: 'video/webm' }); const parts: Blob[] = []; r.ondataavailable = (e) => parts.push(e.data); r.start(); await new Promise((x) => setTimeout(x, 900)); await new Promise((x) => { r.onstop = x; r.stop(); }); clearInterval(i); const b = new Uint8Array(await new Blob(parts).arrayBuffer()); return btoa(String.fromCharCode(...b)); });
     await ada.locator('.composer input[type=file]').setInputFiles({ name: 'a.webm', mimeType: 'video/webm', buffer: Buffer.from(webm, 'base64') }); await ada.locator('.composer video').waitFor(); await ada.getByLabel('¿Qué quieres compartir?').fill('Un vídeo corto'); await btn(ada, 'Publicar').click(); await post(ada, 'Un vídeo corto').locator('video').waitFor();
-    await ada.goto(`${U}/videos`); await ada.waitForFunction(() => { const v = document.querySelector('.reel video') as any; return v && v.currentTime > 0.1; }); });
+    await ada.goto(`${U}/videos`); await ada.waitForFunction(() => { const v = document.querySelector('.reel video[src*="/api/media/"]') as any; return v && v.readyState > 1; });
+    await ada.evaluate(() => localStorage.setItem('nx-xmas-video-2026', '1')); await ada.reload(); await ada.waitForFunction(() => { const v = document.querySelector('.reel video') as any; return v && v.src.includes('/api/media/') && v.currentTime > 0.1; }); });
   await step('videos work like a short-video feed: like, save, comment and create', async () => {
     const reel = ada.locator('.reel > li').first();
     await reel.getByRole('button', { name: 'Me gusta' }).click(); await reel.locator('.vbtn.on').first().waitFor();

@@ -6,6 +6,13 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 
 export const CHANGELOG: Update[] = [
   {
+    date: '2026-12-25',
+    title: ['🎄 Un video de Navidad para ti', '🎄 A Christmas video for you', '🎄 Une vidéo de Noël pour toi'],
+    items: [
+      ['Abre Videos y verás nuestra felicitación, con el nacimiento de Jesús en el centro. Está en español y estará hasta el 6 de enero.', 'Open Videos to see our greeting, with the birth of Jesus at its centre. It is in Spanish and stays until 6 January.', 'Ouvre Vidéos pour voir nos vœux, avec la naissance de Jésus au centre. La vidéo est en espagnol et reste jusqu’au 6 janvier.'],
+    ],
+  },
+  {
     date: '2026-12-24',
     title: ['Notificaciones en tu celular', 'Notifications on your phone', 'Notifications sur ton téléphone'],
     items: [

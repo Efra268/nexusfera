@@ -118,6 +118,13 @@ export const xmasLive = () => {
   try { return new Intl.DateTimeFormat('en-CA', { timeZone: displayTz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()) >= '2026-12-25'; }
   catch { return Date.now() >= Date.parse('2026-12-25T00:00:00'); }
 };
+/** The Christmas video is in season from 25 December to 6 January, in the reader's own time zone. */
+export const xmasVideoLive = () => {
+  let day: string;
+  try { day = new Intl.DateTimeFormat('en-CA', { timeZone: displayTz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+  catch { day = new Intl.DateTimeFormat('en-CA').format(new Date()); }
+  return day >= '2026-12-25' && day <= '2027-01-06';
+};
 export function ago(iso: string, l: Locale) {
   const s = (Date.parse(iso) - Date.now()) / 1000, a = Math.abs(s);
   if (a > 6 * 86400) return new Intl.DateTimeFormat(l, { day: 'numeric', month: 'short', ...(a > 300 * 86400 ? { year: 'numeric' } : {}), timeZone: displayTz }).format(new Date(iso));
