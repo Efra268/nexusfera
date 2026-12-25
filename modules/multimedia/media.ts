@@ -75,6 +75,8 @@ export async function serveMedia(viewerId: string, id: string, range: string | n
       OR EXISTS (SELECT 1 FROM profiles WHERE avatar_id=m.id)
       OR EXISTS (SELECT 1 FROM post_media pm JOIN posts p ON p.id=pm.post_id LEFT JOIN communities c ON c.id=p.community_id
          WHERE pm.media_id=m.id AND p.hidden_at IS NULL AND (c.id IS NULL OR NOT c.is_private OR EXISTS (SELECT 1 FROM community_members cm WHERE cm.community_id=c.id AND cm.user_id=$2 AND cm.role<>'pending')))
+      OR EXISTS (SELECT 1 FROM comments cc JOIN posts p ON p.id=cc.post_id LEFT JOIN communities c ON c.id=p.community_id
+         WHERE cc.media_id=m.id AND cc.hidden_at IS NULL AND p.hidden_at IS NULL AND (c.id IS NULL OR NOT c.is_private OR EXISTS (SELECT 1 FROM community_members cm WHERE cm.community_id=c.id AND cm.user_id=$2 AND cm.role<>'pending')))
       OR EXISTS (SELECT 1 FROM messages x JOIN conversation_members cm ON cm.conversation_id=x.conversation_id WHERE x.media_id=m.id AND cm.user_id=$2))`, [id, viewerId]);
   if (!m) throw new AppError(404, 'not_found');
   const total = m.bytes as number;

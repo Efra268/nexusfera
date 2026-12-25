@@ -94,6 +94,7 @@ describe('comment photos and @-mentions', () => {
     const m = await a.ok('POST', '/media', PNG);
     await a.ok('POST', `/posts/${p.id}/comments`, { body: 'mira', mediaId: m.id });
     expect((await a.ok('GET', `/posts/${p.id}`)).comments.some((x: any) => x.media_id === m.id)).toBe(true);
+    expect((await b.raw('GET', `/media/${m.id}`)).status).toBe(200); // others can see a comment's photo (public post)
     await a.ok('POST', `/posts/${p.id}/comments`, { mediaId: m.id }); // photo-only comment is allowed
     expect((await b.call('POST', `/posts/${p.id}/comments`, { body: 'x', mediaId: m.id })).data.error).toBe('bad_media'); // not b's media
     expect((await a.call('POST', `/posts/${p.id}/comments`, { mediaId: NONE })).data.error).toBe('bad_media');
