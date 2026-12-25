@@ -4,7 +4,7 @@ import { InstallSection } from '@/components/Pwa';
 import { PushSection } from '@/components/Push';
 import { RateButton } from '@/components/RatePrompt';
 import { getTone, playTone, setTone, TONES, type Tone } from '@/lib/sound';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, Dialog, Empty, Load, Req, ReqNote, TopicOrb } from '@/components/ui';
 import { ApiError, api, coverUrl, uploadFile, useApi, useApp, xmasLive } from '@/lib/client';
 import { errorText, LOCALES, type Key } from '@/lib/i18n';
@@ -30,10 +30,15 @@ function SoundSection() {
     <div><button type="button" className="btn slim" onClick={() => playTone(tone)} disabled={tone === 'off'}>{t('test_sound')}</button></div>
   </section>;
 }
-export function Settings() {
+/** `served` is the country list in the language the page was sent in: Node and the browser sort and name countries differently, and the first paint must match. */
+export function Settings({ served }: { served: { locale: string; countries: [string, string][] } }) {
   const { me, t, refresh, toast, fail } = useApp();
   const [f, set] = useState({ name: me.name, bio: me.bio, country: me.country, occupation: me.occupation, university: me.university, locale: me.locale, interests: me.interests, show_presence: me.show_presence, read_receipts: me.read_receipts, private: me.private, followers_public: me.followers_public, following_public: me.following_public, timezone: me.timezone, frame: me.frame });
-  const zones = (() => { const d = Intl.DateTimeFormat().resolvedOptions().timeZone; const list = [...TIMEZONES]; for (const z of [f.timezone, d]) if (z && !list.some(([v]) => v === z)) list.unshift([z, z]); return list; })();
+  const countries = useMemo(() => (me.locale === served.locale ? served.countries : countryOptions(me.locale)), [me.locale, served]);
+  // The browser's own time zone is unknown to the server, so it joins the list after the first paint.
+  const [d, setZone] = useState('');
+  useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
+  const zones = (() => { const list = [...TIMEZONES]; for (const z of [f.timezone, d]) if (z && !list.some(([v]) => v === z)) list.unshift([z, z]); return list; })();
   const [student, setStudent] = useState(!!me.university);
   const [pw, setPw] = useState({ current: '', next: '' }), [pwBad, setPwBad] = useState(''), [del, setDel] = useState<string | null>(null), [theme, pick] = useState('system'), file = useRef<HTMLInputElement>(null), cover = useRef<HTMLInputElement>(null);
   useEffect(() => { pick(document.cookie.match(/nx_theme=(\w+)/)?.[1] ?? 'system'); }, []);
@@ -44,7 +49,7 @@ export function Settings() {
       <div className="field">{t('cover')}<div className="cover" style={{ height: '6rem', borderRadius: '12px', ...(me.cover_id && !(me.cover_id === 'preset:xmas' && !xmasLive()) ? { backgroundImage: `url(${coverUrl(me.cover_id)})` } : {}) }} /><div className="row wrap"><input ref={cover} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (x) run(async () => { const m = await uploadFile(x); await api('PATCH', '/me', { cover_id: m.id }); await refresh(); }); }} /><button type="button" className="btn" onClick={() => cover.current?.click()}>{t('change_cover')}</button>{xmasLive() && <button type="button" className="btn" onClick={() => run(async () => { await api('PATCH', '/me', { cover_id: 'preset:xmas' }); await refresh(); })}>🎄 {t('cover_xmas')}</button>}{me.cover_id && <button type="button" className="btn" onClick={() => run(async () => { await api('PATCH', '/me', { cover_id: null }); await refresh(); })}>{t('remove')}</button>}</div><small>{t('cover_hint')}</small></div>
       <label className="field"><Req>{t('name')}</Req><input required maxLength={60} value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />{me.verified && me.role !== 'admin' && <small>{t('v_name_change')}</small>}</label>
       <label className="field">{t('bio')}<textarea rows={3} maxLength={300} value={f.bio} onChange={(e) => set({ ...f, bio: e.target.value })} /></label>
-      <label className="field">{t('country')}<select value={f.country} onChange={(e) => set({ ...f, country: e.target.value })}><option value="">{t('country_pick')}</option>{countryOptions(me.locale).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
+      <label className="field">{t('country')}<select value={f.country} onChange={(e) => set({ ...f, country: e.target.value })}><option value="">{t('country_pick')}</option>{countries.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
       <label className="field">{t('occupation')}<input maxLength={80} placeholder={t('occupation_ph')} value={f.occupation} onChange={(e) => set({ ...f, occupation: e.target.value })} /></label>
       <label className="check"><input type="checkbox" checked={student} onChange={(e) => { setStudent(e.target.checked); if (!e.target.checked) set({ ...f, university: '' }); }} /><span>{t('is_student')}</span></label>
       {student && <label className="field">{t('university')}<select value={f.university} onChange={(e) => set({ ...f, university: e.target.value })}><option value="">{t('choose_university')}</option>{UNIVERSITIES.map((u) => <option key={u} value={u}>{u}</option>)}</select></label>}
