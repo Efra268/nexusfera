@@ -131,7 +131,7 @@ export function Videos() {
   const [make, setMake] = useState(false), [comments, setComments] = useState<Post | null>(null), [more, setMore] = useState(false);
   useEffect(() => {
     if (!root.current) return;
-    const o = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target as HTMLVideoElement; if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }), { threshold: .6 });
+    const o = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target as HTMLVideoElement; if (e.isIntersecting) { v.preload = 'auto'; v.play().catch(() => {}); } else v.pause(); }), { threshold: .6 });
     root.current.querySelectorAll('video').forEach((v) => o.observe(v));
     return () => o.disconnect();
   }, [q.data?.posts.length]);
@@ -163,8 +163,8 @@ function VideoItem({ p, onChange, onComments }: { p: Post; onChange(p: Post): vo
   const share = () => act(async () => { const url = `${location.origin}/p/${p.id}`; if (navigator.share) await navigator.share({ url, title: p.author.name }).catch(() => {}); else { await navigator.clipboard.writeText(url); toast(t('copied')); } });
   const Rail = ({ icon, label, count, on, onClick }: { icon: any; label: string; count?: number; on?: boolean; onClick(): void }) =>
     <button className={`vbtn${on ? ' on' : ''}`} aria-pressed={on} aria-label={label} title={label} onClick={onClick}>{icon}{count ? <b>{count}</b> : null}</button>;
-  return <li>
-    <video ref={vid} src={`/api/media/${p.media.find((m) => m.kind === 'video')!.id}`} loop playsInline muted={muted} preload="metadata" onClick={() => { if (vid.current) vid.current.paused ? vid.current.play() : vid.current.pause(); }} />
+  return <li><div className="stage">
+    <video ref={vid} src={`/api/media/${p.media.find((m) => m.kind === 'video')!.id}`} loop playsInline muted={muted} preload="none" onClick={() => { if (vid.current) vid.current.paused ? vid.current.play() : vid.current.pause(); }} />
     {muted && <button className="vmute" onClick={() => { setMuted(false); if (vid.current) { vid.current.muted = false; vid.current.play().catch(() => {}); } }}><VolumeX size={18} />{t('tap_unmute')}</button>}
     <div className="vrail">
       <Link href={`/u/${p.author.handle}`} className="vava"><Avatar p={p.author} size={48} link={false} />{!p.mine && !p.author.followed && <span className="vplus" aria-hidden><UserPlus size={13} /></span>}</Link>
@@ -176,7 +176,7 @@ function VideoItem({ p, onChange, onComments }: { p: Post; onChange(p: Post): vo
       <Rail icon={<Mark size={30} />} label={t('ask_nexus')} onClick={() => nexus({ about: { kind: 'post', id: p.id } })} />
     </div>
     <div className="cap"><Link href={`/u/${p.author.handle}`}><strong>{p.author.name}<Seal v={p.author.verified} /></strong> <span className="small">@{p.author.handle}</span></Link>{p.body && <p><RichText text={p.body} /></p>}</div>
-  </li>;
+  </div></li>;
 }
 function CommentsSheet({ post, onClose, onChange }: { post: Post; onClose(): void; onChange(p: Post): void }) {
   const { t } = useApp();
