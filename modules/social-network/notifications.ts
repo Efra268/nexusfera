@@ -1,5 +1,5 @@
 import { one, q } from '@nexusfera/database/client';
-import { enqueue } from '@nexusfera/core/jobs/queue';
+import { enqueue, scheduleDrain } from '@nexusfera/core/jobs/queue';
 export async function notify(userId: string, actorId: string | null, kind: string, target: string) {
   if (userId === actorId) return;
   // Nobody hears from people they blocked, and repeating an action does not repeat the alert.
@@ -8,7 +8,7 @@ export async function notify(userId: string, actorId: string | null, kind: strin
       AND NOT EXISTS (SELECT 1 FROM notifications WHERE user_id=$1 AND actor_id=$2::uuid AND kind=$3 AND target=$4 AND read_at IS NULL)
     RETURNING user_id`, [userId, actorId, kind, target]);
   // A new alert: schedule a debounced, content-free push. Dedupe + delay group a burst into one.
-  if (inserted.length) await enqueue('push.flush', { userId }, { dedupe: `push:${userId}`, runAt: Date.now() + 20_000 });
+  if (inserted.length) { await enqueue('push.flush', { userId }, { dedupe: `push:${userId}`, runAt: Date.now() + 20_000 }); scheduleDrain(); }
 }
 export async function listNotifications(userId: string) {
   const rows = await q(`SELECT n.id,n.kind,n.target,n.read_at,n.created_at,n.actor_id,p.handle,p.name,p.avatar_id,p.verified,

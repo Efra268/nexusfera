@@ -116,6 +116,30 @@ export async function drainJobs(opts: { batch?: number; budget?: number } = {}):
   return { done, failed };
 }
 
+let drainTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Make sure the queue is drained around `delayMs` from now, even if no client polls /me meanwhile.
+ * One coalesced one-shot timer at a time; when it fires it drains due jobs and chains another drain
+ * only while a job is due within ~90s, so a debounced push.flush (runAt now+20s) is delivered on the
+ * long-lived server without a perpetual loop that would keep Postgres awake. Where there is no
+ * persistent process the job simply waits in Postgres for the next /me or /cron drain, as before.
+ */
+export function scheduleDrain(delayMs = 21_000): void {
+  if (typeof setTimeout !== 'function' || drainTimer) return;
+  drainTimer = setTimeout(async () => {
+    drainTimer = null;
+    try {
+      await drainJobs({ budget: 20 });
+      // Chain one more drain only if another job is due very soon; recurring far-future jobs are ignored.
+      const soon = await q<{ ms: number | null }>(`SELECT EXTRACT(EPOCH FROM (min(run_at) - now())) * 1000 AS ms FROM jobs WHERE done_at IS NULL AND run_at <= now() + interval '90 seconds'`);
+      const ms = soon[0]?.ms;
+      if (ms != null && Number.isFinite(Number(ms))) scheduleDrain(Math.max(1000, Math.min(Number(ms) + 1000, 90_000)));
+    } catch { /* the next /me or /cron drain picks it up */ }
+  }, delayMs);
+  drainTimer.unref?.();
+}
+
 /** Test/ops helper: how many jobs are waiting to run now. */
 export async function pendingJobs(): Promise<number> {
   const r = await q<{ n: string }>(`SELECT count(*) AS n FROM jobs WHERE done_at IS NULL AND run_at <= now()`);

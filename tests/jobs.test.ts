@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb, q } from '@nexusfera/database/client';
-import { drainJobs, enqueue, onJob, pendingJobs } from '@nexusfera/core/jobs/queue';
+import { drainJobs, enqueue, onJob, pendingJobs, scheduleDrain } from '@nexusfera/core/jobs/queue';
 import '@nexusfera/modules/jobs/handlers'; // registers post.activate and stories.cleanup
 import { person } from './helpers';
 
@@ -19,6 +19,15 @@ describe('job queue', () => {
     const before = ran;
     await drainJobs();
     expect(ran).toBe(before);
+  });
+
+  it('scheduleDrain runs a due job on its own, without a /me poll', async () => {
+    let ran = 0;
+    onJob('test.sched', async () => { ran++; });
+    await enqueue('test.sched', {});
+    scheduleDrain(30); // fire shortly, as it would ~21s after real activity
+    await new Promise((r) => setTimeout(r, 200));
+    expect(ran).toBe(1);
   });
 
   it('does not run a job before it is due', async () => {
