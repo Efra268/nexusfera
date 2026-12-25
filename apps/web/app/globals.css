@@ -209,7 +209,7 @@ dialog { margin: auto; width: min(32rem, calc(100vw - 2rem)); max-height: calc(1
   .panes { display: block; height: calc(100dvh - 7.6rem); } .panes > section { height: 100%; } .panes > .list { border: 0; } .panes.one > .list, .panes:not(.one) > .pane { display: none; } .reel { height: calc(100dvh - 7.6rem); } .vcol { height: calc(100dvh - 7.6rem); }
   .land main { grid-template-columns: 1fr; align-content: start; padding-top: 1rem; } .land .emblem { width: min(22rem, 100%); margin: 0 auto; }
 }
-@media (min-width: 861px) { .only-small { display: none !important; } .reel .stage { aspect-ratio: 9 / 16; width: auto; height: 100%; max-width: 100%; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 44px rgb(0 0 0 / .5); } }
+@media (min-width: 861px) { .only-small { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 .seal { display: inline-block; flex: none; width: 1.08em; height: 1.08em; vertical-align: -.17em; margin-inline-start: .28em; }
 .chatlog { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; } .chatlog > .log { grid-row: 2; }
