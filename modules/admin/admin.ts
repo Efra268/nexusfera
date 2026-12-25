@@ -10,7 +10,10 @@ import { AppError, audit } from '@nexusfera/security/guard';
 import { DEFAULT_LEARN, DEFAULT_NEXUS } from '../ai/quota';
 import type { Me } from '../auth/auth';
 
-export async function overview() {
+const isZone = (tz: string) => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; } };
+
+export async function overview(tz = 'UTC') {
+  const zone = isZone(tz) ? tz : 'UTC'; // bucket the signups chart by the admin's local day, not UTC
   const t = performance.now();
   const totals = await one(`SELECT (SELECT count(*)::int FROM users) AS users,(SELECT count(*)::int FROM profiles WHERE last_seen_at>now()-interval '1 day') AS active_day,
     (SELECT count(*)::int FROM posts WHERE created_at>now()-interval '1 day') AS posts_day,(SELECT count(*)::int FROM messages WHERE created_at>now()-interval '1 day') AS messages_day,
@@ -31,7 +34,7 @@ export async function overview() {
       cache: usingRedis ? 'redis' : 'memory',
       media: process.env.MEDIA_STORAGE ?? 'db',
     },
-    signups: await q(`SELECT d::date AS day,(SELECT count(*)::int FROM users WHERE created_at::date=d::date) AS n FROM generate_series(now()-interval '13 days',now(),'1 day') d ORDER BY 1`),
+    signups: await q(`SELECT d::date AS day,(SELECT count(*)::int FROM users WHERE (created_at AT TIME ZONE $1)::date=d::date) AS n FROM generate_series((now() AT TIME ZONE $1)::date - interval '13 days',(now() AT TIME ZONE $1)::date,'1 day') d ORDER BY 1`, [zone]),
     alerts: await q(`SELECT a.id,a.event,a.severity,a.detail,a.created_at,p.handle FROM audit_log a LEFT JOIN profiles p ON p.user_id=a.user_id WHERE a.severity<>'info' ORDER BY a.created_at DESC LIMIT 40`),
   };
 }
