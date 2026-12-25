@@ -1,0 +1,39 @@
+name: keep-alive
+
+# Keeps the Render free web service awake. Render sleeps after ~15 min idle and nothing
+# inside the app can wake it (the process stops when it sleeps), so an EXTERNAL pinger is
+# required. GitHub Actions is free and unlimited on public repos. Each run pings for ~14
+# minutes (every 2 min) and the schedule fires every 10 min, so even when GitHub delays a
+# scheduled run there is no gap longer than Render's sleep window.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Ping the app
+        env:
+          BASE: https://nexusfera.onrender.com
+          CRON_KEY: ${{ secrets.CRON_KEY }}
+        run: |
+          # /healthz is always open and keeps the web service awake; /api/cron/refresh also
+          # drains the job queue and refreshes news. Never fail the run on a bad response.
+          for i in $(seq 1 7); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$BASE/healthz" || echo 000)
+            echo "ping $i: healthz=$code"
+            curl -s -o /dev/null --max-time 60 "$BASE/api/cron/refresh${CRON_KEY:+?key=$CRON_KEY}" || true
+            [ "$i" -lt 7 ] && sleep 120 || true
+          done
+          echo "keep-alive run done"
