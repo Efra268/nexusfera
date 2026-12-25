@@ -73,11 +73,12 @@ describe('scheduled post activation', () => {
     const p = await a.ok('POST', '/posts', { body: `Nos vemos @${b.handle}`, scheduledAt: future });
     expect(p.scheduled).toBeTruthy();
     // Not public yet: no mention notification, and a pending activation job exists.
+    // Only this post's job: on a shared database other test files leave scheduled posts of their own.
     expect((await b.ok('GET', '/notifications')).map((n: any) => n.kind)).not.toContain('mention');
-    const [{ n }] = await q<{ n: string }>(`SELECT count(*) AS n FROM jobs WHERE kind='post.activate' AND done_at IS NULL`);
+    const [{ n }] = await q<{ n: string }>(`SELECT count(*) AS n FROM jobs WHERE kind='post.activate' AND done_at IS NULL AND payload->>'postId' = $1`, [p.id]);
     expect(Number(n)).toBe(1);
     // Fast-forward: make the activation job due and drain it.
-    await q(`UPDATE jobs SET run_at = now() WHERE kind='post.activate' AND done_at IS NULL`);
+    await q(`UPDATE jobs SET run_at = now() WHERE kind='post.activate' AND done_at IS NULL AND payload->>'postId' = $1`, [p.id]);
     await drainJobs();
     expect((await b.ok('GET', '/notifications')).map((n: any) => n.kind)).toContain('mention');
   });
