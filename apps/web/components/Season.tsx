@@ -44,8 +44,8 @@ export function SeasonGreeting() {
   const gift = async () => { try { await api('POST', '/season/claim', { season: 'xmas2026' }); await refresh(); setClaimed(true); } catch (e) { fail(e); } };
   useEffect(() => {
     try { if (localStorage.getItem(KEY)) return; } catch { return; }
-    // The surprise stays open on the 25th and 26th, so users who were asleep at midnight can still get it.
-    const check = () => { const d = localDay(me.timezone); if (d === '2026-12-25' || d === '2026-12-26') setShow(true); };
+    // The surprise stays open from the 25th through 7 January (Orthodox Christmas), so anyone who logs in over the holidays still gets it.
+    const check = () => { const d = localDay(me.timezone); if (d >= '2026-12-25' && d <= '2027-01-07') setShow(true); };
     check();
     // Fire right at this user's local midnight, even if the app is already open.
     const timers: ReturnType<typeof setTimeout>[] = [];

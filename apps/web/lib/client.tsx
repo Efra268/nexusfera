@@ -113,10 +113,10 @@ export function useApi<T = any>(path: string | null) {
 export const coverUrl = (id: string) => id.startsWith('preset:') ? `/covers/${id.slice(7)}.svg` : `/api/media/${id}`;
 /** The region each person picks shows dates and times in their own time zone. */
 let displayTz: string | undefined;
-/** Whether the seasonal Christmas gift (frame + cover) is live yet in the viewer's own time zone: from midnight on 25 December. */
+/** Whether the seasonal Christmas gift (frame + cover) is live in the viewer's own time zone: from midnight on 25 December through 7 January (Orthodox Christmas). */
 export const xmasLive = () => {
-  try { return new Intl.DateTimeFormat('en-CA', { timeZone: displayTz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()) >= '2026-12-25'; }
-  catch { return Date.now() >= Date.parse('2026-12-25T00:00:00'); }
+  try { const d = new Intl.DateTimeFormat('en-CA', { timeZone: displayTz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); return d >= '2026-12-25' && d <= '2027-01-07'; }
+  catch { const now = Date.now(); return now >= Date.parse('2026-12-25T00:00:00') && now < Date.parse('2027-01-08T00:00:00'); }
 };
 export function ago(iso: string, l: Locale) {
   const s = (Date.parse(iso) - Date.now()) / 1000, a = Math.abs(s);

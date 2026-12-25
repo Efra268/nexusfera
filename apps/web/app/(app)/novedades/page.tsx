@@ -18,8 +18,8 @@ export default function Novedades() {
   // Mark the newest update as seen on this device, so the menu dot clears.
   useEffect(() => { try { localStorage.setItem('nx-seen-news', latestUpdate); window.dispatchEvent(new Event('nx-news-seen')); } catch { /* private mode */ } }, []);
   const today = localDay(me.timezone);
-  // The gift can be opened on the 25th and 26th; the update itself stays listed afterwards.
-  const inWindow = today === '2026-12-25' || today === '2026-12-26';
+  // The gift can be opened from the 25th through 7 January (Orthodox Christmas); the update itself stays listed afterwards.
+  const inWindow = today >= '2026-12-25' && today <= '2027-01-07';
   // Newest date first; entries sharing a date keep their order in the file (newest on top).
   const list = useMemo(() => CHANGELOG.filter((u) => !u.after || u.after <= today).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)), [today]);
   const already = (u: Update) => !!u.gift && (me.seasons ?? []).includes(u.gift);
