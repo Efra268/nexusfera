@@ -47,7 +47,7 @@ export function detectLang(text: string): 'es' | 'en' | 'fr' | 'und' {
   return s[0][0] as any;
 }
 
-const INTENT: Record<Exclude<AgentId, 'stem' | 'humanities'>, string> = {
+const INTENT: Record<Exclude<AgentId, 'stem' | 'humanities' | 'web'>, string> = {
   health: 'salud health sante medic medecin enferm disease maladie anatom fisiolog physiolog symptom sintoma diagnost tratamiento treatment farmac pharma nutricion nutrition psicolog psycholog mental vacuna vaccine hospital clinic virus bacteria cancer diabetes',
   law: 'derecho law legal legis ley loi juridic constituci penal civil mercantil laboral contrato contract tribunal court demanda delito crimen justicia abogad lawyer avocat jurispruden codigo_penal norma_juridic',
   intl: 'relaciones_internacionales international relaciones_exteriores geopolit diploma tratado treaty onu otan soberan sovereign politica_exterior foreign_policy naciones_unidas estados_miembros alianza conflicto_internacional guerra_fria embajad',

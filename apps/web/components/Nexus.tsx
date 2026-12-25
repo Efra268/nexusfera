@@ -8,7 +8,7 @@ import { Markdown } from './Markdown';
 import { Sphere } from './Sphere';
 import { Mark, Orb } from './ui';
 
-export const AGENTS = [['stem', 'var(--cyan)'], ['humanities', '#8a4df5'], ['health', '#22c55e'], ['law', '#d4a017'], ['intl', '#0d9488'], ['business', '#84cc16'], ['debate', 'var(--magenta)'], ['news', '#f59a23'], ['creative', '#ff4668'], ['translation', '#2f7dff']] as const;
+export const AGENTS = [['stem', 'var(--cyan)'], ['humanities', '#8a4df5'], ['health', '#22c55e'], ['law', '#d4a017'], ['intl', '#0d9488'], ['business', '#84cc16'], ['debate', 'var(--magenta)'], ['news', '#f59a23'], ['creative', '#ff4668'], ['translation', '#2f7dff'], ['web', '#38bdf8']] as const;
 type AgentState = 'working' | 'done' | 'failed';
 type Turn = { role: 'user' | 'assistant'; content: string; agents?: Record<string, AgentState>; busy?: boolean; model?: string; warn?: 'partial' | 'truncated' | 'stopped'; error?: string };
 export type About = { kind: 'post' | 'article'; id: string };
@@ -102,7 +102,7 @@ export function Chat({ conversationId, about, prompt, onConversation }: { conver
           <textarea rows={1} value={text} maxLength={8000} placeholder={t('nexus_ph')} aria-label={t('nexus_ph')} disabled={!ai} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
           {busy ? <button type="button" className="btn" aria-label={t('stop')} onClick={() => stop.current?.abort()}><Square size={18} /></button> : <button className="btn main" aria-label={t('send')} disabled={!text.trim() || !ai}><ArrowUp size={20} /></button>}
         </form>
-        <div className="chips" role="group" aria-label={t('choose_agents')} title={t('choose_agents')}>{AGENTS.map(([a, c]) => <button key={a} type="button" className="chip" style={{ fontSize: '.8rem', padding: '.18rem .65rem' }} aria-pressed={picked.includes(a)} onClick={() => setPicked((x) => x.includes(a) ? x.filter((y) => y !== a) : x.length < 3 ? [...x, a] : x)}><Orb color={c} />{t(`ag_${a}` as Key)}</button>)}</div>
+        <div className="chips" role="group" aria-label={t('choose_agents')} title={t('choose_agents')}>{AGENTS.filter(([a]) => a !== 'web').map(([a, c]) => <button key={a} type="button" className="chip" style={{ fontSize: '.8rem', padding: '.18rem .65rem' }} aria-pressed={picked.includes(a)} onClick={() => setPicked((x) => x.includes(a) ? x.filter((y) => y !== a) : x.length < 3 ? [...x, a] : x)}><Orb color={c} />{t(`ag_${a}` as Key)}</button>)}</div>
         <p className="mute" style={{ fontSize: '.76rem' }}>{t('ai_note')}</p>
       </div>
     </div>
