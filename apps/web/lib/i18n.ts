@@ -176,6 +176,7 @@ const T = {
   profile_frame: ["Marco del perfil", "Profile frame", "Cadre du profil"],
   frame_hint: ["Un marco festivo alrededor de tu foto.", "A festive frame around your photo.", "Un cadre festif autour de ta photo."],
   fr_none: ["Ninguno", "None", "Aucun"],
+  xmas_video: ['¡Feliz Navidad y próspero 2027! 🎄', 'Merry Christmas and a happy 2027! 🎄', 'Joyeux Noël et bonne année 2027 ! 🎄'],
   fr_christmas: ["Navidad", "Christmas", "Noël"],
   fr_gold: ["Dorado", "Gold", "Doré"],
   fr_snow: ["Nieve", "Snow", "Neige"],
