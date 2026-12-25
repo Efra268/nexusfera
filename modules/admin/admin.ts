@@ -5,7 +5,7 @@ import { engine, one, q } from '@nexusfera/database/client';
 import { providers } from '@nexusfera/integrations/registry';
 import { usingRedis } from '@nexusfera/core/cache/cache';
 import { emailConfigured } from '@nexusfera/integrations/email';
-import { pushConfigured } from '../notifications/push';
+import { pushReady } from '../notifications/push';
 import { AppError, audit } from '@nexusfera/security/guard';
 import { DEFAULT_LEARN, DEFAULT_NEXUS } from '../ai/quota';
 import type { Me } from '../auth/auth';
@@ -23,7 +23,7 @@ export async function overview() {
     // Which integrations are live vs. running in a degraded/in-memory fallback. Booleans and mode names only — never a key or secret.
     integrations: {
       email: emailConfigured(),
-      push: pushConfigured,
+      push: await pushReady(),
       voice_subtitles: !!process.env.GROQ_API_KEY,
       errors: !!process.env.SENTRY_DSN,
       cron_protected: !!process.env.CRON_SECRET,

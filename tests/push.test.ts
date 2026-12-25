@@ -14,8 +14,9 @@ describe('web push subscriptions', () => {
     let status = await a.ok('GET', '/me/push');
     expect(status.subscribed).toBe(true);
     expect(status.prefs).toMatchObject({ enabled: true, social: true, messages: true });
-    // vapidKey is null in tests (no VAPID env) — push stays a safe no-op, but subscriptions still store.
-    expect(status.vapidKey).toBeNull();
+    // With no VAPID env, the server generates and persists a key pair, so a public key is always available.
+    expect(typeof status.vapidKey).toBe('string');
+    expect(status.vapidKey.length).toBeGreaterThan(20);
 
     await a.ok('PUT', '/me/push/prefs', { messages: false });
     expect((await getPrefs(a.id)).messages).toBe(false);

@@ -3,8 +3,10 @@ import { one, q } from '@nexusfera/database/client';
 import { captureError } from '@nexusfera/core/observe/log';
 
 /**
- * Web Push (PWA) delivery. VAPID keys come from the environment; when they are missing (e.g. the
- * free tier before they are set) every send is a safe no-op, so the app works without push.
+ * Web Push (PWA) delivery. VAPID keys come from the environment if set; otherwise the server
+ * generates a key pair once and keeps it in the `settings` table, so push works out of the box
+ * without any env configuration. Neon persists that row, so existing subscriptions stay valid
+ * across restarts and deploys.
  *
  * Privacy & E2EE: push payloads NEVER carry message text, post text or sender identity — only
  * counts and a generic label. End-to-end encrypted messages stay unreadable here anyway, and we
@@ -12,16 +14,47 @@ import { captureError } from '@nexusfera/core/observe/log';
  * upstream in notify(); message counts come from the recipient's own unread state.
  */
 
-const PUB = process.env.VAPID_PUBLIC_KEY;
-const PRIV = process.env.VAPID_PRIVATE_KEY;
 const SUBJECT = process.env.VAPID_SUBJECT ?? 'mailto:hola@nexusfera.app';
-export const pushConfigured = Boolean(PUB && PRIV);
-if (pushConfigured) {
-  try { webpush.setVapidDetails(SUBJECT, PUB!, PRIV!); } catch { /* bad keys: stays a no-op */ }
+
+let keys: { pub: string; priv: string } | null = null;
+let ready: Promise<{ pub: string; priv: string } | null> | null = null;
+
+/**
+ * Resolve the VAPID keys once and register them with web-push. Order: environment, then the
+ * persisted pair in `settings`, else generate a new pair and store it (race-safe via ON CONFLICT).
+ * Returns null only if the database is unreachable, in which case sends are a safe no-op.
+ */
+async function ensureVapid(): Promise<{ pub: string; priv: string } | null> {
+  if (keys) return keys;
+  if (!ready) {
+    ready = (async () => {
+      const envPub = process.env.VAPID_PUBLIC_KEY, envPriv = process.env.VAPID_PRIVATE_KEY;
+      if (envPub && envPriv) keys = { pub: envPub, priv: envPriv };
+      else {
+        try {
+          const row = await one<{ value: { pub: string; priv: string } }>(`SELECT value FROM settings WHERE key='push.vapid'`);
+          if (row?.value?.pub && row?.value?.priv) keys = row.value;
+          else {
+            const gen = webpush.generateVAPIDKeys();
+            await q(`INSERT INTO settings(key,value) VALUES ('push.vapid',$1) ON CONFLICT (key) DO NOTHING`, [JSON.stringify({ pub: gen.publicKey, priv: gen.privateKey })]);
+            // Re-read so concurrent workers converge on the same stored pair.
+            const saved = await one<{ value: { pub: string; priv: string } }>(`SELECT value FROM settings WHERE key='push.vapid'`);
+            keys = saved?.value ?? { pub: gen.publicKey, priv: gen.privateKey };
+          }
+        } catch (err) { captureError(err, { scope: 'push.vapid' }); ready = null; return null; }
+      }
+      if (keys) { try { webpush.setVapidDetails(SUBJECT, keys.pub, keys.priv); } catch { keys = null; } }
+      return keys;
+    })();
+  }
+  return ready;
 }
 
-/** The public VAPID key the browser needs to subscribe, or null when push is not configured. */
-export const vapidPublicKey = (): string | null => (pushConfigured ? PUB! : null);
+/** The public VAPID key the browser needs to subscribe, or null if the key store is unreachable. */
+export const vapidPublicKey = async (): Promise<string | null> => (await ensureVapid())?.pub ?? null;
+
+/** Whether push can be delivered (keys are available). */
+export const pushReady = async (): Promise<boolean> => Boolean(await ensureVapid());
 
 export type PushPrefs = { enabled: boolean; social: boolean; messages: boolean };
 const readPrefs = (raw: Record<string, unknown> | null | undefined): PushPrefs => ({
@@ -62,7 +95,7 @@ type Sub = { endpoint: string; p256dh: string; auth: string };
 
 /** Send one payload to every device of a user; prune subscriptions the push service has dropped. */
 export async function pushToUser(userId: string, payload: { title: string; body: string; url?: string }): Promise<number> {
-  if (!pushConfigured) return 0;
+  if (!(await ensureVapid())) return 0;
   const subs = await q<Sub>(`SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = $1`, [userId]);
   const data = JSON.stringify(payload);
   let sent = 0;
