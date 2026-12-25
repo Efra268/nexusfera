@@ -5,8 +5,8 @@ type Events = {
   'community.saved': { id: string; text: string };
   'material.saved': { id: string; text: string };
 };
-/** Work the person does not wait for. Hosts that freeze between requests replace `run` to keep it alive. */
-export const background = { run: (_work: Promise<unknown>): void => {} };
+/** Work the person does not wait for. Hosts that freeze between requests replace `run` to keep it alive. A failure is logged, never left unhandled. */
+export const background = { run: (work: Promise<unknown>): void => { work.catch((err) => console.error('[background]', err)); } };
 type Handler<K extends keyof Events> = (e: Events[K]) => Promise<void> | void;
 const handlers: { [K in keyof Events]?: Handler<K>[] } = {};
 export function on<K extends keyof Events>(name: K, h: Handler<K>) { ((handlers[name] ??= []) as Handler<K>[]).push(h); }
