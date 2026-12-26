@@ -10,7 +10,7 @@ import { PostView } from '@/components/Post';
 import { Comments, type C } from '@/components/Comments';
 import { StoryBar } from '@/components/Stories';
 import { Dialog, Empty, Load, TopicOrb } from '@/components/ui';
-import { CHANGELOG, latestUpdate } from '@/lib/changelog';
+import { CHANGELOG, isUnseen, latestUpdate } from '@/lib/changelog';
 import { api, useApi, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
@@ -24,7 +24,7 @@ const FOCI: [string, Key][] = [['all', 'focus_all'], ['learn', 'focus_learn'], [
 function UpdateBanner() {
   const { t, locale } = useApp();
   const [show, setShow] = useState(false);
-  useEffect(() => { try { setShow((localStorage.getItem('nx-seen-news') ?? '') < latestUpdate); } catch { /* private mode */ } }, []);
+  useEffect(() => { try { setShow(isUnseen(localStorage.getItem('nx-seen-news'))); } catch { /* private mode */ } }, []);
   if (!show) return null;
   const u = CHANGELOG[0]; const i = locale === 'es' ? 0 : locale === 'en' ? 1 : 2;
   const seen = () => { try { localStorage.setItem('nx-seen-news', latestUpdate); window.dispatchEvent(new Event('nx-news-seen')); } catch { /* private mode */ } setShow(false); };
