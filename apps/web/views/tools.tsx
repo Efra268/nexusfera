@@ -1,6 +1,6 @@
 'use client';
-import { Calculator, Copy, Languages, ScanText, Quote, Ruler, SpellCheck, Table2, Plus, Trash2, Wand2 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { ArrowRightLeft, Calculator, Coins, Copy, Languages, ScanText, Quote, Ruler, SpellCheck, Table2, Plus, TrendingUp, Trash2, Wand2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from '@/components/ui';
 import { api, useApp } from '@/lib/client';
 import { ELEMENT_NAMES } from '@/lib/element-names';
@@ -246,6 +246,7 @@ const fromC = (c: number, u: string) => u === '°C' ? c : u === '°F' ? c * 9 / 
 function Convert() {
   const { t, locale } = useApp();
   const [ci, setCi] = useState(0);
+  const [fx, setFx] = useState(false);
   const cat = CATS[ci];
   const [from, setFrom] = useState(cat.units[0].sym);
   const [to, setTo] = useState(cat.units[1]?.sym ?? cat.units[0].sym);
@@ -258,14 +259,82 @@ function Convert() {
     return v * kf / kt;
   }, [val, from, to, cat]);
   return <div className="pad stack" style={{ gap: '.8rem' }}>
-    <div className="row wrap" style={{ gap: '.4rem' }}>{CATS.map((c, i) => <button key={c.key} className="btn slim" aria-pressed={i === ci} onClick={() => pickCat(i)}>{t(c.key)}</button>)}</div>
-    <div className="row wrap" style={{ gap: '.5rem', alignItems: 'flex-end' }}>
-      <label className="small mute" style={{ flex: '1 1 100%' }}>{t('convert_value')}<br /><input className="grow" style={{ width: '100%' }} type="number" inputMode="decimal" step="any" value={val} onChange={(e) => setVal(e.target.value)} /></label>
-      <select style={{ flex: '1 1 5rem', width: 'auto' }} value={from} aria-label={t('from_unit')} onChange={(e) => setFrom(e.target.value)}>{cat.units.map((u) => <option key={u.sym} value={u.sym}>{u.sym}</option>)}</select>
-      <span aria-hidden style={{ alignSelf: 'center' }}>{RTL.includes(locale) ? '←' : '→'}</span>
-      <select style={{ flex: '1 1 5rem', width: 'auto' }} value={to} aria-label={t('to_unit')} onChange={(e) => setTo(e.target.value)}>{cat.units.map((u) => <option key={u.sym} value={u.sym}>{u.sym}</option>)}</select>
+    <div className="row wrap" style={{ gap: '.4rem' }}>
+      {CATS.map((c, i) => <button key={c.key} className="btn slim" aria-pressed={!fx && i === ci} onClick={() => { setFx(false); pickCat(i); }}>{t(c.key)}</button>)}
+      <button className="btn slim" aria-pressed={fx} onClick={() => setFx(true)}><Coins size={14} /> {t('cat_divisas')}</button>
     </div>
-    <div className="inner row"><span className="grow">{t('result')}</span><strong style={{ fontSize: '1.3rem' }}>{out === null ? '—' : `${out.toLocaleString(locale, { maximumFractionDigits: 6 })} ${to}`}</strong></div>
+    {fx ? <Fx /> : <>
+      <div className="row wrap" style={{ gap: '.5rem', alignItems: 'flex-end' }}>
+        <label className="small mute" style={{ flex: '1 1 100%' }}>{t('convert_value')}<br /><input className="grow" style={{ width: '100%' }} type="number" inputMode="decimal" step="any" value={val} onChange={(e) => setVal(e.target.value)} /></label>
+        <select style={{ flex: '1 1 5rem', width: 'auto' }} value={from} aria-label={t('from_unit')} onChange={(e) => setFrom(e.target.value)}>{cat.units.map((u) => <option key={u.sym} value={u.sym}>{u.sym}</option>)}</select>
+        <span aria-hidden style={{ alignSelf: 'center' }}>{RTL.includes(locale) ? '←' : '→'}</span>
+        <select style={{ flex: '1 1 5rem', width: 'auto' }} value={to} aria-label={t('to_unit')} onChange={(e) => setTo(e.target.value)}>{cat.units.map((u) => <option key={u.sym} value={u.sym}>{u.sym}</option>)}</select>
+      </div>
+      <div className="inner row"><span className="grow">{t('result')}</span><strong style={{ fontSize: '1.3rem' }}>{out === null ? '—' : `${out.toLocaleString(locale, { maximumFractionDigits: 6 })} ${to}`}</strong></div>
+    </>}
+  </div>;
+}
+
+type FxConv = { from: string; to: string; rate: number; amount: number; value: number; inverse: number; date: string };
+type FxHist = { from: string; to: string; supported: boolean; points: { d: string; v: number }[] };
+/** A tiny SVG line chart of the recent rate, with the overall change marked — like Google's currency widget. */
+function Spark({ points, locale }: { points: { d: string; v: number }[]; locale: Locale }) {
+  if (points.length < 2) return null;
+  const vs = points.map((p) => p.v), min = Math.min(...vs), max = Math.max(...vs), span = max - min || 1;
+  const W = 300, H = 72, x = (i: number) => (i / (points.length - 1)) * W, y = (v: number) => H - 4 - ((v - min) / span) * (H - 8);
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ');
+  const first = vs[0], last = vs[vs.length - 1], pct = ((last - first) / first) * 100, up = last >= first;
+  const col = up ? '#2fbf71' : '#e5484d';
+  return <div className="stack" style={{ gap: '.25rem' }}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" role="img" aria-label={`${pct.toFixed(2)}%`}>
+      <path d={`${d} L${W} ${H} L0 ${H} Z`} fill={col} fillOpacity="0.08" />
+      <path d={d} fill="none" stroke={col} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+    <div className="row small mute" style={{ justifyContent: 'space-between' }}>
+      <span>{new Date(points[0].d).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</span>
+      <span style={{ color: col }}>{up ? '▲' : '▼'} {Math.abs(pct).toFixed(2)}%</span>
+      <span>{new Date(points[points.length - 1].d).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</span>
+    </div>
+  </div>;
+}
+
+/** Currency converter (Divisas): live daily rates for every currency, a Google-style quote and a 30-day chart. */
+function Fx() {
+  const { t, locale } = useApp();
+  const [codes, setCodes] = useState<string[]>([]);
+  const [from, setFrom] = useState('USD'), [to, setTo] = useState('EUR'), [amount, setAmount] = useState('1');
+  const [conv, setConv] = useState<FxConv | null>(null), [hist, setHist] = useState<FxHist | null>(null);
+  const [err, setErr] = useState(false), [busy, setBusy] = useState(false);
+  useEffect(() => { let live = true; (async () => { try { const d = await api<{ codes: string[] }>('GET', '/study/fx'); if (live) setCodes(d.codes); } catch { /* keep defaults */ } })(); return () => { live = false; }; }, []);
+  useEffect(() => {
+    let live = true; setBusy(true); setErr(false);
+    (async () => { try { const c = await api<FxConv>('GET', `/study/fx/convert?from=${from}&to=${to}&amount=${encodeURIComponent(amount || '1')}`); if (live) setConv(c); } catch { if (live) { setConv(null); setErr(true); } } finally { if (live) setBusy(false); } })();
+    return () => { live = false; };
+  }, [from, to, amount]);
+  useEffect(() => { let live = true; setHist(null); (async () => { try { const h = await api<FxHist>('GET', `/study/fx/history?from=${from}&to=${to}`); if (live) setHist(h); } catch { if (live) setHist(null); } })(); return () => { live = false; }; }, [from, to]);
+  const swap = () => { setFrom(to); setTo(from); };
+  const opts = (codes.length ? codes : [from, to]);
+  const nf = (n: number, d = 4) => n.toLocaleString(locale, { maximumFractionDigits: d });
+  return <div className="stack" style={{ gap: '.8rem' }}>
+    <div className="row wrap" style={{ gap: '.5rem', alignItems: 'flex-end' }}>
+      <label className="small mute" style={{ flex: '1 1 100%' }}>{t('fx_amount')}<br /><input className="grow" style={{ width: '100%' }} type="number" inputMode="decimal" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+      <select style={{ flex: '1 1 6rem', width: 'auto' }} value={from} aria-label={t('fx_from')} onChange={(e) => setFrom(e.target.value)}>{opts.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+      <button className="icon" aria-label={t('fx_swap')} onClick={swap}><ArrowRightLeft size={16} /></button>
+      <select style={{ flex: '1 1 6rem', width: 'auto' }} value={to} aria-label={t('fx_to')} onChange={(e) => setTo(e.target.value)}>{opts.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+    </div>
+    {err ? <p className="note small bad">{t('e_fx_unreachable' as Key)}</p> : conv && <>
+      <div className="inner stack" style={{ gap: '.3rem' }}>
+        <strong style={{ fontSize: '1.5rem' }}>{nf(conv.value, 2)} {conv.to}</strong>
+        <span className="small mute">{nf(conv.amount, 2)} {conv.from} · 1 {conv.from} = {nf(conv.rate)} {conv.to} · 1 {conv.to} = {nf(conv.inverse)} {conv.from}</span>
+        <span className="small mute">{t('fx_updated')}: {new Date(conv.date).toLocaleDateString(locale, { dateStyle: 'medium' })}</span>
+      </div>
+      <div className="stack" style={{ gap: '.3rem' }}>
+        <span className="small mute" style={{ display: 'flex', alignItems: 'center', gap: '.3rem' }}><TrendingUp size={14} /> {t('fx_30d')}</span>
+        {hist?.supported && hist.points.length > 1 ? <Spark points={hist.points} locale={locale} /> : <p className="note small">{t('fx_no_chart')}</p>}
+      </div>
+    </>}
+    {busy && !conv && <p className="note small">…</p>}
+    <p className="note small">{t('fx_help')}</p>
   </div>;
 }
 

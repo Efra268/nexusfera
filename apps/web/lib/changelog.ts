@@ -7,6 +7,15 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-26T16:08:00Z',
+    title: ['Conversor de divisas', 'Currency converter', 'Convertisseur de devises'],
+    items: [
+      ['Nueva categoría “Divisas” en el Conversor de Utilidades: convierte entre todas las monedas del mundo con tasas de referencia que se actualizan a diario desde fuentes públicas.', 'New “Currencies” category in the Tools converter: convert between every world currency with reference rates updated daily from public sources.', 'Nouvelle catégorie « Devises » dans le convertisseur des Outils : convertis entre toutes les monnaies du monde avec des taux de référence mis à jour chaque jour depuis des sources publiques.'],
+      ['Muestra el cambio como en Google (1 USD = … y a la inversa), con la fecha de actualización y un botón para invertir las monedas.', 'Shows the rate the way Google does (1 USD = … and back again), with the update date and a button to swap the currencies.', 'Affiche le taux comme sur Google (1 USD = … et l’inverse), avec la date de mise à jour et un bouton pour inverser les devises.'],
+      ['Incluye un mini-gráfico de los últimos 30 días para ver cómo fluctúa el cambio en las divisas principales.', 'Includes a mini chart of the last 30 days to see how the rate fluctuates for the main currencies.', 'Inclut un mini-graphique des 30 derniers jours pour voir comment le taux fluctue pour les principales devises.'],
+    ],
+  },
+  {
     at: '2026-12-26T06:05:06Z',
     title: ['Convierte un texto en cita', 'Turn a text into a citation', 'Convertis un texte en citation'],
     items: [

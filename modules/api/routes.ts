@@ -22,6 +22,7 @@ import * as flash from '../education/flashcards';
 import * as study from '../education/productivity';
 import * as studyTools from '../education/tools';
 import * as citeDetect from '../education/cite-detect';
+import * as fx from '../education/fx';
 import { embed } from '@nexusfera/integrations/embeddings';
 import * as plus from '../plus/plus';
 import * as msg from '../messaging/messaging';
@@ -285,6 +286,10 @@ route('GET /study/exams', 'user', 'My exams with their dates and reminders', nul
 route('POST /study/exams', 'user', 'Schedule an exam tied to a class, with early reminders', z.object({ title: line(200, 1), subject: topic.optional(), classId: id.nullable().optional(), at: z.iso.datetime({ offset: true }), location: line(120).optional(), note: line(500).optional(), remind: z.boolean().optional(), offsets: z.array(z.number().int().min(5).max(86400)).max(6).optional() }), (c) => study.createExam(c.me, c.body));
 route('PATCH /study/exams/:id', 'user', 'Edit an exam', z.object({ title: line(200, 1).optional(), subject: topic.optional(), classId: id.nullable().optional(), at: z.iso.datetime({ offset: true }).optional(), location: line(120).optional(), note: line(500).optional(), remind: z.boolean().optional(), offsets: z.array(z.number().int().min(5).max(86400)).max(6).optional() }), (c) => study.updateExam(c.me, c.p.id, c.body));
 route('DELETE /study/exams/:id', 'user', 'Delete an exam', null, (c) => study.deleteExam(c.me, c.p.id));
+const cur = z.string().trim().toUpperCase().pipe(z.string().regex(/^[A-Z]{3}$/));
+route('GET /study/fx', 'user', 'List of convertible currency codes and the rate date', null, () => fx.fxList());
+route('GET /study/fx/convert', 'user', 'Convert an amount between two currencies. from, to, amount', null, (c) => fx.fxConvert({ from: cur.catch('USD').parse(c.query.get('from')), to: cur.catch('EUR').parse(c.query.get('to')), amount: z.coerce.number().finite().catch(1).parse(c.query.get('amount') ?? 1) }));
+route('GET /study/fx/history', 'user', 'Daily exchange-rate series (~30 days) for the fluctuation chart. from, to', null, (c) => fx.fxHistory({ from: cur.catch('USD').parse(c.query.get('from')), to: cur.catch('EUR').parse(c.query.get('to')) }));
 route('GET /study/focus', 'user', 'Pomodoro focus stats and study streak', null, (c) => study.focusStats(c.me));
 route('POST /study/focus', 'user', 'Log a completed Pomodoro focus block (adds to the study streak)', z.object({ minutes: z.number().int().min(1).max(240) }), (c) => study.recordFocus(c.me, c.body.minutes));
 // Quick AI study tools: citations (no AI), academic proofreader and translator (AI, Learn pool).
