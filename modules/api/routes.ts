@@ -227,6 +227,7 @@ route('GET /ai/chats', 'user', 'My conversations with Nexus', null, (c) => ai.li
 route('GET /ai/chats/:id', 'user', 'One conversation', null, (c) => ai.openChat(c.me, c.p.id));
 route('DELETE /ai/chats/:id', 'user', 'Delete one conversation with Nexus', null, (c) => ai.deleteChat(c.me, c.p.id));
 route('POST /ai/rewrite', 'user', 'Improve, shorten, tag or translate a text', z.object({ text: line(5000, 1), mode: z.enum(['improve', 'shorten', 'hashtags', 'es', 'en', 'fr']) }), async (c) => ({ text: await ai.rewrite(c.me, c.body.text, c.body.mode) }));
+route('POST /ai/consult', 'user', 'Ask NexusIA about a piece of text you send (used by the local modal in E2EE chats). Nothing is stored and no server-side reference is read. Spends your NexusIA quota.', z.object({ text: line(8000, 1) }), (c) => ai.nexusConsult(c.me, c.body.text));
 route('POST /posts/:id/translate', 'user', 'Translate a post', z.object({ to: locale }), async (c) => ({ text: await ai.translatePost(c.me, c.p.id, c.body.to) }));
 route('GET /learn', 'user', 'Learning progress', null, (c) => edu.progress(c.me));
 route('POST /learn/quizzes', 'user', 'Generate exercises. material_id: study from an uploaded material', z.object({ subject: line(60, 2), topic: line(200, 2), level: z.enum(['basic', 'intermediate', 'advanced']), material_id: id.optional() }), (c) => edu.createQuiz(c.me, { subject: c.body.subject, topic: c.body.topic, level: c.body.level, materialId: c.body.material_id }));

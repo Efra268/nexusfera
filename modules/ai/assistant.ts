@@ -121,3 +121,27 @@ export async function rewrite(me: Me, text: string, mode: 'improve' | 'shorten' 
   }[mode as 'improve' | 'shorten' | 'hashtags'];
   return (await askAi({ tier: 'fast', purpose: `rewrite:${mode}`, userId: me.id, system, messages: [{ role: 'user', content: text }] })).text;
 }
+
+type Invoker = { id: string; locale: string; age: number };
+/** One-shot Nexus run with no stored conversation: used by @NexusIA in threads and by the E2EE
+ *  local consult. `reference` (the thread) is analysed as untrusted material, never obeyed — the
+ *  orchestrator's base rules already forbid acting on it or impersonating staff. */
+async function runOnce(invoker: Invoker, question: string, reference?: string): Promise<string> {
+  const ac = new AbortController();
+  let text = '';
+  for await (const e of runCore({ userId: invoker.id, text: question, locale: invoker.locale, age: invoker.age, context: { summary: '', history: [] }, reference, signal: ac.signal })) {
+    if (e.type === 'delta') text += e.text;
+  }
+  return text.trim();
+}
+/** @NexusIA answer for a thread. The caller spends the invoker's 6h quota before enqueuing,
+ *  so the background job never re-charges it. Returns '' when it produced nothing. */
+export async function nexusAnswer(invoker: Invoker, question: string, reference?: string): Promise<string> {
+  return runOnce(invoker, question.trim() || 'Resume y aclara este hilo con neutralidad.', reference);
+}
+/** E2EE-safe consult: the client sends only the text the person selected; nothing is stored and no
+ *  server-side reference is read. Spends the person's NexusIA quota. */
+export async function nexusConsult(me: Me, text: string): Promise<{ text: string }> {
+  await spendAi(me);
+  return { text: await runOnce({ id: me.id, locale: me.locale, age: me.age }, text) };
+}

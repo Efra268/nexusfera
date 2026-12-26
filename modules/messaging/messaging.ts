@@ -4,6 +4,8 @@ import { AppError, audit, rateLimit } from '@nexusfera/security/guard';
 import { ageOn, type Me } from '../auth/auth';
 import { reviewMessage } from '../safety/safety';
 import { validateSticker } from '../social-network/stickers';
+import { spendAi } from '../ai/quota';
+import { NEXUSIA_ID, mentionsNexus } from '../ai/nexusia';
 
 /** Publishes the public key used for end-to-end chats. Adults only; a minor's chats are always readable for safety review. */
 export async function setPublicKey(me: Me, publicKey: string) {
@@ -82,7 +84,7 @@ async function membership(me: Me, id: string) {
 export async function openConversation(me: Me, id: string, after?: string) {
   const c = await membership(me, id);
   const messages = (await q(
-    `SELECT m.id,m.body,m.media_id,md.kind AS media_kind,md.transcript AS media_transcript,m.sticker,m.encrypted,m.created_at,m.sender_id=$2 AS mine,p.handle,p.name,p.avatar_id,p.verified FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id LEFT JOIN media md ON md.id=m.media_id
+    `SELECT m.id,m.body,m.media_id,md.kind AS media_kind,md.transcript AS media_transcript,m.sticker,m.encrypted,m.ai,m.created_at,m.sender_id=$2 AS mine,p.handle,p.name,p.avatar_id,p.verified FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id LEFT JOIN media md ON md.id=m.media_id
      WHERE m.conversation_id=$1 AND m.created_at > $3 ORDER BY m.created_at DESC LIMIT 100`, [id, me.id, after ?? '-infinity'])).reverse();
   await q('UPDATE conversation_members SET last_read_at=clock_timestamp() WHERE conversation_id=$1 AND user_id=$2', [id, me.id]);
   // In channels the member list is private. Presence and receipts respect each person's setting, and work both ways.
@@ -141,5 +143,36 @@ export async function sendMessage(me: Me, id: string, body: string, mediaId?: st
   // Content-free push to each recipient: never the text (E2EE-safe), only that something arrived.
   for (const uid of others) await enqueue('push.flush', { userId: uid }, { dedupe: `push:${uid}`, runAt: Date.now() + 20_000 });
   if (others.length) scheduleDrain();
+  // @NexusIA in a group or channel (never a direct chat, never encrypted): the invoker spends their
+  // own 6h quota, then a job posts the answer. Out of quota or busy → the message stands, no reply.
+  if (me.id !== NEXUSIA_ID && !encrypted && body && (c.kind === 'group' || c.kind === 'channel') && mentionsNexus(body)) {
+    try { await spendAi(me); await enqueue('nexusia.reply', { kind: 'conversation', conversationId: id, invokerId: me.id, text: body }); scheduleDrain(); } catch { /* over quota or busy: no AI reply */ }
+  }
   return { ...m, encrypted, sticker: sticky };
+}
+/** Insert an answer from the NexusIA system account into a group/channel (server-only; used by the
+ *  @NexusIA job). Marked ai=true so it is labelled and never triggers another AI reply. Encrypted
+ *  chats are never passed here, so the server only ever writes AI text where it may already read. */
+export async function addAiMessage(conversationId: string, body: string): Promise<string | null> {
+  if (!body.trim()) return null;
+  const c = await one<{ kind: string }>(`SELECT kind FROM conversations WHERE id=$1`, [conversationId]);
+  if (!c) return null;
+  const m = await tx(async (t) => {
+    const [m] = await t('INSERT INTO messages(conversation_id,sender_id,body,ai) VALUES ($1,$2,$3,true) RETURNING id,created_at', [conversationId, NEXUSIA_ID, body.slice(0, 8000)]);
+    await t('UPDATE conversations SET last_message_at=$2 WHERE id=$1', [conversationId, m.created_at]);
+    return m;
+  });
+  const others = c.kind === 'channel' ? [] : (await q('SELECT user_id FROM conversation_members WHERE conversation_id=$1 AND user_id<>$2', [conversationId, NEXUSIA_ID])).map((r) => r.user_id);
+  for (const uid of others) await enqueue('push.flush', { userId: uid }, { dedupe: `push:${uid}`, runAt: Date.now() + 20_000 });
+  if (others.length) scheduleDrain();
+  return m.id as string;
+}
+/** The recent, non-encrypted, human messages of a group/channel, as reference text for @NexusIA.
+ *  Encrypted messages are never included; only groups/channels reach here (direct chats are excluded
+ *  at the call site), and the invoker is a member, so this is content they can already read. */
+export async function conversationContext(conversationId: string): Promise<string> {
+  const rows = await q<{ body: string; encrypted: boolean; handle: string | null }>(
+    `SELECT m.body, m.encrypted, p.handle FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id
+     WHERE m.conversation_id=$1 AND m.ai=false ORDER BY m.created_at DESC LIMIT 40`, [conversationId]);
+  return rows.reverse().filter((r) => !r.encrypted && r.body).map((r) => `@${r.handle ?? 'user'}: ${r.body}`).join('\n');
 }

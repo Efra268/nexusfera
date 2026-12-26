@@ -1,5 +1,5 @@
 'use client';
-import { Heart, ImagePlus, Languages, X } from 'lucide-react';
+import { Heart, ImagePlus, Languages, Sparkles, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import type { Verified } from '@nexusfera/modules/verification/verification';
@@ -9,7 +9,7 @@ import { ReportDialog } from './Report';
 import { Seal } from './Seal';
 import { Avatar, RichText } from './ui';
 
-export type C = { id: string; parent_id: string | null; body: string; sticker: string | null; media_id: string | null; created_at: string; edited: boolean; mine: boolean; handle: string; name: string; avatar_id: string | null; verified: Verified | null; likes: number; liked: boolean };
+export type C = { id: string; parent_id: string | null; body: string; sticker: string | null; media_id: string | null; created_at: string; edited: boolean; mine: boolean; ai?: boolean; handle: string; name: string; avatar_id: string | null; verified: Verified | null; likes: number; liked: boolean };
 type M = { handle: string; name: string; avatar_id: string | null; verified: Verified | null };
 
 /**
@@ -55,7 +55,7 @@ export function Comments({ postId, comments, reload, onAdd, maxHeight }: { postI
     requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(before.length, before.length); });
   };
 
-  const one = (c: C) => <><Avatar p={c} size={c.parent_id ? 28 : 36} /><div><div className="who"><Link href={`/u/${c.handle}`}>{c.name}<Seal v={c.verified} /></Link><span className="mute">{ago(c.created_at, locale)}{c.edited && ` · ${t('edited')}`}</span></div>
+  const one = (c: C) => <><Avatar p={c} size={c.parent_id ? 28 : 36} /><div><div className="who"><Link href={`/u/${c.handle}`}>{c.name}<Seal v={c.verified} /></Link>{c.ai && <span className="chip ai-chip" title={t('ai_answer')}><Sparkles size={12} /> NexusIA</span>}<span className="mute">{ago(c.created_at, locale)}{c.edited && ` · ${t('edited')}`}</span></div>
     {edit?.id === c.id
       ? <div className="stack" style={{ gap: '.4rem', marginTop: '.3rem' }}><textarea className="grow" rows={2} maxLength={2000} value={edit.body} onChange={(e) => setEdit({ id: c.id, body: e.target.value })} style={{ width: '100%', fontSize: '1rem' }} /><div className="row"><button className="btn slim" onClick={() => setEdit(null)}>{t('cancel')}</button><button className="btn main slim" disabled={!edit.body.trim()} onClick={saveEdit}>{t('save_changes')}</button></div></div>
       : <>{c.body && <p style={{ whiteSpace: 'pre-wrap' }}><RichText text={tr[c.id] ?? c.body} /></p>}{c.media_id && <img src={`/api/media/${c.media_id}`} alt="" loading="lazy" style={{ maxWidth: 'min(100%, 300px)', maxHeight: 300, borderRadius: 12, marginTop: '.3rem' }} />}{c.sticker && <Sticker refr={c.sticker} size={110} />}</>}
@@ -82,6 +82,7 @@ export function Comments({ postId, comments, reload, onAdd, maxHeight }: { postI
         <button className="btn main" disabled={(!text.trim() && !photo) || busy || uploading} aria-busy={busy || uploading}>{t('comment')}</button>
       </div>
     </form>
+    {ai && <p className="small mute" style={{ margin: '.1rem 0 .5rem', display: 'flex', alignItems: 'center', gap: '.3rem' }}><Sparkles size={12} /> {t('nexus_hint')}</p>}
     {comments.length
       ? <ul className="thread" style={{ paddingBottom: '2rem', maxHeight, overflow: maxHeight ? 'auto' : undefined }}>{comments.filter((c) => !c.parent_id).map((c) => { const kids = comments.filter((x) => x.parent_id === c.id); return <li key={c.id}>{one(c)}{kids.length > 0 && <ul style={{ gridColumn: 2 }}>{kids.map((k) => <li key={k.id}>{one(k)}</li>)}</ul>}</li>; })}</ul>
       : <p className="mute" style={{ textAlign: 'center', padding: 'var(--s5)' }}>{t('no_comments')}</p>}

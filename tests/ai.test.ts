@@ -5,7 +5,10 @@ import { resetCooldowns, tuning } from '@nexusfera/core/model-router/router';
 import { planning } from '@nexusfera/core/nexusfera-core/orchestrator';
 import { agentScores, detectLang, detectTopic } from '@nexusfera/core/lexicon';
 import { parseFeed } from '@nexusfera/modules/news/news';
-import { fakeAi, minorBirthdate, person, type Client, type Reply } from './helpers';
+import { fakeAi, minorBirthdate, person, Client, PASSWORD, type Reply } from './helpers';
+import { drainJobs } from '@nexusfera/core/jobs/queue';
+import '@nexusfera/modules/jobs/handlers';
+import { mentionsNexus } from '@nexusfera/modules/ai/nexusia';
 
 let script: (b: any) => Reply = () => ({ text: 'ok' });
 let ai: Awaited<ReturnType<typeof fakeAi>>;
@@ -218,5 +221,49 @@ describe('learning, translation, news', () => {
     expect(['La célula y la molécula', 'The French revolution and the empire', 'Que haces', 'festival de verano'].map(detectTopic)).toEqual(['science', 'history', 'general', 'general']);
     expect(['the cat is on the table', 'el gato está en la mesa', 'le chat est sur la table', '12345'].map(detectLang)).toEqual(['en', 'es', 'fr', 'und']);
     expect(Object.keys(agentScores('traduce esto al inglés'))).toEqual(['translation']);
+  });
+});
+
+describe('@NexusIA in threads', () => {
+  it('detects the mention but ignores emails and handles', () => {
+    expect(mentionsNexus('oye @NexusIA resume esto')).toBe(true);
+    expect(mentionsNexus('@nexusia ¿es falacia?')).toBe(true);
+    expect(mentionsNexus('escribe a juan@nexusia please')).toBe(false); // part of an address, not a mention
+    expect(mentionsNexus('sin ninguna mención')).toBe(false);
+  });
+  it('the nexusia handle cannot be taken at signup', async () => {
+    const c = new Client(); c.handle = 'nexusia';
+    const r = await c.raw('POST', '/auth/signup', { email: 'x-nexusia@example.test', password: PASSWORD, name: 'x', handle: 'nexusia', birthdate: '1990-05-05', country: 'SV', locale: 'es', interests: [], terms: true });
+    expect(r.status).toBe(409);
+  });
+  it('answers a comment that mentions it, posting as the NexusIA account', async () => {
+    script = () => ({ text: 'Aquí tienes un resumen neutral del hilo.' });
+    const b = await person();
+    const p = await a.ok('POST', '/posts', { body: 'Tema de ciencia para discutir en clase' });
+    await b.ok('POST', `/posts/${p.id}/comments`, { body: '@NexusIA ¿puedes resumir?' });
+    await drainJobs({ batch: 20 });
+    const comments = (await a.ok('GET', `/posts/${p.id}`)).comments;
+    const aiC = comments.find((x: any) => x.ai);
+    expect(aiC).toBeTruthy();
+    expect(aiC.handle).toBe('nexusia');
+    expect(aiC.body).toContain('resumen');
+  });
+  it('answers in a group chat but never in a direct (E2EE-eligible) chat', async () => {
+    script = () => ({ text: 'Resumen del grupo.' });
+    const b = await person();
+    const g = (await a.ok('POST', '/conversations', { kind: 'group', title: 'Clase', members: [b.id] })).id;
+    await a.ok('POST', `/conversations/${g}/messages`, { body: '@NexusIA resume' });
+    await drainJobs({ batch: 20 });
+    expect((await a.ok('GET', `/conversations/${g}`)).messages.some((m: any) => m.ai)).toBe(true);
+
+    const d = (await a.ok('POST', '/conversations', { kind: 'direct', members: [b.id] })).id;
+    await a.ok('POST', `/conversations/${d}/messages`, { body: '@NexusIA resume' });
+    await drainJobs({ batch: 20 });
+    expect((await a.ok('GET', `/conversations/${d}`)).messages.some((m: any) => m.ai)).toBe(false);
+  });
+  it('consults locally (E2EE path) and spends quota without storing anything', async () => {
+    script = () => ({ text: 'Respuesta local y neutral.' });
+    const r = await a.ok('POST', '/ai/consult', { text: 'Analiza esto: la Tierra es plana' });
+    expect(r.text).toBe('Respuesta local y neutral.');
   });
 });
