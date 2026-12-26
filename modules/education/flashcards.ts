@@ -111,7 +111,8 @@ export async function reviewCard(me: Me, cardId: string, grade: number) {
 }
 
 /** Bump the daily study streak in O(1): +1 if yesterday, reset to 1 if there was a gap, unchanged if already today. */
-async function bumpStreak(userId: string) {
+/** Bump the daily study streak (shared by flashcard reviews and Productividad focus sessions). */
+export async function bumpStreak(userId: string) {
   const [{ today, yest }] = await q<{ today: string; yest: string }>(
     `SELECT (now() AT TIME ZONE 'UTC')::date::text AS today, ((now() AT TIME ZONE 'UTC')::date - 1)::text AS yest`);
   const s = await one<{ current: number; longest: number; last_day: string | null }>(`SELECT current, longest, last_day::text AS last_day FROM study_streaks WHERE user_id = $1`, [userId]);

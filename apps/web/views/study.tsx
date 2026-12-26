@@ -1,7 +1,7 @@
 'use client';
-import { BellRing, BookText, CalendarDays, Check, ListTodo, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { BellRing, BookText, CalendarDays, Check, Flame, ListTodo, Pause, Play, Plus, RotateCcw, Sparkles, Timer, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog, Empty, Load } from '@/components/ui';
 import { api, useApi, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
@@ -15,17 +15,77 @@ const PRIOS: ['low' | 'med' | 'high', Key][] = [['high', 'prio_high'], ['med', '
 const DAYS: Key[] = ['day_mon', 'day_tue', 'day_wed', 'day_thu', 'day_fri', 'day_sat', 'day_sun'];
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const toMin = (s: string) => { const [h, m] = s.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
-const TABS: ['notes' | 'tasks' | 'schedule', Key][] = [['notes', 'tab_notes'], ['tasks', 'tab_tasks'], ['schedule', 'tab_schedule']];
+type Tab = 'notes' | 'tasks' | 'schedule' | 'focus';
+const TABS: [Tab, Key][] = [['notes', 'tab_notes'], ['tasks', 'tab_tasks'], ['schedule', 'tab_schedule'], ['focus', 'tab_focus']];
 
-/** Productividad Estudiantil: a private notebook, to-do list and weekly schedule, part of Aprender. */
+/** Productividad Estudiantil: a private notebook, to-do list, weekly schedule and Pomodoro, part of Aprender. */
 export function Study() {
   const { t } = useApp();
-  const [tab, setTab] = useState<'notes' | 'tasks' | 'schedule'>('notes');
+  const [tab, setTab] = useState<Tab>('notes');
   return <>
     <div className="pad" style={{ paddingBottom: '.4rem' }}><h1>{t('study_title')}</h1></div>
     <div className="tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{t(l)}</button>)}</div>
-    {tab === 'notes' ? <Notes /> : tab === 'tasks' ? <Tasks /> : <Schedule />}
+    {tab === 'notes' ? <Notes /> : tab === 'tasks' ? <Tasks /> : tab === 'schedule' ? <Schedule /> : <Pomodoro />}
   </>;
+}
+
+type Focus = { today: number; total: number; streak: { current: number; longest: number } };
+/** A 25/5 (configurable) Pomodoro timer. Each completed focus block is logged and adds to the daily study streak. */
+function Pomodoro() {
+  const { t, fail } = useApp();
+  const stats = useApi<Focus>('/study/focus');
+  const [cfg, setCfg] = useState({ focus: 25, brk: 5 });
+  const [mode, setMode] = useState<'focus' | 'break'>('focus');
+  const [left, setLeft] = useState(25 * 60);
+  const [running, setRunning] = useState(false);
+  const tick = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const total = (mode === 'focus' ? cfg.focus : cfg.brk) * 60;
+  const reset = (m: 'focus' | 'break' = mode) => { setRunning(false); setMode(m); setLeft((m === 'focus' ? cfg.focus : cfg.brk) * 60); };
+
+  // When not running, keep the display in sync with the configured length.
+  useEffect(() => { if (!running) setLeft((mode === 'focus' ? cfg.focus : cfg.brk) * 60); }, [cfg, mode, running]);
+
+  useEffect(() => {
+    if (!running) return;
+    tick.current = setInterval(() => setLeft((s) => s - 1), 1000);
+    return () => { if (tick.current) clearInterval(tick.current); };
+  }, [running]);
+
+  useEffect(() => {
+    if (left > 0) return;
+    // block finished
+    if (mode === 'focus') {
+      (async () => { try { stats.set(await api<Focus>('POST', '/study/focus', { minutes: cfg.focus })); } catch (e) { fail(e); } })();
+      reset('break');
+    } else reset('focus');
+  }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const mm = String(Math.floor(Math.max(left, 0) / 60)).padStart(2, '0');
+  const ss = String(Math.max(left, 0) % 60).padStart(2, '0');
+  const pct = total > 0 ? Math.round(((total - Math.max(left, 0)) / total) * 100) : 0;
+
+  return <div className="pad stack" style={{ gap: '1.1rem', alignItems: 'center', textAlign: 'center' }}>
+    <div className="row" style={{ gap: '.5rem', justifyContent: 'center' }}>
+      <button className="btn slim" aria-pressed={mode === 'focus'} onClick={() => reset('focus')}>{t('focus_mode')}</button>
+      <button className="btn slim" aria-pressed={mode === 'break'} onClick={() => reset('break')}>{t('break_mode')}</button>
+    </div>
+    <div style={{ fontSize: '4rem', fontWeight: 700, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }} aria-live="off">{mm}:{ss}</div>
+    <div style={{ width: '100%', maxWidth: 320, height: 6, background: 'var(--line)', borderRadius: 4, overflow: 'hidden' }}><div style={{ width: `${pct}%`, height: '100%', background: mode === 'focus' ? 'var(--accent, #c0392b)' : 'var(--mute, #888)', transition: 'width .3s' }} /></div>
+    <div className="row" style={{ gap: '.6rem', justifyContent: 'center' }}>
+      <button className="btn main" onClick={() => setRunning((r) => !r)} aria-label={running ? t('pause') : t('start')}>{running ? <Pause size={18} /> : <Play size={18} />}{running ? t('pause') : t('start')}</button>
+      <button className="btn" onClick={() => reset()} aria-label={t('reset')}><RotateCcw size={16} /></button>
+    </div>
+    <div className="row wrap" style={{ gap: '1rem', justifyContent: 'center' }}>
+      <label className="small mute">{t('focus_min')}<br /><input type="number" min={1} max={120} value={cfg.focus} style={{ width: 70 }} onChange={(e) => setCfg({ ...cfg, focus: Math.max(1, Math.min(120, Number(e.target.value) || 1)) })} /></label>
+      <label className="small mute">{t('break_min')}<br /><input type="number" min={1} max={60} value={cfg.brk} style={{ width: 70 }} onChange={(e) => setCfg({ ...cfg, brk: Math.max(1, Math.min(60, Number(e.target.value) || 1)) })} /></label>
+    </div>
+    <Load q={stats}>{(d) => <div className="row" style={{ gap: '1.4rem', justifyContent: 'center' }}>
+      <span className="stack" style={{ gap: 0 }}><strong style={{ fontSize: '1.3rem' }}><Timer size={16} /> {d.today}</strong><span className="small mute">{t('today_focus')}</span></span>
+      <span className="stack" style={{ gap: 0 }}><strong style={{ fontSize: '1.3rem' }}><Flame size={16} /> {d.streak.current}</strong><span className="small mute">{t('streak')}</span></span>
+    </div>}</Load>
+    <p className="note small">{t('focus_help')}</p>
+  </div>;
 }
 
 function Schedule() {

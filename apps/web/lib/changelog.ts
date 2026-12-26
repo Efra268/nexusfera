@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-26',
+    title: ['Temporizador Pomodoro', 'Pomodoro timer', 'Minuteur Pomodoro'],
+    items: [
+      ['Nueva pestaña “Enfoque” en Productividad: un temporizador Pomodoro 25/5 (ajustable) para estudiar por bloques con descansos.', 'New “Focus” tab in Productivity: a 25/5 (adjustable) Pomodoro timer to study in blocks with breaks.', 'Nouvel onglet « Concentration » dans Productivité : un minuteur Pomodoro 25/5 (ajustable) pour étudier par blocs avec des pauses.'],
+      ['Cada bloque de enfoque completado suma a tus minutos del día y a tu racha de estudio de Aprender.', 'Every completed focus block adds to your minutes today and to your Learn study streak.', 'Chaque bloc de concentration terminé s’ajoute à tes minutes du jour et à ta série d’étude d’Apprendre.'],
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: ['Horario y recordatorios de estudio', 'Schedule and study reminders', 'Emploi du temps et rappels d’étude'],
     items: [
       ['En Productividad tienes ahora una pestaña “Horario”: arma tu semana de clases y ve de un vistazo tus próximos exámenes y entregas.', 'Productivity now has a “Schedule” tab: build your weekly classes and see your upcoming exams and deliverables at a glance.', 'Productivité a désormais un onglet « Emploi du temps » : compose ta semaine de cours et vois d’un coup d’œil tes examens et rendus à venir.'],

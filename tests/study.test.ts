@@ -100,6 +100,17 @@ describe('study schedule', () => {
     expect((await a.ok('GET', '/study/schedule')).classes.length).toBe(0);
   });
 
+  it('logs Pomodoro focus and bumps the study streak', async () => {
+    const a = await person();
+    expect((await a.ok('GET', '/study/focus')).streak.current).toBe(0);
+    const s1 = await a.ok('POST', '/study/focus', { minutes: 25 });
+    expect(s1.today).toBe(25);
+    expect(s1.streak.current).toBe(1);
+    const s2 = await a.ok('POST', '/study/focus', { minutes: 5 });
+    expect(s2.today).toBe(30); // accumulates within the day
+    expect(s2.streak.current).toBe(1); // same day keeps the streak at 1
+  });
+
   it('marks a due task reminded when the reminder scan runs', async () => {
     const a = await person();
     // a task due in 1h is inside the 3h task window

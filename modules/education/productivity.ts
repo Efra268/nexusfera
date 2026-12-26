@@ -1,7 +1,7 @@
 import { one, q } from '@nexusfera/database/client';
 import { AppError } from '@nexusfera/security/guard';
 import type { Me } from '../auth/auth';
-import { deckFromText } from './flashcards';
+import { bumpStreak, deckFromText } from './flashcards';
 import { summarizeText } from './education';
 
 /**
@@ -170,4 +170,23 @@ export const pendingReminders = () =>
 /** Mark reminders as delivered so the scan never sends them twice. */
 export async function markReminded(ids: string[]) {
   if (ids.length) await q('UPDATE study_tasks SET reminded = true WHERE id = ANY($1)', [ids]);
+}
+
+// ── Pomodoro / focus log ──────────────────────────────────────────────────────
+/** Today's focus minutes, all-time total and the daily study streak (shared with Aprender). */
+export async function focusStats(me: Me) {
+  const [row] = await q<{ today: number; total: number }>(
+    `SELECT
+       COALESCE(SUM(minutes) FILTER (WHERE created_at >= (now() AT TIME ZONE 'UTC')::date), 0)::int AS today,
+       COALESCE(SUM(minutes), 0)::int AS total
+     FROM focus_sessions WHERE user_id = $1`, [me.id]);
+  const s = await one<{ current: number; longest: number }>('SELECT current, longest FROM study_streaks WHERE user_id = $1', [me.id]);
+  return { today: row.today, total: row.total, streak: { current: s?.current ?? 0, longest: s?.longest ?? 0 } };
+}
+/** Record a completed Pomodoro focus block; it bumps the daily study streak like a flashcard review. */
+export async function recordFocus(me: Me, minutes: number) {
+  const m = Math.max(1, Math.min(240, Math.round(minutes)));
+  await q('INSERT INTO focus_sessions(user_id, minutes) VALUES ($1, $2)', [me.id, m]);
+  await bumpStreak(me.id);
+  return focusStats(me);
 }
