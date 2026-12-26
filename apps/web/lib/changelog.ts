@@ -1,12 +1,12 @@
 // Novedades de NEXUSFERA: cada mejora o actualización se añade aquí (la más reciente primero) y se muestra en la app.
-// Add each improvement at the top. `date` is ISO (YYYY-MM-DD). Text is [es, en, fr].
+// Add each improvement at the top. `date` is ISO (YYYY-MM-DD), the day in El Salvador (UTC-6), not in UTC: `TZ=America/El_Salvador date +%F`. Text is [es, en, fr].
 // `after` (YYYY-MM-DD): hide the entry until that date in the reader's own time zone (used to keep a surprise).
 // `gift`: a season token (e.g. 'xmas2026'); tapping the entry lets the reader claim that gift.
 export type Update = { date: string; title: [string, string, string]; items: [string, string, string][]; after?: string; gift?: string };
 
 export const CHANGELOG: Update[] = [
   {
-    date: '2026-12-26',
+    date: '2026-12-25',
     title: ['Temporizador Pomodoro', 'Pomodoro timer', 'Minuteur Pomodoro'],
     items: [
       ['Nueva pestaña “Enfoque” en Productividad: un temporizador Pomodoro 25/5 (ajustable) para estudiar por bloques con descansos.', 'New “Focus” tab in Productivity: a 25/5 (adjustable) Pomodoro timer to study in blocks with breaks.', 'Nouvel onglet « Concentration » dans Productivité : un minuteur Pomodoro 25/5 (ajustable) pour étudier par blocs avec des pauses.'],
@@ -14,7 +14,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-26',
+    date: '2026-12-25',
     title: ['Horario y recordatorios de estudio', 'Schedule and study reminders', 'Emploi du temps et rappels d’étude'],
     items: [
       ['En Productividad tienes ahora una pestaña “Horario”: arma tu semana de clases y ve de un vistazo tus próximos exámenes y entregas.', 'Productivity now has a “Schedule” tab: build your weekly classes and see your upcoming exams and deliverables at a glance.', 'Productivité a désormais un onglet « Emploi du temps » : compose ta semaine de cours et vois d’un coup d’œil tes examens et rendus à venir.'],
@@ -22,7 +22,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-26',
+    date: '2026-12-25',
     title: ['Cuaderno de notas y tareas', 'Notes and tasks notebook', 'Carnet de notes et de tâches'],
     items: [
       ['Nueva sección “Productividad” en el menú: toma notas en Markdown y lleva tu lista de tareas con prioridad, materia y fecha de entrega.', 'New “Productivity” section in the menu: take Markdown notes and keep your to-do list with priority, subject and due date.', 'Nouvelle section « Productivité » dans le menu : prends des notes en Markdown et gère ta liste de tâches avec priorité, matière et échéance.'],
@@ -30,7 +30,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-26',
+    date: '2026-12-25',
     title: ['Tu perfil académico y tu aporte', 'Your academic profile and contribution', 'Ton profil académique et ton apport'],
     items: [
       ['Cada perfil tiene ahora una pestaña “Académico” con la universidad e intereses, las guías y barajas compartidas, y tus debates destacados.', 'Every profile now has an “Academic” tab with university and interests, shared guides and decks, and your featured debates.', 'Chaque profil a désormais un onglet « Académique » : université et centres d’intérêt, guides et jeux partagés, et tes débats en vedette.'],
@@ -38,7 +38,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-26',
+    date: '2026-12-25',
     title: ['Contexto, no censura', 'Context, not censorship', 'Du contexte, pas de censure'],
     items: [
       ['En publicaciones de debate o actualidad aparece una tarjeta “Contexto IA” que puedes abrir: un resumen neutral, posibles sesgos y otras perspectivas. Nunca borra ni esconde la publicación original.', 'On debate or news posts you can open a “AI context” card: a neutral summary, possible biases and other perspectives. It never deletes or hides the original post.', 'Sur les publications de débat ou d’actualité, une carte « Contexte IA » que tu peux ouvrir : un résumé neutre, des biais possibles et d’autres perspectives. Elle ne supprime ni ne masque jamais la publication d’origine.'],
@@ -46,7 +46,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-26',
+    date: '2026-12-25',
     title: ['Pregúntale a @NexusIA en los hilos', 'Ask @NexusIA right in the thread', 'Demande à @NexusIA dans le fil'],
     items: [
       ['Menciona @NexusIA en los comentarios de una publicación o en grupos y canales para pedir un resumen, detectar falacias o aclarar una duda. Responde según el tema y respeta tu cupo de IA.', 'Mention @NexusIA in a post’s comments or in groups and channels to ask for a summary, spot fallacies or clear something up. It answers per topic and respects your AI quota.', 'Mentionne @NexusIA dans les commentaires d’une publication ou dans les groupes et canaux pour un résumé, repérer des sophismes ou clarifier un point. Il répond selon le sujet et respecte ton quota d’IA.'],
@@ -54,7 +54,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-26',
+    date: '2026-12-25',
     title: ['Elige cómo ver tu inicio', 'Choose how your home feels', 'Choisis ton fil d’accueil'],
     items: [
       ['En “Para ti” añadimos un selector rápido: Todo, Aprender, Debates y Descubrir. Ajusta lo que ves sin esconder nada más.', 'In “For you” we added a quick selector: All, Learn, Debates and Discover. It shapes what you see without hiding anything else.', 'Dans « Pour vous », un sélecteur rapide : Tout, Apprendre, Débats et Découvrir. Il oriente ton fil sans rien masquer.'],
