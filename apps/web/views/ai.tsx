@@ -1,5 +1,5 @@
 'use client';
-import { ArrowLeft, GraduationCap, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, Download, GraduationCap, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -7,6 +7,7 @@ import { Chat, useNexus } from '@/components/Nexus';
 import { Markdown } from '@/components/Markdown';
 import { Dialog, Load, Req, TopicOrb } from '@/components/ui';
 import { ago, api, useApi, useApp } from '@/lib/client';
+import { removeOffline, saveOffline, useSaved } from '@/lib/offline';
 import type { Key } from '@/lib/i18n';
 import { TOPICS, topicColor } from '@/lib/topics';
 import { ACADEMIC } from '@/lib/academics';
@@ -64,7 +65,8 @@ export function Learn() {
 }
 /** Asks how to study an uploaded material — key points, or key points with an explanation — and whether to also make a test. */
 function StudyDialog({ mat, level, onClose }: { mat: any; level: string; onClose(): void }) {
-  const { t, fail } = useApp();
+  const { t, fail, toast } = useApp();
+  const saved = useSaved();
   const router = useRouter();
   const [mode, setMode] = useState<'guide' | 'detailed' | 'points'>('guide');
   const [withTest, setWithTest] = useState(false), [busy, setBusy] = useState(false);
@@ -82,7 +84,8 @@ function StudyDialog({ mat, level, onClose }: { mat: any; level: string; onClose
   const test = quizId && <button className="btn main" style={{ justifySelf: 'start' }} onClick={() => { onClose(); router.push(`/learn?quiz=${quizId}`); }}>{t('open_test')}</button>;
   return <Dialog title={mat.title} onClose={onClose}>
     {guide ? <div className="stack">
-      <h3 style={{ margin: 0 }}>{t('study_guide')}</h3>
+      <div className="row" style={{ alignItems: 'center' }}><h3 className="grow" style={{ margin: 0 }}>{t('study_guide')}</h3>
+        <button className="btn slim" aria-pressed={saved.has('guide', mat.id)} onClick={async () => { if (saved.has('guide', mat.id)) { await removeOffline('guide', mat.id); saved.refresh(); } else { await saveOffline('guide', mat.id, mat.title, { title: mat.title, overview: guide.overview, points: guide.points }); saved.refresh(); toast(t('offline_saved')); } }}>{saved.has('guide', mat.id) ? <><Check size={14} /> {t('offline_saved_short')}</> : <><Download size={14} /> {t('save_offline')}</>}</button></div>
       <p className="small mute" style={{ margin: 0 }}>📘 {t('guide_note')}</p>
       {guide.overview && <Markdown text={guide.overview} />}
       <ol className="stack" style={{ paddingInlineStart: '1.2rem', gap: '1rem' }}>{guide.points.map((pt, i) => <li key={i} className="stack" style={{ gap: '.45rem' }}>

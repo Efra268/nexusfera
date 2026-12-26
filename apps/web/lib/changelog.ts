@@ -7,6 +7,14 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-26T03:00:00Z',
+    title: ['Modo sin conexión', 'Offline mode', 'Mode hors ligne'],
+    items: [
+      ['Nueva sección “Sin conexión”: guarda mazos de tarjetas, notas y guías de estudio en tu dispositivo para repasarlos sin internet.', 'New “Offline” section: save flashcard decks, notes and study guides on your device to review them without internet.', 'Nouvelle section « Hors ligne » : enregistre des paquets de cartes, des notes et des guides d’étude sur ton appareil pour les réviser sans internet.'],
+      ['Lo que estudies o edites sin conexión (repasos y notas) se sincroniza solo en cuanto vuelve el internet.', 'Whatever you study or edit offline (reviews and notes) syncs automatically as soon as the internet is back.', 'Ce que tu étudies ou modifies hors ligne (révisions et notes) se synchronise automatiquement dès le retour d’internet.'],
+    ],
+  },
+  {
     at: '2026-12-26T02:55:00Z',
     title: ['Citas, corrector y traductor', 'Citations, proofreader and translator', 'Citations, correcteur et traducteur'],
     items: [

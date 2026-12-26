@@ -1,9 +1,10 @@
 'use client';
-import { BellRing, BookText, CalendarDays, Check, Flame, ListTodo, Pause, Play, Plus, RotateCcw, Sparkles, Timer, Trash2 } from 'lucide-react';
+import { BellRing, BookText, CalendarDays, Check, Download, Flame, ListTodo, Pause, Play, Plus, RotateCcw, Sparkles, Timer, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, Empty, Load } from '@/components/ui';
 import { api, useApi, useApp } from '@/lib/client';
+import { removeOffline, saveOffline, sendOrQueue, useSaved } from '@/lib/offline';
 import type { Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
 
@@ -127,6 +128,7 @@ function Schedule() {
 function Notes() {
   const { t, ai, fail, toast } = useApp();
   const router = useRouter();
+  const saved = useSaved();
   const q = useApi<Note[]>('/study/notes');
   const mats = useApi<Mat[]>('/learn/materials');
   const [edit, setEdit] = useState<Partial<Note> | null>(null);
@@ -136,10 +138,18 @@ function Notes() {
     if (!edit || busy) return; setBusy(true);
     try {
       const payload = { title: edit.title ?? '', body: edit.body ?? '' };
-      if (edit.id) await api('PATCH', `/study/notes/${edit.id}`, { ...payload, materialId: edit.material_id ?? null });
-      else await api('POST', '/study/notes', { ...payload, materialId: edit.material_id ?? undefined });
+      if (edit.id) {
+        // Edits are sent live when online, or queued to sync later; a copy kept offline is updated too.
+        const live = await sendOrQueue('PATCH', `/study/notes/${edit.id}`, { ...payload, materialId: edit.material_id ?? null });
+        if (saved.has('note', edit.id)) await saveOffline('note', edit.id, payload.title, payload);
+        if (!live) toast(t('offline_queued'));
+      } else await api('POST', '/study/notes', { ...payload, materialId: edit.material_id ?? undefined });
       setEdit(null); await q.load();
     } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  const keepOffline = async (n: Note) => {
+    if (saved.has('note', n.id)) { await removeOffline('note', n.id); saved.refresh(); return; }
+    await saveOffline('note', n.id, n.title, { title: n.title, body: n.body }); saved.refresh(); toast(t('offline_saved'));
   };
   const convert = async (id: string, to: 'flashcards' | 'summary') => {
     setBusy(true);
@@ -152,7 +162,7 @@ function Notes() {
   return <div className="pad stack" style={{ gap: '1rem' }}>
     <button className="btn main" onClick={() => setEdit({})}><Plus size={16} /> {t('note_new')}</button>
     <Load q={q}>{(notes) => notes.length ? <ul className="items" style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '.7rem' }}>{notes.map((n) => <li key={n.id} className="inner" style={{ marginTop: 0 }}>
-      <div className="row"><strong className="grow">{n.title || t('note_untitled')}</strong><button className="icon" aria-label={t('edit')} title={t('edit')} onClick={() => setEdit(n)}><BookText size={16} /></button><button className="icon bad" aria-label={t('delete')} title={t('delete')} onClick={async () => { try { await api('DELETE', `/study/notes/${n.id}`); await q.load(); } catch (e) { fail(e); } }}><Trash2 size={16} /></button></div>
+      <div className="row"><strong className="grow">{n.title || t('note_untitled')}</strong><button className={`icon${saved.has('note', n.id) ? ' on' : ''}`} aria-pressed={saved.has('note', n.id)} aria-label={t('save_offline')} title={t('save_offline')} onClick={() => keepOffline(n)}>{saved.has('note', n.id) ? <Check size={16} /> : <Download size={16} />}</button><button className="icon" aria-label={t('edit')} title={t('edit')} onClick={() => setEdit(n)}><BookText size={16} /></button><button className="icon bad" aria-label={t('delete')} title={t('delete')} onClick={async () => { try { await api('DELETE', `/study/notes/${n.id}`); await q.load(); } catch (e) { fail(e); } }}><Trash2 size={16} /></button></div>
       {n.body && <p className="small mute" style={{ whiteSpace: 'pre-wrap', margin: '.3rem 0 0' }}>{n.body.slice(0, 240)}{n.body.length > 240 ? '…' : ''}</p>}
       {ai && <div className="row" style={{ gap: '.4rem', marginTop: '.4rem' }}><button className="btn slim" disabled={busy} onClick={() => convert(n.id, 'flashcards')}><Sparkles size={14} /> {t('to_flashcards')}</button><button className="btn slim" disabled={busy} onClick={() => convert(n.id, 'summary')}><Sparkles size={14} /> {t('to_summary')}</button></div>}
     </li>)}</ul> : <Empty><BookText size={32} />{t('no_notes')}</Empty>}</Load>

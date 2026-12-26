@@ -1,8 +1,9 @@
 'use client';
-import { Flame, GraduationCap, Plus, Share2, Trash2 } from 'lucide-react';
+import { Check, Download, Flame, GraduationCap, Plus, Share2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Dialog, Load } from '@/components/ui';
 import { api, useApi, useApp } from '@/lib/client';
+import { removeOffline, saveOffline, useSaved } from '@/lib/offline';
 
 type Deck = { id: string; title: string; cards: number; due: number; community_id: string | null };
 type DueCard = { id: string; front: string; back: string };
@@ -10,7 +11,8 @@ type Community = { slug: string; name: string; my_role: string | null };
 
 /** Study with spaced repetition: decks of flashcards scheduled by SM-2, with a daily streak. */
 export function Cards() {
-  const { t, ai, fail } = useApp();
+  const { t, ai, fail, toast } = useApp();
+  const saved = useSaved();
   const q = useApi<{ decks: Deck[]; streak: { current: number; longest: number } }>('/learn/decks');
   const mats = useApi<{ id: string; title: string }[]>('/learn/materials');
   const [title, setTitle] = useState('');
@@ -30,6 +32,11 @@ export function Cards() {
     catch (e) { fail(e); } finally { setBusy(false); setMaking(''); }
   };
   const del = async (id: string) => { try { await api('DELETE', `/learn/decks/${id}`); await q.load(); } catch (e) { fail(e); } };
+  const keepOffline = async (dk: Deck) => {
+    if (saved.has('deck', dk.id)) { await removeOffline('deck', dk.id); saved.refresh(); return; }
+    try { const cards = await api<DueCard[]>('GET', `/learn/decks/${dk.id}/due`); await saveOffline('deck', dk.id, dk.title, { title: dk.title, cards }); saved.refresh(); toast(t('offline_saved')); }
+    catch (e) { fail(e); }
+  };
 
   return <Load q={q}>{(d) => <>
     <div className="top"><h1>{t('cards_title')}</h1>{d.streak.current > 0 && <span className="chip"><Flame size={16} /> {t('cards_streak')}: {d.streak.current}</span>}</div>
@@ -45,6 +52,7 @@ export function Cards() {
       {d.decks.length ? <ul className="items">{d.decks.map((dk) => <li key={dk.id}><div className="row grow" style={{ gap: '.5rem', alignItems: 'center' }}>
         <span className="grow">{dk.title}<br /><span className="small mute">{dk.cards} · {dk.due} {t('cards_due')}</span></span>
         <button className="btn slim" disabled={!dk.cards} onClick={() => setStudy(dk)}><GraduationCap size={16} />{t('cards_study')}</button>
+        <button className={`icon${saved.has('deck', dk.id) ? ' on' : ''}`} disabled={!dk.cards} aria-pressed={saved.has('deck', dk.id)} aria-label={t('save_offline')} title={t('save_offline')} onClick={() => keepOffline(dk)}>{saved.has('deck', dk.id) ? <Check size={18} /> : <Download size={18} />}</button>
         <button className="icon" aria-label={t('cards_share')} title={t('cards_share')} onClick={() => setShare(dk)}><Share2 size={18} /></button>
         <button className="icon" aria-label={t('delete')} title={t('delete')} onClick={() => del(dk.id)}><Trash2 size={18} /></button>
       </div></li>)}</ul> : <p className="mute">{t('cards_empty')}</p>}
