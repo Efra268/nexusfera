@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-26',
+    title: ['Horario y recordatorios de estudio', 'Schedule and study reminders', 'Emploi du temps et rappels d’étude'],
+    items: [
+      ['En Productividad tienes ahora una pestaña “Horario”: arma tu semana de clases y ve de un vistazo tus próximos exámenes y entregas.', 'Productivity now has a “Schedule” tab: build your weekly classes and see your upcoming exams and deliverables at a glance.', 'Productivité a désormais un onglet « Emploi du temps » : compose ta semaine de cours et vois d’un coup d’œil tes examens et rendus à venir.'],
+      ['Activa los recordatorios y te avisamos por notificación antes de un examen (24 h) o una entrega (3 h). Tú decides si los quieres.', 'Turn on reminders and we’ll notify you before an exam (24h) or a deliverable (3h). It’s your choice.', 'Active les rappels et on te préviendra avant un examen (24 h) ou un rendu (3 h). C’est toi qui choisis.'],
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: ['Cuaderno de notas y tareas', 'Notes and tasks notebook', 'Carnet de notes et de tâches'],
     items: [
       ['Nueva sección “Productividad” en el menú: toma notas en Markdown y lleva tu lista de tareas con prioridad, materia y fecha de entrega.', 'New “Productivity” section in the menu: take Markdown notes and keep your to-do list with priority, subject and due date.', 'Nouvelle section « Productivité » dans le menu : prends des notes en Markdown et gère ta liste de tâches avec priorité, matière et échéance.'],

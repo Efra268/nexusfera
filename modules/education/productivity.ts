@@ -110,3 +110,64 @@ export async function deleteTask(me: Me, id: string) {
   if (!t) throw new AppError(404, 'not_found');
   return { ok: true };
 }
+
+// ── Weekly schedule (classes) ─────────────────────────────────────────────────
+export const listClasses = (me: Me) =>
+  q(`SELECT id, subject, title, weekday, start_min, end_min, location FROM class_slots
+     WHERE user_id=$1 ORDER BY weekday, start_min`, [me.id]);
+
+type ClassIn = { subject?: string; title?: string; weekday: number; startMin: number; endMin: number; location?: string };
+export async function createClass(me: Me, i: ClassIn) {
+  const [c] = await q(
+    `INSERT INTO class_slots(user_id,subject,title,weekday,start_min,end_min,location)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, subject, title, weekday, start_min, end_min, location`,
+    [me.id, (i.subject ?? 'general').slice(0, 40), (i.title ?? '').slice(0, 120), i.weekday, i.startMin, Math.max(i.endMin, i.startMin), (i.location ?? '').slice(0, 120)]);
+  return c;
+}
+export async function updateClass(me: Me, id: string, i: Partial<ClassIn>) {
+  const [c] = await q(
+    `UPDATE class_slots SET
+       subject = COALESCE($3, subject),
+       title = COALESCE($4, title),
+       weekday = COALESCE($5, weekday),
+       start_min = COALESCE($6, start_min),
+       end_min = COALESCE($7, end_min),
+       location = COALESCE($8, location)
+     WHERE id=$1 AND user_id=$2
+     RETURNING id, subject, title, weekday, start_min, end_min, location`,
+    [id, me.id, i.subject?.slice(0, 40) ?? null, i.title?.slice(0, 120) ?? null,
+      i.weekday ?? null, i.startMin ?? null, i.endMin ?? null, i.location?.slice(0, 120) ?? null]);
+  if (!c) throw new AppError(404, 'not_found');
+  return c;
+}
+export async function deleteClass(me: Me, id: string) {
+  const [c] = await q('DELETE FROM class_slots WHERE id=$1 AND user_id=$2 RETURNING id', [id, me.id]);
+  if (!c) throw new AppError(404, 'not_found');
+  return { ok: true };
+}
+
+/** The weekly grid of classes plus the next upcoming exams and deliverables (study_tasks with a due date). */
+export async function scheduleView(me: Me) {
+  const classes = await listClasses(me);
+  const upcoming = await q(
+    `SELECT id, title, subject, priority, kind, due_at, remind FROM study_tasks
+     WHERE user_id=$1 AND NOT done AND due_at IS NOT NULL AND due_at >= now() - interval '1 day'
+     ORDER BY due_at LIMIT 50`, [me.id]);
+  return { classes, upcoming };
+}
+
+// ── Reminders (Postgres queue → Web Push) ─────────────────────────────────────
+/** Pending reminders: tasks/exams with remind on, not yet reminded, within their lead window.
+ *  Exams are reminded 24h ahead, other tasks 3h ahead. Returns the user's locale for the message. */
+export const pendingReminders = () =>
+  q<{ id: string; user_id: string; title: string; kind: string; locale: string }>(
+    `SELECT t.id, t.user_id, t.title, t.kind, pr.locale
+     FROM study_tasks t JOIN profiles pr ON pr.user_id = t.user_id
+     WHERE t.remind AND NOT t.reminded AND NOT t.done AND t.due_at IS NOT NULL
+       AND t.due_at <= now() + (CASE WHEN t.kind='exam' THEN interval '24 hours' ELSE interval '3 hours' END)
+       AND t.due_at >= now() - interval '2 days'
+     LIMIT 200`);
+/** Mark reminders as delivered so the scan never sends them twice. */
+export async function markReminded(ids: string[]) {
+  if (ids.length) await q('UPDATE study_tasks SET reminded = true WHERE id = ANY($1)', [ids]);
+}

@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { closeDb } from '@nexusfera/database/client';
+import { closeDb, one, q } from '@nexusfera/database/client';
 import { setSetting } from '@nexusfera/core/model-router/config';
 import { tuning } from '@nexusfera/core/model-router/router';
+import { drainJobs, enqueue } from '@nexusfera/core/jobs/queue';
+import '@nexusfera/modules/jobs/handlers';
 import { fakeAi, person, type Reply } from './helpers';
 
 // Productividad Estudiantil (Fase A): private notes + tasks, and NexusIA conversion.
@@ -74,5 +76,42 @@ describe('study tasks', () => {
     expect((await b.call('PATCH', `/study/tasks/${t.id}`, { done: false })).status).toBe(404);
     await a.ok('DELETE', `/study/tasks/${t.id}`);
     expect((await a.ok('GET', '/study/tasks')).some((x: any) => x.id === t.id)).toBe(false);
+  });
+});
+
+describe('study schedule', () => {
+  it('manages weekly classes and shows upcoming deadlines, scoped to the owner', async () => {
+    const a = await person();
+    const c = await a.ok('POST', '/study/classes', { subject: 'math', title: 'Cálculo', weekday: 1, startMin: 480, endMin: 540, location: 'Aula 3' });
+    expect(c.weekday).toBe(1);
+    expect(c.start_min).toBe(480);
+
+    // an upcoming exam also appears in the schedule view
+    const soon = new Date(Date.now() + 2 * 24 * 3600_000).toISOString();
+    await a.ok('POST', '/study/tasks', { title: 'Parcial', kind: 'exam', dueAt: soon, remind: true });
+    const view = await a.ok('GET', '/study/schedule');
+    expect(view.classes.map((x: any) => x.id)).toContain(c.id);
+    expect(view.upcoming.some((x: any) => x.title === 'Parcial')).toBe(true);
+
+    const b = await person();
+    expect((await b.call('DELETE', `/study/classes/${c.id}`)).status).toBe(404);
+    expect((await b.ok('GET', '/study/schedule')).classes.length).toBe(0);
+    await a.ok('DELETE', `/study/classes/${c.id}`);
+    expect((await a.ok('GET', '/study/schedule')).classes.length).toBe(0);
+  });
+
+  it('marks a due task reminded when the reminder scan runs', async () => {
+    const a = await person();
+    // a task due in 1h is inside the 3h task window
+    const due = new Date(Date.now() + 60 * 60_000).toISOString();
+    const t = await a.ok('POST', '/study/tasks', { title: 'Entregar laboratorio', kind: 'task', dueAt: due, remind: true });
+    expect((await one<{ reminded: boolean }>('SELECT reminded FROM study_tasks WHERE id=$1', [t.id]))!.reminded).toBe(false);
+    await enqueue('study.reminders', {});
+    await drainJobs({ batch: 50 });
+    expect((await one<{ reminded: boolean }>('SELECT reminded FROM study_tasks WHERE id=$1', [t.id]))!.reminded).toBe(true);
+    // a task far in the future is left for later
+    const far = await a.ok('POST', '/study/tasks', { title: 'Lejano', kind: 'task', dueAt: new Date(Date.now() + 10 * 24 * 3600_000).toISOString(), remind: true });
+    expect((await one<{ reminded: boolean }>('SELECT reminded FROM study_tasks WHERE id=$1', [far.id]))!.reminded).toBe(false);
+    await q('DELETE FROM study_tasks WHERE user_id=$1', [a.id]);
   });
 });

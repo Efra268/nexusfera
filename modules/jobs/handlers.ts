@@ -1,7 +1,8 @@
 import { one, q } from '@nexusfera/database/client';
 import { enqueue, onJob } from '@nexusfera/core/jobs/queue';
 import { badges, notify } from '../social-network/notifications';
-import { pushToUser, summaryFor } from '../notifications/push';
+import { getPrefs, pushToUser, summaryFor } from '../notifications/push';
+import { pendingReminders, markReminded } from '../education/productivity';
 import { transcribeMedia } from '../multimedia/media';
 import { ageOn } from '../auth/auth';
 import { getPost, listComments, addAiComment } from '../social-network/posts';
@@ -99,7 +100,36 @@ onJob('nexusia.reply', async (p) => {
   }
 });
 
+/**
+ * Study reminders: scan tasks/exams whose due date is within their lead window and send the owner a
+ * Web Push (24h ahead for exams, 3h for other tasks), honouring their push preferences. The body
+ * carries only the student's OWN task title — never anyone else's content. Re-arms itself every 10
+ * minutes. Each reminder is marked delivered so it never fires twice, even if the push is skipped.
+ */
+const REMIND: Record<string, { title: string; exam: string; task: string }> = {
+  es: { title: 'Recordatorio de estudio', exam: 'Examen', task: 'Tarea' },
+  en: { title: 'Study reminder', exam: 'Exam', task: 'Task' },
+  fr: { title: 'Rappel d’étude', exam: 'Examen', task: 'Tâche' },
+  pt: { title: 'Lembrete de estudo', exam: 'Exame', task: 'Tarefa' },
+  it: { title: 'Promemoria di studio', exam: 'Esame', task: 'Attività' },
+  de: { title: 'Lern-Erinnerung', exam: 'Prüfung', task: 'Aufgabe' },
+  ru: { title: 'Напоминание об учёбе', exam: 'Экзамен', task: 'Задача' },
+  ar: { title: 'تذكير بالدراسة', exam: 'امتحان', task: 'مهمة' },
+};
+onJob('study.reminders', async () => {
+  const due = await pendingReminders();
+  for (const t of due) {
+    const prefs = await getPrefs(t.user_id);
+    if (!prefs.enabled || !prefs.study) continue;
+    const L = REMIND[t.locale] ?? REMIND.en;
+    await pushToUser(t.user_id, { title: L.title, body: `${t.kind === 'exam' ? L.exam : L.task}: ${t.title}`, url: '/study' });
+  }
+  await markReminded(due.map((t) => t.id)); // mark all scanned so opted-out users are not rescanned forever
+  await enqueue('study.reminders', {}, { runAt: Date.now() + 10 * 60_000, dedupe: 'study.reminders' });
+});
+
 /** Make sure the recurring jobs exist. Called from the cron endpoint; dedupe keeps it to one each. */
 export async function seedRecurringJobs(): Promise<void> {
   await enqueue('stories.cleanup', {}, { dedupe: 'stories.cleanup' });
+  await enqueue('study.reminders', {}, { dedupe: 'study.reminders' });
 }

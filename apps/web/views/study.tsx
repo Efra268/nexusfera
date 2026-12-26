@@ -1,5 +1,5 @@
 'use client';
-import { BookText, Check, ListTodo, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { BellRing, BookText, CalendarDays, Check, ListTodo, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Dialog, Empty, Load } from '@/components/ui';
@@ -10,17 +10,58 @@ import { TOPICS } from '@/lib/topics';
 type Note = { id: string; title: string; body: string; material_id: string | null; updated_at: string };
 type Task = { id: string; title: string; subject: string; priority: 'low' | 'med' | 'high'; kind: 'task' | 'exam'; due_at: string | null; done: boolean; remind: boolean };
 type Mat = { id: string; title: string };
+type Klass = { id: string; subject: string; title: string; weekday: number; start_min: number; end_min: number; location: string };
 const PRIOS: ['low' | 'med' | 'high', Key][] = [['high', 'prio_high'], ['med', 'prio_med'], ['low', 'prio_low']];
+const DAYS: Key[] = ['day_mon', 'day_tue', 'day_wed', 'day_thu', 'day_fri', 'day_sat', 'day_sun'];
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const toMin = (s: string) => { const [h, m] = s.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+const TABS: ['notes' | 'tasks' | 'schedule', Key][] = [['notes', 'tab_notes'], ['tasks', 'tab_tasks'], ['schedule', 'tab_schedule']];
 
-/** Productividad Estudiantil: a private notebook and to-do list, part of Aprender. */
+/** Productividad Estudiantil: a private notebook, to-do list and weekly schedule, part of Aprender. */
 export function Study() {
   const { t } = useApp();
-  const [tab, setTab] = useState<'notes' | 'tasks'>('notes');
+  const [tab, setTab] = useState<'notes' | 'tasks' | 'schedule'>('notes');
   return <>
     <div className="pad" style={{ paddingBottom: '.4rem' }}><h1>{t('study_title')}</h1></div>
-    <div className="tabs" role="tablist">{(['notes', 'tasks'] as const).map((k) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{t(k === 'notes' ? 'tab_notes' : 'tab_tasks')}</button>)}</div>
-    {tab === 'notes' ? <Notes /> : <Tasks />}
+    <div className="tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{t(l)}</button>)}</div>
+    {tab === 'notes' ? <Notes /> : tab === 'tasks' ? <Tasks /> : <Schedule />}
   </>;
+}
+
+function Schedule() {
+  const { t, locale, fail } = useApp();
+  const q = useApi<{ classes: Klass[]; upcoming: Task[] }>('/study/schedule');
+  const prefs = useApi<{ prefs: { enabled: boolean; study: boolean } }>('/me/push');
+  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ subject: 'general', title: '', weekday: 0, start: '08:00', end: '09:00', location: '' });
+  const add = async () => {
+    if (busy) return; setBusy(true);
+    try { await api('POST', '/study/classes', { subject: f.subject, title: f.title, weekday: f.weekday, startMin: toMin(f.start), endMin: toMin(f.end), location: f.location }); setOpen(false); setF({ subject: 'general', title: '', weekday: 0, start: '08:00', end: '09:00', location: '' }); await q.load(); } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  const del = async (id: string) => { try { await api('DELETE', `/study/classes/${id}`); await q.load(); } catch (e) { fail(e); } };
+  const toggleReminders = async (on: boolean) => { try { await api('PUT', '/me/push/prefs', { study: on, ...(on ? { enabled: true } : {}) }); await prefs.load(); } catch (e) { fail(e); } };
+  return <div className="pad stack" style={{ gap: '1rem' }}>
+    {prefs.data && <label className="row" style={{ gap: '.5rem', alignItems: 'center' }}><BellRing size={16} /><span className="grow small">{t('study_reminders')}</span><input type="checkbox" checked={prefs.data.prefs.enabled && prefs.data.prefs.study} onChange={(e) => toggleReminders(e.target.checked)} /></label>}
+    <p className="note small">{t('reminders_help')}</p>
+    <button className="btn main" onClick={() => setOpen(true)}><Plus size={16} /> {t('class_new')}</button>
+    <Load q={q}>{(d) => <>
+      {d.classes.length ? DAYS.map((dk, wd) => { const day = d.classes.filter((c) => c.weekday === wd); return day.length ? <section key={wd} className="stack" style={{ gap: '.3rem' }}><h3 className="small mute">{t(dk)}</h3><ul className="items" style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '.3rem' }}>{day.map((c) => <li key={c.id} className="row" style={{ gap: '.5rem' }}><span className="grow"><strong>{c.title || t(('t_' + c.subject) as Key)}</strong><br /><span className="small mute">{hhmm(c.start_min)}–{hhmm(c.end_min)}{c.location ? ` · ${c.location}` : ''} · {t(('t_' + c.subject) as Key)}</span></span><button className="icon bad" aria-label={t('delete')} onClick={() => del(c.id)}><Trash2 size={16} /></button></li>)}</ul></section> : null; }) : <Empty><CalendarDays size={32} />{t('no_classes')}</Empty>}
+      {d.upcoming.length > 0 && <section className="stack" style={{ gap: '.4rem', marginTop: '.6rem' }}><h3 className="small mute">{t('upcoming')}</h3><ul className="items" style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '.3rem' }}>{d.upcoming.map((u) => <li key={u.id} className="row"><span className="grow small"><strong>{u.title}</strong> · {u.kind === 'exam' ? t('kind_exam') : t(('t_' + u.subject) as Key)}{u.remind ? ' 🔔' : ''}</span><span className="small mute">{new Date(u.due_at!).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}</span></li>)}</ul></section>}
+    </>}</Load>
+    {open && <Dialog title={t('class_new')} onClose={() => setOpen(false)}><div className="stack" style={{ gap: '.6rem' }}>
+      <input autoFocus value={f.title} maxLength={120} placeholder={t('class_title_ph')} aria-label={t('class_title_ph')} onChange={(e) => setF({ ...f, title: e.target.value })} />
+      <div className="row wrap" style={{ gap: '.5rem' }}>
+        <label className="small mute">{t('weekday')}<br /><select value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })}>{DAYS.map((dk, i) => <option key={i} value={i}>{t(dk)}</option>)}</select></label>
+        <label className="small mute">{t('subject')}<br /><select value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })}>{TOPICS.map((x) => <option key={x} value={x}>{t(('t_' + x) as Key)}</option>)}</select></label>
+      </div>
+      <div className="row wrap" style={{ gap: '.5rem' }}>
+        <label className="small mute">{t('from_time')}<br /><input type="time" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
+        <label className="small mute">{t('to_time')}<br /><input type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></label>
+      </div>
+      <input value={f.location} maxLength={120} placeholder={t('location')} aria-label={t('location')} onChange={(e) => setF({ ...f, location: e.target.value })} />
+      <div className="row end"><button className="btn" onClick={() => setOpen(false)}>{t('cancel')}</button><button className="btn main" disabled={busy || toMin(f.end) <= toMin(f.start)} aria-busy={busy} onClick={add}>{t('save_changes')}</button></div>
+    </div></Dialog>}
+  </div>;
 }
 
 function Notes() {
