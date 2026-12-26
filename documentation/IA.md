@@ -24,3 +24,19 @@ Al poner la primera clave de un proveedor sin probar, haz una pregunta y mira **
 - **Privacidad.** Se envía la pregunta, el historial de esa conversación y la publicación o noticia abierta. No se envían los mensajes privados. Algunos modelos gratuitos pueden entrenar con lo enviado: revisa sus condiciones.
 - **Búsqueda por significado.** Con `OPENAI_API_KEY` usa embeddings de OpenAI. Sin ella, un método local que compara palabras y no entiende sinónimos.
 - **Noticias.** El agente trabaja con titulares guardados y cita la fuente; no navega. Revisa las condiciones de cada RSS antes de un uso comercial.
+
+## Leer páginas web
+
+Al pegar un enlace en Nexus, el especialista «Web» abre la página con [browser-use](https://github.com/browser-use/browser-use) y responde con su texto, también si la página se dibuja con JavaScript. Es opcional:
+
+```bash
+python nexusfera.py navegador
+```
+
+Necesita Python 3.11 o superior y Chrome, Edge, Brave o Chromium. Sin instalarlo, Nexus sigue como siempre.
+
+- **Dónde funciona.** En tu ordenador o en un servidor propio. **No en Netlify**, que no puede ejecutar Python ni un navegador; allí el especialista no aparece. En un servidor propio, instala `browser-use==1.0.12` en un entorno virtual y pon la ruta de su Python en `NEXUS_WEB_PYTHON`. La imagen de Docker no lo incluye.
+- **Qué hace.** Abre hasta dos enlaces por pregunta, solo los que escribió la persona, y lee su texto. En la consulta privada desde un chat cifrado no abre ninguno. No inicia sesión, no pulsa, no rellena formularios ni sigue enlaces. Cada página usa un navegador nuevo que se borra al terminar, y hay dos abiertos como máximo.
+- **Qué no usa.** El agente autónomo de browser-use, que ejecuta código escrito por el modelo: en una red social, una página con instrucciones ocultas podría controlar el servidor. Tampoco su nube ni su telemetría, que va desactivada.
+- **Límites.** Algunas webs rechazan los navegadores automáticos o piden iniciar sesión; Nexus dirá que no pudo leerlas. No atraviesa un proxy de empresa. El servidor visita la página con su propia dirección IP.
+- **Pruebas.** `.runtime/browser-use/bin/python tests/reader.py`

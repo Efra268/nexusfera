@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AGENT_IDS } from '@nexusfera/agents/registry';
+import { AGENT_IDS, availableAgents } from '@nexusfera/agents/registry';
 import { defaultRoutes, getSetting, setSetting } from '@nexusfera/core/model-router/config';
 import { engine, one, q } from '@nexusfera/database/client';
 import { providers } from '@nexusfera/integrations/registry';
@@ -48,7 +48,7 @@ export async function aiStatus() {
     providers: Object.values(providers).map((p) => ({ id: p.id, label: p.label, configured: p.configured() })),
     routes: await getSetting('ai.routes', defaultRoutes()),
     nexus_limit: await getSetting('ai.nexus_limit', DEFAULT_NEXUS), learn_limit: await getSetting('ai.learn_limit', DEFAULT_LEARN),
-    disabled_agents: await getSetting<string[]>('ai.disabled_agents', []), agents: AGENT_IDS, paused: await getSetting('ai.paused', false),
+    disabled_agents: await getSetting<string[]>('ai.disabled_agents', []), agents: availableAgents(), paused: await getSetting('ai.paused', false),
     usage: await q(`SELECT provider,model,count(*)::int AS calls,count(*) FILTER (WHERE NOT ok)::int AS failed,sum(input_tokens)::int AS input,sum(output_tokens)::int AS output,
       sum(cost_usd)::float AS cost,bool_or(ok AND cost_usd IS NULL) AS cost_unknown,round(avg(latency_ms) FILTER (WHERE ok))::int AS latency FROM ai_usage WHERE created_at>now()-interval '30 days' GROUP BY 1,2 ORDER BY calls DESC`),
     errors: await q('SELECT provider,model,purpose,error,created_at FROM ai_usage WHERE NOT ok ORDER BY created_at DESC LIMIT 10'),

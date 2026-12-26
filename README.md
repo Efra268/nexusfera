@@ -22,6 +22,7 @@ Instala lo que falte, incluido Node.js, y crea el icono de NEXUSFERA en el escri
 | Abrirla como página web | `python nexusfera.py web` |
 | Verla también en el móvil, por mi wifi | `python nexusfera.py web --red` |
 | Activar la IA con mi clave ([cómo conseguirla](documentation/IA.md)) | `python nexusfera.py clave` |
+| Que Nexus lea los enlaces que le pegues | `python nexusfera.py navegador` |
 | Añadir contenido de demostración | `python nexusfera.py demo` |
 | Hacer administradora una cuenta ya creada | `python nexusfera.py admin tu@correo.com` |
 
@@ -46,8 +47,8 @@ Para programar: `npm install` y `npm run dev`.
 apps/web          la aplicación (Next.js)
 nexusfera.py      instalador y lanzador
 core              orquestador, contexto, elección de modelo, eventos
-agents            ciencias, humanidades, debate, noticias, creación, traducción
-integrations      OpenAI, Anthropic, Google Gemini, xAI, OpenRouter, modelos propios
+agents            ciencias, humanidades, debate, noticias, creación, traducción, web
+integrations      OpenAI, Anthropic, Google Gemini, xAI, OpenRouter, modelos propios, lector web (browser-use)
 database          migraciones y órdenes de administración
 modules           cuentas, red social, mensajes, comunidades, aprendizaje, noticias, moderación, API
 security          contraseñas, límites, auditoría, control de archivos

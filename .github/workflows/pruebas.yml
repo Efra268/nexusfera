@@ -34,3 +34,12 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}python tests/launcher.py
+  lector-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python nexusfera.py navegador
+      - run: .runtime/browser-use/bin/python tests/reader.py

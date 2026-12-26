@@ -13,6 +13,7 @@ Revisión hecha durante el desarrollo, con una batería de 24 ataques automátic
 | Abuso | Límites por cuenta, correo e IP | Pruebas |
 | Archivos | Tipo según el contenido; tamaño máximo; las fotos JPG, PNG y WebP se recomprimen en el navegador, lo que quita la ubicación | Pruebas |
 | Cifrado extremo a extremo (adulto-adulto) | ECDH P-256 + AES-GCM en el navegador; el servidor solo guarda la clave pública y el texto cifrado | Prueba en navegador: el texto nunca llega al servidor |
+| Enlaces que lee Nexus (SSRF) | Un filtro comprueba cada conexión del navegador y solo deja pasar direcciones públicas por los puertos 80 y 443, también en redirecciones; el navegador no recibe las claves del servidor. En contenedores o como administrador (root), Chrome funciona sin su aislamiento: no lo actives así en un servidor abierto al público | Prueba en navegador (`tests/reader.py`) |
 | Instrucciones ocultas para la IA | Contenido ajeno delimitado; la IA no puede ejecutar acciones | Mitiga, no elimina |
 
 ## Menores
