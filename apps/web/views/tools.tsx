@@ -1,23 +1,88 @@
 'use client';
-import { Calculator, Ruler, Table2, Plus, Trash2 } from 'lucide-react';
+import { Calculator, Copy, Languages, Quote, Ruler, SpellCheck, Table2, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Dialog } from '@/components/ui';
-import { useApp } from '@/lib/client';
-import type { Key } from '@/lib/i18n';
+import { api, useApp } from '@/lib/client';
+import type { Key, Locale } from '@/lib/i18n';
 import { ELEMENTS, type Element, type ElementCat } from '@/lib/elements';
 
-type Tab = 'grades' | 'convert' | 'periodic';
-const TABS: [Tab, Key, any][] = [['grades', 'tab_grades', Calculator], ['convert', 'tab_convert', Ruler], ['periodic', 'tab_periodic', Table2]];
+type Tab = 'grades' | 'convert' | 'periodic' | 'cite' | 'proofread' | 'translate';
+const TABS: [Tab, Key, any][] = [['grades', 'tab_grades', Calculator], ['convert', 'tab_convert', Ruler], ['periodic', 'tab_periodic', Table2], ['cite', 'tab_cite', Quote], ['proofread', 'tab_proofread', SpellCheck], ['translate', 'tab_translate', Languages]];
+const LOCALES: Locale[] = ['es', 'en', 'fr', 'pt', 'it', 'de', 'ru', 'ar'];
 
-/** Utilidades Rápidas de Estudio: grade calculator, unit converter and periodic table — all 100% offline. */
+/** Utilidades Rápidas de Estudio: offline calculators + online AI helpers (citations, proofreader, translator). */
 export function Tools() {
   const { t } = useApp();
   const [tab, setTab] = useState<Tab>('grades');
   return <>
     <div className="pad" style={{ paddingBottom: '.4rem' }}><h1>{t('tools_title')}</h1></div>
-    <div className="tabs" role="tablist">{TABS.map(([k, l, I]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><I size={15} /> {t(l)}</button>)}</div>
-    {tab === 'grades' ? <Grades /> : tab === 'convert' ? <Convert /> : <Periodic />}
+    <div className="tabs" role="tablist" style={{ overflowX: 'auto' }}>{TABS.map(([k, l, I]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><I size={15} /> {t(l)}</button>)}</div>
+    {tab === 'grades' ? <Grades /> : tab === 'convert' ? <Convert /> : tab === 'periodic' ? <Periodic /> : tab === 'cite' ? <Cite /> : tab === 'proofread' ? <Proofread /> : <Translate />}
   </>;
+}
+
+/** A read-only result box with a copy button. */
+function ResultBox({ text }: { text: string }) {
+  const { t, toast } = useApp();
+  return <div className="inner stack" style={{ gap: '.4rem' }}>
+    <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{text}</p>
+    <button className="btn slim" style={{ alignSelf: 'flex-start' }} onClick={() => { navigator.clipboard?.writeText(text).then(() => toast(t('copied'))).catch(() => {}); }}><Copy size={14} /> {t('copy')}</button>
+  </div>;
+}
+
+function Cite() {
+  const { t, fail } = useApp();
+  const [style, setStyle] = useState<'apa' | 'mla'>('apa');
+  const [mode, setMode] = useState<'doi' | 'manual'>('doi');
+  const [doi, setDoi] = useState('');
+  const [f, setF] = useState({ authors: '', title: '', year: '', container: '', url: '' });
+  const [out, setOut] = useState(''), [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const body = mode === 'doi' ? { style, doi } : { style, authors: f.authors.split(',').map((s) => s.trim()).filter(Boolean), title: f.title, year: f.year, container: f.container, url: f.url };
+      setOut((await api<{ citation: string }>('POST', '/study/cite', body)).citation);
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  return <div className="pad stack" style={{ gap: '.7rem' }}>
+    <div className="row" style={{ gap: '.4rem' }}><button className="btn slim" aria-pressed={style === 'apa'} onClick={() => setStyle('apa')}>APA 7</button><button className="btn slim" aria-pressed={style === 'mla'} onClick={() => setStyle('mla')}>MLA</button></div>
+    <div className="row" style={{ gap: '.4rem' }}><button className="btn slim" aria-pressed={mode === 'doi'} onClick={() => setMode('doi')}>DOI</button><button className="btn slim" aria-pressed={mode === 'manual'} onClick={() => setMode('manual')}>{t('cite_manual')}</button></div>
+    {mode === 'doi'
+      ? <input value={doi} maxLength={200} placeholder="10.1000/xyz123" aria-label="DOI" onChange={(e) => setDoi(e.target.value)} />
+      : <div className="stack" style={{ gap: '.4rem' }}>
+        <input value={f.authors} maxLength={600} placeholder={t('cite_authors_ph')} aria-label={t('cite_authors')} onChange={(e) => setF({ ...f, authors: e.target.value })} />
+        <input value={f.title} maxLength={400} placeholder={t('cite_title')} aria-label={t('cite_title')} onChange={(e) => setF({ ...f, title: e.target.value })} />
+        <div className="row" style={{ gap: '.4rem' }}><input style={{ width: 90 }} value={f.year} maxLength={12} placeholder={t('cite_year')} aria-label={t('cite_year')} onChange={(e) => setF({ ...f, year: e.target.value })} /><input className="grow" value={f.container} maxLength={200} placeholder={t('cite_container')} aria-label={t('cite_container')} onChange={(e) => setF({ ...f, container: e.target.value })} /></div>
+        <input value={f.url} maxLength={500} placeholder={t('cite_url')} aria-label={t('cite_url')} onChange={(e) => setF({ ...f, url: e.target.value })} />
+      </div>}
+    <button className="btn main" disabled={busy || (mode === 'doi' ? !doi.trim() : !f.title.trim() && !f.url.trim() && !f.authors.trim())} aria-busy={busy} onClick={run}><Quote size={15} /> {t('cite_generate')}</button>
+    {out && <ResultBox text={out} />}
+  </div>;
+}
+
+function Proofread() {
+  const { t, ai, fail } = useApp();
+  const [text, setText] = useState(''), [out, setOut] = useState(''), [busy, setBusy] = useState(false);
+  const run = async () => { setBusy(true); try { setOut((await api<{ text: string }>('POST', '/study/proofread', { text })).text); } catch (e) { fail(e); } finally { setBusy(false); } };
+  return <div className="pad stack" style={{ gap: '.7rem' }}>
+    {!ai && <p className="note small">{t('ai_tool_offline')}</p>}
+    <textarea rows={6} maxLength={8000} value={text} placeholder={t('proofread_ph')} aria-label={t('proofread_ph')} style={{ width: '100%', fontSize: '1rem' }} onChange={(e) => setText(e.target.value)} />
+    <button className="btn main" disabled={busy || !ai || !text.trim()} aria-busy={busy} onClick={run}><SpellCheck size={15} /> {t('proofread_run')}</button>
+    {out && <ResultBox text={out} />}
+  </div>;
+}
+
+function Translate() {
+  const { t, ai, locale, fail } = useApp();
+  const [text, setText] = useState(''), [to, setTo] = useState<Locale>(locale === 'en' ? 'es' : 'en'), [out, setOut] = useState(''), [busy, setBusy] = useState(false);
+  const run = async () => { setBusy(true); try { setOut((await api<{ text: string }>('POST', '/study/translate', { text, to })).text); } catch (e) { fail(e); } finally { setBusy(false); } };
+  return <div className="pad stack" style={{ gap: '.7rem' }}>
+    {!ai && <p className="note small">{t('ai_tool_offline')}</p>}
+    <textarea rows={6} maxLength={8000} value={text} placeholder={t('translate_ph')} aria-label={t('translate_ph')} style={{ width: '100%', fontSize: '1rem' }} onChange={(e) => setText(e.target.value)} />
+    <label className="small mute">{t('translate_to')} <select value={to} onChange={(e) => setTo(e.target.value as Locale)}>{LOCALES.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}</select></label>
+    <button className="btn main" disabled={busy || !ai || !text.trim()} aria-busy={busy} onClick={run}><Languages size={15} /> {t('translate_run')}</button>
+    {out && <ResultBox text={out} />}
+  </div>;
 }
 
 // ── Weighted grade calculator ──────────────────────────────────────────────────

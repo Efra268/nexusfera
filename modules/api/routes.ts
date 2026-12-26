@@ -19,6 +19,7 @@ import * as edu from '../education/education';
 import * as materials from '../education/materials';
 import * as flash from '../education/flashcards';
 import * as study from '../education/productivity';
+import * as studyTools from '../education/tools';
 import { embed } from '@nexusfera/integrations/embeddings';
 import * as plus from '../plus/plus';
 import * as msg from '../messaging/messaging';
@@ -274,6 +275,10 @@ route('PATCH /study/classes/:id', 'user', 'Edit a weekly class', z.object({ subj
 route('DELETE /study/classes/:id', 'user', 'Delete a weekly class', null, (c) => study.deleteClass(c.me, c.p.id));
 route('GET /study/focus', 'user', 'Pomodoro focus stats and study streak', null, (c) => study.focusStats(c.me));
 route('POST /study/focus', 'user', 'Log a completed Pomodoro focus block (adds to the study streak)', z.object({ minutes: z.number().int().min(1).max(240) }), (c) => study.recordFocus(c.me, c.body.minutes));
+// Quick AI study tools: citations (no AI), academic proofreader and translator (AI, Learn pool).
+route('POST /study/cite', 'user', 'Build an APA 7 / MLA citation from a DOI, link or manual data', z.object({ style: z.enum(['apa', 'mla']), doi: line(200).optional(), url: line(500).optional(), authors: z.array(line(120)).max(25).optional(), title: line(400).optional(), year: line(12).optional(), container: line(200).optional(), publisher: line(200).optional() }), (c) => studyTools.cite(c.me, c.body));
+route('POST /study/proofread', 'user', 'Proofread text for spelling, clarity and formal academic tone', z.object({ text: line(8000, 1) }), (c) => studyTools.proofread(c.me, c.body));
+route('POST /study/translate', 'user', 'Translate text into one of the eight supported languages', z.object({ text: line(8000, 1), to: locale }), (c) => studyTools.translate(c.me, c.body));
 route('GET /news', 'user', 'Headlines and when they were last updated. lang, category, national, region', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category')), c.query.get('national') ? (c.me.country || '') : null, isRegion(c.query.get('region') ?? '') ? c.query.get('region')! : null));
 // Public liveness probe for uptime monitors: a real DB round-trip, no secrets, cache disabled.
 route('GET /health', 'public', 'Liveness: ok plus the database engine in use', null, async () => { await one('SELECT 1 AS ok'); return { ok: true, db: (await engine()).kind, time: new Date().toISOString() }; });

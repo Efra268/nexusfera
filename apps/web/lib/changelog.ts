@@ -7,6 +7,14 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-26T02:55:00Z',
+    title: ['Citas, corrector y traductor', 'Citations, proofreader and translator', 'Citations, correcteur et traducteur'],
+    items: [
+      ['En Utilidades hay tres herramientas nuevas: generador de citas APA 7 / MLA (desde DOI, enlace o datos manuales), corrector académico y traductor a los 8 idiomas.', 'Tools now has three new helpers: an APA 7 / MLA citation generator (from a DOI, link or manual data), an academic proofreader and a translator into the 8 languages.', 'Outils compte trois nouveautés : un générateur de citations APA 7 / MLA (depuis un DOI, un lien ou des données manuelles), un correcteur académique et un traducteur vers les 8 langues.'],
+      ['Las citas se arman al instante sin gastar tu cupo de IA; el corrector y el traductor usan NexusIA y respetan tu cupo de 6 h.', 'Citations are built instantly without using your AI quota; the proofreader and translator use NexusIA and respect your 6h quota.', 'Les citations sont générées instantanément sans consommer ton quota d’IA ; le correcteur et le traducteur utilisent NexusIA et respectent ton quota de 6 h.'],
+    ],
+  },
+  {
     at: '2026-12-26T02:39:20Z',
     title: ['Utilidades de estudio (sin conexión)', 'Study tools (offline)', 'Outils d’étude (hors ligne)'],
     items: [

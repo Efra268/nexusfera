@@ -79,6 +79,29 @@ describe('study tasks', () => {
   });
 });
 
+describe('study tools', () => {
+  it('builds APA 7 and MLA citations from manual data (no AI)', async () => {
+    const a = await person();
+    const apa = await a.ok('POST', '/study/cite', { style: 'apa', authors: ['Pérez, J.'], title: 'Un estudio', year: '2020', container: 'Revista X' });
+    expect(apa.citation).toContain('Pérez, J.');
+    expect(apa.citation).toContain('(2020).');
+    expect(apa.citation).toContain('Un estudio.');
+    expect(apa.citation).toContain('Revista X.');
+    const mla = await a.ok('POST', '/study/cite', { style: 'mla', authors: ['Pérez, J.'], title: 'Un estudio', year: '2020', container: 'Revista X' });
+    expect(mla.citation).toContain('"Un estudio."');
+    expect(mla.citation).toContain('2020');
+    // empty manual data is rejected
+    expect((await a.call('POST', '/study/cite', { style: 'apa' })).status).toBe(422);
+  });
+
+  it('proofreads and translates text with NexusIA', async () => {
+    const a = await person();
+    script = (b) => sys(b).includes('proofreader') ? { text: 'Texto corregido.' } : { text: 'Hello world' };
+    expect((await a.ok('POST', '/study/proofread', { text: 'testo con herror' })).text).toBe('Texto corregido.');
+    expect((await a.ok('POST', '/study/translate', { text: 'hola mundo', to: 'en' })).text).toBe('Hello world');
+  });
+});
+
 describe('study schedule', () => {
   it('manages weekly classes and shows upcoming deadlines, scoped to the owner', async () => {
     const a = await person();
