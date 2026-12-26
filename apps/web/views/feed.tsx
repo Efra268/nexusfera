@@ -24,7 +24,7 @@ const FOCI: [string, Key][] = [['all', 'focus_all'], ['learn', 'focus_learn'], [
 function UpdateBanner() {
   const { t, locale } = useApp();
   const [show, setShow] = useState(false);
-  useEffect(() => { try { setShow(localStorage.getItem('nx-seen-news') !== latestUpdate); } catch { /* private mode */ } }, []);
+  useEffect(() => { try { setShow((localStorage.getItem('nx-seen-news') ?? '') < latestUpdate); } catch { /* private mode */ } }, []);
   if (!show) return null;
   const u = CHANGELOG[0]; const i = locale === 'es' ? 0 : locale === 'en' ? 1 : 2;
   const seen = () => { try { localStorage.setItem('nx-seen-news', latestUpdate); window.dispatchEvent(new Event('nx-news-seen')); } catch { /* private mode */ } setShow(false); };
