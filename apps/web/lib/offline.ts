@@ -107,8 +107,10 @@ export async function sendOrQueue(method: string, path: string, body?: unknown):
 
 // ── React helpers ────────────────────────────────────────────────────────────────
 export function useOnline(): boolean {
-  const [on, setOn] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  // The first paint assumes a connection, as the server did (Node has a `navigator`, but no `onLine`).
+  const [on, setOn] = useState(true);
   useEffect(() => {
+    setOn(navigator.onLine);
     const up = () => setOn(true), down = () => setOn(false);
     window.addEventListener('online', up); window.addEventListener('offline', down);
     return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };

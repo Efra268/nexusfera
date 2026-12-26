@@ -57,15 +57,17 @@ async function noteOf(me: Me, id: string): Promise<{ title: string; body: string
   if (!n.body.trim()) throw new AppError(422, 'empty_material');
   return n;
 }
+/** An untitled note is called by its first line, whatever language it is in. */
+const nameOf = (n: { title: string; body: string }) => n.title.trim() || n.body.trim().split('\n')[0].replace(/^#+\s*/, '').slice(0, 80);
 /** Turn a note into a flashcard deck with NexusIA (spends the Learn pool). */
 export async function noteToFlashcards(me: Me, id: string) {
   const n = await noteOf(me, id);
-  return deckFromText(me, { title: (n.title || 'Notas').slice(0, 120), text: `${n.title}\n\n${n.body}` });
+  return deckFromText(me, { title: nameOf(n).slice(0, 120), text: `${n.title}\n\n${n.body}` });
 }
 /** Turn a note into a key-points summary with NexusIA (spends the Learn pool). */
 export async function noteToSummary(me: Me, id: string) {
   const n = await noteOf(me, id);
-  return summarizeText(me, { title: n.title || 'Nota', subject: 'general', text: n.body, mode: 'points' });
+  return summarizeText(me, { title: nameOf(n), subject: 'general', text: n.body, mode: 'points' });
 }
 
 // ── Tasks ────────────────────────────────────────────────────────────────────

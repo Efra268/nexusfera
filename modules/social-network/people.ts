@@ -142,7 +142,7 @@ const DEBATE = DEBATE_TOPICS as string[];
  * The "Académico" tab: the user's university and interests, the flashcard decks they have shared into
  * public communities, a few of their most-engaged debate/news posts, and an "Aporte Intelectual" index.
  * The index rewards real contribution — posts others save, decks others clone, comments others find
- * useful, and debate participation — never empty likes. A private account hides the lists from non-followers.
+ * useful, debate participation and answers verified as the solution by someone else — never empty likes. A private account hides the lists from non-followers.
  */
 export async function academicProfile(viewer: string, handle: string) {
   const u = await one<{ id: string; university: string; interests: string[]; private: boolean; mine: boolean; followed: boolean }>(
@@ -167,14 +167,16 @@ export async function academicProfile(viewer: string, handle: string) {
      LIMIT 3`, [viewer, u.id, DEBATE]);
   const debates = rows.length ? await hydrate(viewer, rows.map((r) => r.id)) : [];
 
-  const [m] = await q<{ saves: number; clones: number; useful: number; debated: number }>(
+  const [m] = await q<{ saves: number; clones: number; useful: number; debated: number; solutions: number }>(
     `SELECT
        (SELECT count(*)::int FROM bookmarks b JOIN posts p ON p.id=b.post_id WHERE p.author_id=$1 AND b.user_id<>$1) AS saves,
        (SELECT count(*)::int FROM decks d WHERE d.owner_id<>$1 AND d.source_deck_id IN (SELECT id FROM decks WHERE owner_id=$1)) AS clones,
        (SELECT count(*)::int FROM comments c WHERE c.author_id=$1 AND c.hidden_at IS NULL
           AND EXISTS (SELECT 1 FROM comment_likes cl WHERE cl.comment_id=c.id AND cl.user_id<>$1)) AS useful,
-       (SELECT count(*)::int FROM posts p WHERE p.author_id=$1 AND p.topic = ANY($2) AND p.hidden_at IS NULL) AS debated`,
+       (SELECT count(*)::int FROM posts p WHERE p.author_id=$1 AND p.topic = ANY($2) AND p.hidden_at IS NULL) AS debated,
+       (SELECT count(*)::int FROM posts p JOIN comments c ON c.id=p.solution_id
+          WHERE c.author_id=$1 AND c.hidden_at IS NULL AND p.hidden_at IS NULL AND p.author_id<>$1 AND p.solved_by IS DISTINCT FROM $1) AS solutions`,
     [u.id, DEBATE]);
-  const contribution = { saves: m.saves, clones: m.clones, useful: m.useful, debates: m.debated, index: m.saves * 2 + m.clones * 3 + m.useful * 2 + m.debated };
+  const contribution = { saves: m.saves, clones: m.clones, useful: m.useful, debates: m.debated, solutions: m.solutions, index: m.saves * 2 + m.clones * 3 + m.useful * 2 + m.debated + m.solutions * 5 };
   return { university: u.university, interests: u.interests, locked, decks, debates, contribution };
 }

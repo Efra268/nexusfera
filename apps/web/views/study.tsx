@@ -39,19 +39,23 @@ function Pomodoro() {
   const [mode, setMode] = useState<'focus' | 'break'>('focus');
   const [left, setLeft] = useState(25 * 60);
   const [running, setRunning] = useState(false);
-  const tick = useRef<ReturnType<typeof setInterval> | null>(null);
+  const endsAt = useRef(0);
 
   const total = (mode === 'focus' ? cfg.focus : cfg.brk) * 60;
   const reset = (m: 'focus' | 'break' = mode) => { setRunning(false); setMode(m); setLeft((m === 'focus' ? cfg.focus : cfg.brk) * 60); };
 
-  // When not running, keep the display in sync with the configured length.
-  useEffect(() => { if (!running) setLeft((mode === 'focus' ? cfg.focus : cfg.brk) * 60); }, [cfg, mode, running]);
+  // A new length or mode starts the block over; pausing keeps the time left.
+  useEffect(() => { setLeft((mode === 'focus' ? cfg.focus : cfg.brk) * 60); }, [cfg, mode]);
 
   useEffect(() => {
     if (!running) return;
-    tick.current = setInterval(() => setLeft((s) => s - 1), 1000);
-    return () => { if (tick.current) clearInterval(tick.current); };
-  }, [running]);
+    // Count against the clock, not the ticks: phones slow timers down when the screen is off or the tab is hidden.
+    endsAt.current = Date.now() + left * 1000;
+    const sync = () => setLeft(Math.max(0, Math.ceil((endsAt.current - Date.now()) / 1000)));
+    const tick = setInterval(sync, 1000);
+    document.addEventListener('visibilitychange', sync);
+    return () => { clearInterval(tick); document.removeEventListener('visibilitychange', sync); };
+  }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (left > 0) return;
@@ -78,8 +82,8 @@ function Pomodoro() {
       <button className="btn" onClick={() => reset()} aria-label={t('reset')}><RotateCcw size={16} /></button>
     </div>
     <div className="row wrap" style={{ gap: '1rem', justifyContent: 'center' }}>
-      <label className="small mute">{t('focus_min')}<br /><input type="number" min={1} max={120} value={cfg.focus} style={{ width: 70 }} onChange={(e) => setCfg({ ...cfg, focus: Math.max(1, Math.min(120, Number(e.target.value) || 1)) })} /></label>
-      <label className="small mute">{t('break_min')}<br /><input type="number" min={1} max={60} value={cfg.brk} style={{ width: 70 }} onChange={(e) => setCfg({ ...cfg, brk: Math.max(1, Math.min(60, Number(e.target.value) || 1)) })} /></label>
+      <label className="small mute">{t('focus_min')}<br /><input type="number" min={1} max={120} disabled={running} value={cfg.focus} style={{ width: 70 }} onChange={(e) => setCfg({ ...cfg, focus: Math.max(1, Math.min(120, Number(e.target.value) || 1)) })} /></label>
+      <label className="small mute">{t('break_min')}<br /><input type="number" min={1} max={60} disabled={running} value={cfg.brk} style={{ width: 70 }} onChange={(e) => setCfg({ ...cfg, brk: Math.max(1, Math.min(60, Number(e.target.value) || 1)) })} /></label>
     </div>
     <Load q={stats}>{(d) => <div className="row" style={{ gap: '1.4rem', justifyContent: 'center' }}>
       <span className="stack" style={{ gap: 0 }}><strong style={{ fontSize: '1.3rem' }}><Timer size={16} /> {d.today}</strong><span className="small mute">{t('today_focus')}</span></span>

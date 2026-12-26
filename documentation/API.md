@@ -49,7 +49,7 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | GET | `/tags/:tag` | user | Posts with a hashtag |  |
 | GET | `/saved` | user | Saved posts |  |
 | GET | `/videos` | user | Ranked video feed. mode, cursor |  |
-| POST | `/posts` | user | Publish, quote or repost | `body`?: string<br>`topic`?: "general" \| "math" \| "science" \| "technology" \| "health" \| "history" \| "philosophy" \| "literature" \| "languages" \| "religion" \| "economics" \| "politics" \| "arts" \| "entertainment" \| "sports" \| "school" \| "highschool" \| "university"<br>`media`?: (uuid)[]<br>`poll`?: (string)[]<br>`communitySlug`?: string<br>`repostOf`?: uuid<br>`audience`?: "public" \| "close"<br>`scheduledAt`?: date-time |
+| POST | `/posts` | user | Publish, quote or repost | `body`?: string<br>`topic`?: "general" \| "math" \| "science" \| "technology" \| "health" \| "history" \| "philosophy" \| "literature" \| "languages" \| "religion" \| "economics" \| "politics" \| "arts" \| "entertainment" \| "sports" \| "school" \| "highschool" \| "university"<br>`media`?: (uuid)[]<br>`poll`?: (string)[]<br>`communitySlug`?: string<br>`repostOf`?: uuid<br>`audience`?: "public" \| "close"<br>`scheduledAt`?: date-time<br>`kind`?: "post" \| "question" |
 | GET | `/posts/:id` | user | One post with comments |  |
 | GET | `/posts/:id/context` | user | Cached ethical-context note for a debate/news post, or null |  |
 | POST | `/posts/:id/context` | user | Generate (if missing) and return the ethical-context note; spends AI quota on a cache miss |  |
@@ -62,6 +62,7 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | POST | `/posts/:id/not-interested` | user | Show less like this |  |
 | POST | `/posts/views` | user | Mark posts as seen (unique viewers) | `ids`: (uuid)[] |
 | POST | `/posts/:id/comments` | user | Comment or reply | `body`?: string<br>`parentId`?: uuid<br>`sticker`?: string<br>`mediaId`?: uuid |
+| PUT | `/posts/:id/solution` | user | Verify an answer as the solution of a question (asker or community staff); null clears it | `commentId`: uuid \| null |
 | PATCH | `/comments/:id` | user | Edit own comment | `body`: string |
 | PUT | `/comments/:id/like` | user | Like or unlike a comment | `on`: boolean |
 | POST | `/comments/:id/translate` | user | Translate a comment | `to`: "es" \| "en" \| "fr" \| "pt" \| "it" \| "de" \| "ru" \| "ar" |
@@ -99,6 +100,7 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | GET | `/communities` | user | Communities |  |
 | POST | `/communities` | user | Create a community | `name`: string<br>`description`: string<br>`topic`: "general" \| "math" \| "science" \| "technology" \| "health" \| "history" \| "philosophy" \| "literature" \| "languages" \| "religion" \| "economics" \| "politics" \| "arts" \| "entertainment" \| "sports" \| "school" \| "highschool" \| "university"<br>`isPrivate`: boolean |
 | GET | `/communities/:slug` | user | Community and its posts |  |
+| GET | `/communities/:slug/questions` | user | Questions of a community; filter=open\|solved |  |
 | GET | `/communities/:slug/members` | user | Members |  |
 | POST | `/communities/:slug/join` | user | Join, or ask to join if private |  |
 | POST | `/communities/:slug/leave` | user | Leave |  |
@@ -149,6 +151,9 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | DELETE | `/study/classes/:id` | user | Delete a weekly class |  |
 | GET | `/study/focus` | user | Pomodoro focus stats and study streak |  |
 | POST | `/study/focus` | user | Log a completed Pomodoro focus block (adds to the study streak) | `minutes`: integer |
+| POST | `/study/cite` | user | Build an APA 7 / MLA citation from a DOI, link or manual data | `style`: "apa" \| "mla"<br>`doi`?: string<br>`url`?: string<br>`authors`?: (string)[]<br>`title`?: string<br>`year`?: string<br>`container`?: string<br>`publisher`?: string |
+| POST | `/study/proofread` | user | Proofread text for spelling, clarity and formal academic tone | `text`: string |
+| POST | `/study/translate` | user | Translate text into one of the eight supported languages | `text`: string<br>`to`: "es" \| "en" \| "fr" \| "pt" \| "it" \| "de" \| "ru" \| "ar" |
 | GET | `/news` | user | Headlines and when they were last updated. lang, category, national, region |  |
 | GET | `/health` | public | Liveness: ok plus the database engine in use |  |
 | GET | `/cron/refresh` | public | Refresh news, drain the job queue and run daily upkeep; for an external scheduler |  |

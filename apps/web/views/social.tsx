@@ -1,5 +1,5 @@
 'use client';
-import { Bookmark, Briefcase, GraduationCap, Heart, Lock, MessageCircle, Plus, Search as SearchIcon, Share2, UserPlus, VolumeX, X } from 'lucide-react';
+import { Bookmark, Briefcase, CircleQuestionMark, GraduationCap, Heart, Lock, MessageCircle, Plus, Search as SearchIcon, Share2, UserPlus, VolumeX, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -69,6 +69,7 @@ function Academic({ handle }: { handle: string }) {
         <li><b>{d.contribution.clones}</b> {t('aporte_clones')}</li>
         <li><b>{d.contribution.useful}</b> {t('aporte_useful')}</li>
         <li><b>{d.contribution.debates}</b> {t('aporte_debates')}</li>
+        <li><b>{d.contribution.solutions}</b> {t('aporte_solutions')}</li>
       </ul>
       <p className="small mute" style={{ margin: 0 }}>{t('aporte_note')}</p>
     </div>
@@ -128,14 +129,26 @@ function NewCommunity({ onClose }: { onClose(): void }) {
 export function Community({ slug }: { slug: string }) {
   const { t, fail } = useApp();
   const q = useApi<{ community: any; posts: Post[] }>(`/communities/${slug}`);
-  const [tab, setTab] = useState<'posts' | 'members'>('posts');
+  const [tab, setTab] = useState<'posts' | 'questions' | 'members'>('posts');
   const act = async (f: () => Promise<unknown>) => { try { await f(); await q.load(); } catch (e) { fail(e); } };
   return <Load q={q}>{({ community: c, posts }) => { const inside = c.my_role && c.my_role !== 'pending'; return <>
     <div className="pad stack"><div className="row"><h1 className="grow">{c.name}</h1>{c.my_role === 'pending' ? <span className="mute">{t('requested')}</span> : inside ? c.my_role !== 'owner' && <button className="btn" onClick={() => act(() => api('POST', `/communities/${slug}/leave`))}>{t('leave')}</button> : <button className="btn main" onClick={() => act(() => api('POST', `/communities/${slug}/join`))}>{t(c.is_private ? 'request_join' : 'join')}</button>}</div>
       {c.description && <p>{c.description}</p>}<p className="small mute row wrap" style={{ gap: '.4rem 1rem' }}><span className="row" style={{ gap: '.4rem' }}><TopicOrb topic={c.topic} />{t(`t_${c.topic}` as Key)}</span><span>{c.members} {t('members')}</span>{c.is_private && <span>{t('private')}</span>}</p></div>
-    {!c.can_read ? <Empty><Lock size={32} />{t('private_wall')}</Empty> : <><div className="tabs" role="tablist">{(['posts', 'members'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{x === 'posts' ? t('posts') : t('members').replace(/^./, (s) => s.toUpperCase())}</button>)}</div>
-      {tab === 'members' ? <Members slug={slug} role={c.my_role} /> : <>{inside && <div style={{ paddingTop: '1rem' }}><Composer communitySlug={slug} onPost={(p) => q.set((d) => d && { ...d, posts: [p, ...d.posts] })} /></div>}{posts.length ? <PostList posts={posts} set={(f) => q.set((d) => d && { ...d, posts: f(d.posts) })} /> : <Empty>{t('empty_community')}</Empty>}</>}</>}
+    {!c.can_read ? <Empty><Lock size={32} />{t('private_wall')}</Empty> : <><div className="tabs" role="tablist">{(['posts', 'questions', 'members'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{x !== 'members' ? t(x) : t('members').replace(/^./, (s) => s.toUpperCase())}</button>)}</div>
+      {tab === 'members' ? <Members slug={slug} role={c.my_role} /> : tab === 'questions' ? <Questions slug={slug} topic={c.topic} canAsk={inside} /> : <>{inside && <div style={{ paddingTop: '1rem' }}><Composer communitySlug={slug} onPost={(p) => q.set((d) => d && { ...d, posts: [p, ...d.posts] })} /></div>}{posts.length ? <PostList posts={posts} set={(f) => q.set((d) => d && { ...d, posts: f(d.posts) })} /> : <Empty>{t('empty_community')}</Empty>}</>}</>}
   </>; }}</Load>;
+}
+const Q_FILTERS: ['' | 'open' | 'solved', Key][] = [['', 'all'], ['open', 'unsolved'], ['solved', 'solved']];
+/** The Q&A side of a community: ask, and browse the questions by whether they have a verified solution. */
+function Questions({ slug, topic, canAsk }: { slug: string; topic: string; canAsk: boolean }) {
+  const { t } = useApp();
+  const [filter, setFilter] = useState<'' | 'open' | 'solved'>('');
+  const q = useApi<Post[]>(`/communities/${slug}/questions${filter ? `?filter=${filter}` : ''}`);
+  return <>
+    {canAsk && <div style={{ paddingTop: '1rem' }}><Composer question communitySlug={slug} topic={topic === 'general' ? '' : topic} onPost={(p) => (filter === 'solved' ? setFilter('') : q.set((d) => [p, ...(d ?? [])]))} /></div>}
+    <div className="topics" role="group" aria-label={t('questions')}>{Q_FILTERS.map(([f, k]) => <button key={k} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{t(k)}</button>)}</div>
+    <Load q={q}>{(d) => d.length ? <PostList posts={d} set={(f) => q.set((x) => x && f(x))} /> : <Empty><CircleQuestionMark size={32} aria-hidden />{t(filter ? 'empty_questions_filter' : canAsk ? 'empty_questions' : 'empty_questions_join')}</Empty>}</Load>
+  </>;
 }
 function Members({ slug, role }: { slug: string; role: string | null }) {
   const { t, me, fail } = useApp();

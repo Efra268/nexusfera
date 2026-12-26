@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb, one } from '@nexusfera/database/client';
-import { CHANGELOG, isUnseen, latestUpdate, localAt, publishedAt } from '../apps/web/lib/changelog';
+import { CHANGELOG, latestUpdate, localAt, publishedAt } from '../apps/web/lib/changelog';
+import { isUnseen } from '../apps/web/lib/news';
 import { Client, PASSWORD } from './helpers';
 
 afterAll(closeDb);
@@ -22,9 +23,9 @@ describe('Novedades', () => {
     }
   });
   it('does not announce again what a device already saw', () => {
-    expect(isUnseen(null)).toBe(true);
-    expect(isUnseen('2026-12-24')).toBe(true);
-    expect(isUnseen(latestUpdate)).toBe(false);
+    expect(isUnseen(null, latestUpdate)).toBe(true);
+    expect(isUnseen('2026-12-24', latestUpdate)).toBe(true);
+    expect(isUnseen(latestUpdate, latestUpdate)).toBe(false);
   });
   it('keeps the time zone the browser reports at sign-up, and ignores an invalid one', async () => {
     const zone = async (handle: string, timezone: string) => {
