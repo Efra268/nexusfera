@@ -149,6 +149,19 @@ describe('recommendations', () => {
     const items = [c('1', 'x', 30), c('2', 'x', 30), c('3', 'x', 30), c('4', 'y', 8)];
     expect(diversify(items, 100, 4).map((i) => i.id).indexOf('4')).toBe(1);
   });
+  it('home focus lifts a kind of content without touching the default blend', () => {
+    const base = { similarity: 0, age_h: 1, engagement: 5, followed: false, interest: false, seen: 0, mine: false, staff: false, has_video: false };
+    const sci = (focus: any) => scoreCandidate({ ...base, id: 's', author_id: 'x', topic: 'science' }, DEFAULT_PREFS, 'for-you', focus);
+    const debate = (focus: any) => scoreCandidate({ ...base, id: 'd', author_id: 'y', topic: 'politics' }, DEFAULT_PREFS, 'for-you', focus);
+    const arts = (focus: any) => scoreCandidate({ ...base, id: 'a', author_id: 'z', topic: 'arts' }, DEFAULT_PREFS, 'for-you', focus);
+    // 'all' (the default, and the same as omitting the arg) changes nothing.
+    expect(sci('all').score).toBeCloseTo(scoreCandidate({ ...base, id: 's', author_id: 'x', topic: 'science' }, DEFAULT_PREFS, 'for-you').score, 5);
+    // Aprender lifts learning topics; Debates lifts argument topics; neither pushes down an off-topic post below its own baseline.
+    expect(sci('learn').score).toBeGreaterThan(sci('all').score);
+    expect(debate('debate').score).toBeGreaterThan(debate('all').score);
+    expect(arts('learn').score).toBeCloseTo(arts('all').score, 5);
+    expect(sci('debate').score).toBeCloseTo(sci('all').score, 5);
+  });
   it('your own fresh post and staff posts rank higher in For you', () => {
     const base = { topic: 'arts', similarity: 0, age_h: 0, engagement: 0, followed: false, interest: false, seen: 0, mine: false, staff: false, has_video: false };
     const mine = scoreCandidate({ ...base, id: 'm', author_id: 'me', mine: true }, DEFAULT_PREFS, 'for-you');

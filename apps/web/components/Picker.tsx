@@ -43,7 +43,7 @@ export function Picker({ onEmoji, onSticker, up = false }: { onEmoji?: (e: strin
                 <div className="row" style={{ justifyContent: 'space-between', margin: '.6rem 0 .3rem' }}>
                   <span className="small mute">{t('my_stickers')}</span>
                   <input ref={file} type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addSticker(f); }} />
-                  <button type="button" className="btn slim" disabled={busy} onClick={() => file.current?.click()}><Plus size={15} /> {t('create_sticker')}</button>
+                  <button type="button" className="btn slim" disabled={busy} aria-busy={busy} onClick={() => file.current?.click()}><Plus size={15} /> {t('create_sticker')}</button>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '.4rem' }}>
                   {(q.data?.mine ?? []).map((s) => <div key={s.id} style={{ position: 'relative' }}><button type="button" className="icon" style={{ padding: '.2rem', width: '100%' }} onClick={() => { onSticker(`m:${s.media_id}`); setOpen(false); }}><Sticker refr={`m:${s.media_id}`} size={56} /></button><button type="button" className="icon bad" aria-label={t('delete')} onClick={() => del(s.id)} style={{ position: 'absolute', top: -6, insetInlineEnd: -6, background: 'var(--bg)', borderRadius: '50%' }}><Trash2 size={13} /></button></div>)}

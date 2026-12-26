@@ -3,6 +3,10 @@ import type { AgentId } from '@nexusfera/agents/registry';
 export const TOPICS = ['general', 'math', 'science', 'technology', 'health', 'history', 'philosophy', 'literature', 'languages', 'religion', 'economics', 'politics', 'arts', 'entertainment', 'sports', 'school', 'highschool', 'university'] as const;
 export type Topic = (typeof TOPICS)[number];
 export const LEARNING_TOPICS: Topic[] = ['math', 'science', 'technology', 'health', 'history', 'philosophy', 'literature', 'languages', 'economics'];
+/** Topics where posts tend to be arguments and discussion, used by the "Debates" feed focus. */
+export const DEBATE_TOPICS: Topic[] = ['philosophy', 'politics', 'economics', 'religion', 'history'];
+/** Academic-level topics, boosted (with LEARNING_TOPICS) by the "Aprender" feed focus. */
+export const ACADEMIC_TOPICS: Topic[] = ['school', 'highschool', 'university'];
 
 // Word stems in Spanish, English and French, without accents. A stem matches from the start of a word.
 const STEMS: Record<Exclude<Topic, 'general'>, string> = {

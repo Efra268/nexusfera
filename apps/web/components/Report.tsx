@@ -11,6 +11,6 @@ export function ReportDialog({ kind, id, onClose }: { kind: 'post' | 'comment' |
     <div className="stack" role="radiogroup" style={{ gap: '.6rem' }}>{REASONS.map((r) => <label key={r} className="check"><input type="radio" name="reason" checked={reason === r} onChange={() => setReason(r)} />{t(`r_${r}` as Key)}</label>)}</div>
     <label className="field">{t('report_details')}<textarea rows={3} maxLength={1000} value={details} onChange={(e) => setDetails(e.target.value)} /></label>
     <p className="small mute">{t('report_note')}</p>
-    <div className="row end"><button className="btn" onClick={onClose}>{t('cancel')}</button><button className="btn main" disabled={!reason || busy} onClick={async () => { setBusy(true); try { await api('POST', '/reports', { kind, id, reason, details }); toast(t('report_sent')); onClose(); } catch (e) { fail(e); setBusy(false); } }}>{t('report')}</button></div>
+    <div className="row end"><button className="btn" onClick={onClose}>{t('cancel')}</button><button className="btn main" disabled={!reason || busy} aria-busy={busy} onClick={async () => { setBusy(true); try { await api('POST', '/reports', { kind, id, reason, details }); toast(t('report_sent')); onClose(); } catch (e) { fail(e); setBusy(false); } }}>{t('report')}</button></div>
   </Dialog>;
 }

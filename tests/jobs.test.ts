@@ -1,6 +1,7 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { closeDb, q } from '@nexusfera/database/client';
 import { drainJobs, enqueue, onJob, pendingJobs, scheduleDrain } from '@nexusfera/core/jobs/queue';
+import { background } from '@nexusfera/core/event-system/bus';
 import '@nexusfera/modules/jobs/handlers'; // registers post.activate and stories.cleanup
 import { person } from './helpers';
 
@@ -81,5 +82,18 @@ describe('scheduled post activation', () => {
     await q(`UPDATE jobs SET run_at = now() WHERE kind='post.activate' AND done_at IS NULL AND payload->>'postId' = $1`, [p.id]);
     await drainJobs();
     expect((await b.ok('GET', '/notifications')).map((n: any) => n.kind)).toContain('mention');
+  });
+});
+
+describe('background work', () => {
+  it('a failure nobody waits for is logged, never left unhandled', async () => {
+    const seen: unknown[] = [], note = (e: unknown) => seen.push(e), log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    process.on('unhandledRejection', note);
+    try {
+      background.run(Promise.reject(new Error('sin base de datos')));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(seen).toEqual([]);
+      expect(log).toHaveBeenCalledWith('[background]', 'sin base de datos');
+    } finally { process.off('unhandledRejection', note); log.mockRestore(); }
   });
 });

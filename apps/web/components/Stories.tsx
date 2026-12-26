@@ -115,11 +115,11 @@ function UploadStory({ onClose }: { onClose: (did: boolean) => void }) {
       </div>
       {audience === 'select' && <div className="field">{t('story_pick_people')}
         {!!chosen.length && <div className="chips">{chosen.map((c) => <button type="button" key={c.id} className="chip" aria-pressed onClick={() => setChosen(chosen.filter((x) => x.id !== c.id))}>{c.name} ✕</button>)}</div>}
-        <input placeholder={t('story_search_ph')} value={term} onChange={(e) => setTerm(e.target.value)} />
+        <input placeholder={t('story_search_ph')} aria-label={t('story_search_ph')} value={term} onChange={(e) => setTerm(e.target.value)} />
         {!!results.length && <ul className="items">{results.map((p) => <li key={p.id} className="row" style={{ padding: '.3rem 0', cursor: 'pointer' }} onClick={() => pick(p)}><Avatar p={p} size={34} link={false} /><span className="grow clip"><strong>{p.name}</strong> <span className="mute small">@{p.handle}</span></span></li>)}</ul>}
       </div>}
       <input ref={file} type="file" hidden accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (x) go(x); }} />
-      <button className="btn main" disabled={busy} onClick={() => file.current?.click()}>{busy ? t('making_summary') : t('story_file')}</button>
+      <button className="btn main" disabled={busy} aria-busy={busy} onClick={() => file.current?.click()}>{busy ? t('making_summary') : t('story_file')}</button>
     </div>
   </Dialog>;
 }

@@ -13,7 +13,7 @@ import { REACTIONS } from '@/components/Post';
 import { Seal, SealNote } from '@/components/Seal';
 import { ReportDialog } from '@/components/Report';
 import { useNexus } from '@/components/Nexus';
-import { Avatar, Dialog, Empty, Load, Mark, PlusBadge, RichText, TopicOrb } from '@/components/ui';
+import { Avatar, Dialog, Empty, Load, Mark, PlusBadge, Req, RichText, TopicOrb } from '@/components/ui';
 import { ago, api, coverUrl, useApi, useApp, usePolling, xmasLive } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
@@ -30,7 +30,7 @@ export function Profile({ handle }: { handle: string }) {
     <div className="pad stack" style={{ marginTop: '-4.4rem' }}>
       <div className="row" style={{ alignItems: 'flex-end' }}><span style={{ border: '5px solid var(--bg)', borderRadius: '50%', background: 'var(--bg)' }}><Avatar p={p} size={100} link={false} online={p.online} /></span><span className="grow" />
         {p.mine ? <Link className="btn" href="/settings">{t('edit_profile')}</Link> : <div className="row wrap end">{!p.blocked && <><button className="btn" onClick={() => act(async () => router.push(`/messages?c=${(await api('POST', '/conversations', { kind: 'direct', members: [p.id] })).id}`))}>{t('message')}</button><button className={`btn${p.followed || p.requested ? '' : ' main'}`} onClick={() => act(() => api('PUT', `/users/${p.id}/follow`, { on: !(p.followed || p.requested) }))}>{t(p.requested ? 'requested' : p.followed ? 'unfollow' : 'follow')}</button></>}</div>}</div>
-      <div><h1>{p.name}<Seal v={p.verified} />{p.plus && <PlusBadge size={20} />}</h1><p className="mute">@{p.handle}{p.country && `, ${countryName(p.country, locale)}`}{p.online && <> · <span style={{ color: '#2ecc71', fontWeight: 600 }}>● {t('online')}</span></>}</p>{p.plus && <p style={{ marginTop: '.45rem' }}><span className="season-badge" style={{ background: 'linear-gradient(90deg,#f0b429,#b26a00)', color: '#fff' }}>⭐ {t('plus_member')}</span></p>}{(p.seasons ?? []).includes('xmas2026') && <p style={{ marginTop: '.45rem' }}><span className="season-badge">🎄 {t('season_badge_xmas')}</span></p>}</div>
+      <div><h1>{p.name}<Seal v={p.verified} />{p.plus && <PlusBadge size={20} />}</h1><p className="mute">@{p.handle}{p.country && `, ${countryName(p.country, locale)}`}{p.online && <> · <span style={{ color: 'var(--ok)', fontWeight: 600 }}>● {t('online')}</span></>}</p>{p.plus && <p style={{ marginTop: '.45rem' }}><span className="season-badge" style={{ background: 'linear-gradient(90deg,#f0b429,#b26a00)', color: '#fff' }}>⭐ {t('plus_member')}</span></p>}{(p.seasons ?? []).includes('xmas2026') && <p style={{ marginTop: '.45rem' }}><span className="season-badge">🎄 {t('season_badge_xmas')}</span></p>}</div>
       {p.verified && <SealNote v={p.verified} />}
       {p.bio && <p style={{ whiteSpace: 'pre-wrap' }}>{p.bio}</p>}
       {(p.occupation || p.university) && <p className="row wrap small mute" style={{ gap: '.3rem 1.2rem' }}>{p.occupation && <span className="row" style={{ gap: '.4rem' }}><Briefcase size={15} />{p.occupation}</span>}{p.university && <span className="row" style={{ gap: '.4rem' }}><GraduationCap size={15} />{p.university}</span>}</p>}
@@ -95,7 +95,7 @@ function NewCommunity({ onClose }: { onClose(): void }) {
   const router = useRouter();
   const [f, set] = useState({ name: '', description: '', topic: 'general', isPrivate: false });
   return <Dialog title={t('new_community')} onClose={onClose}><form className="stack" onSubmit={async (e) => { e.preventDefault(); try { router.push(`/c/${(await api('POST', '/communities', f)).slug}`); } catch (x) { fail(x); } }}>
-    <label className="field">{t('name')}<input required minLength={3} maxLength={60} value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} /></label>
+    <label className="field"><Req>{t('name')}</Req><input required minLength={3} maxLength={60} value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} /></label>
     <label className="field">{t('description')}<textarea rows={3} maxLength={500} value={f.description} onChange={(e) => set({ ...f, description: e.target.value })} /></label>
     <label className="field">{t('topic')}<select value={f.topic} onChange={(e) => set({ ...f, topic: e.target.value })}>{TOPICS.map((x) => <option key={x} value={x}>{t(`t_${x}`)}</option>)}</select></label>
     <label className="check"><input type="checkbox" checked={f.isPrivate} onChange={(e) => set({ ...f, isPrivate: e.target.checked })} /><span>{t('private')}<small>{t('private_hint')}</small></span></label>
@@ -131,7 +131,7 @@ export function Videos() {
   const [make, setMake] = useState(false), [comments, setComments] = useState<Post | null>(null), [more, setMore] = useState(false);
   useEffect(() => {
     if (!root.current) return;
-    const o = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target as HTMLVideoElement; if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }), { threshold: .6 });
+    const o = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target as HTMLVideoElement; if (e.isIntersecting) { v.preload = 'auto'; v.play().catch(() => {}); } else v.pause(); }), { threshold: .6 });
     root.current.querySelectorAll('video').forEach((v) => o.observe(v));
     return () => o.disconnect();
   }, [q.data?.posts.length]);
@@ -143,7 +143,7 @@ export function Videos() {
   };
   const onScroll = () => { const el = root.current; if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - el.clientHeight * 1.2) loadMore(); };
   return <>
-    <div className="vcol">
+    <div className="vcol"><h1 className="vh">{t('videos')}</h1>
       <div className="tabs" role="tablist" aria-label={t('videos')}>{VIDEO_MODES.map(([m, k]) => <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); localStorage.setItem('nx-videos', m); }}>{t(k)}</button>)}</div>
       <Load q={q}>{(d) => d.posts.length ? <ul className="reel" ref={root} tabIndex={0} aria-label={t('videos')} onScroll={onScroll}>{d.posts.map((p) => <VideoItem key={p.id} p={p} onChange={set} onComments={() => setComments(p)} />)}</ul>
         : <Empty>{t(mode === 'following' ? 'empty_following' : 'no_videos')}</Empty>}</Load>
@@ -163,8 +163,8 @@ function VideoItem({ p, onChange, onComments }: { p: Post; onChange(p: Post): vo
   const share = () => act(async () => { const url = `${location.origin}/p/${p.id}`; if (navigator.share) await navigator.share({ url, title: p.author.name }).catch(() => {}); else { await navigator.clipboard.writeText(url); toast(t('copied')); } });
   const Rail = ({ icon, label, count, on, onClick }: { icon: any; label: string; count?: number; on?: boolean; onClick(): void }) =>
     <button className={`vbtn${on ? ' on' : ''}`} aria-pressed={on} aria-label={label} title={label} onClick={onClick}>{icon}{count ? <b>{count}</b> : null}</button>;
-  return <li>
-    <video ref={vid} src={`/api/media/${p.media.find((m) => m.kind === 'video')!.id}`} loop playsInline muted={muted} preload="metadata" onClick={() => { if (vid.current) vid.current.paused ? vid.current.play() : vid.current.pause(); }} />
+  return <li><div className="stage">
+    <video ref={vid} src={`/api/media/${p.media.find((m) => m.kind === 'video')!.id}`} loop playsInline muted={muted} preload="none" onClick={() => { if (vid.current) vid.current.paused ? vid.current.play() : vid.current.pause(); }} />
     {muted && <button className="vmute" onClick={() => { setMuted(false); if (vid.current) { vid.current.muted = false; vid.current.play().catch(() => {}); } }}><VolumeX size={18} />{t('tap_unmute')}</button>}
     <div className="vrail">
       <Link href={`/u/${p.author.handle}`} className="vava"><Avatar p={p.author} size={48} link={false} />{!p.mine && !p.author.followed && <span className="vplus" aria-hidden><UserPlus size={13} /></span>}</Link>
@@ -176,7 +176,7 @@ function VideoItem({ p, onChange, onComments }: { p: Post; onChange(p: Post): vo
       <Rail icon={<Mark size={30} />} label={t('ask_nexus')} onClick={() => nexus({ about: { kind: 'post', id: p.id } })} />
     </div>
     <div className="cap"><Link href={`/u/${p.author.handle}`}><strong>{p.author.name}<Seal v={p.author.verified} /></strong> <span className="small">@{p.author.handle}</span></Link>{p.body && <p><RichText text={p.body} /></p>}</div>
-  </li>;
+  </div></li>;
 }
 function CommentsSheet({ post, onClose, onChange }: { post: Post; onClose(): void; onChange(p: Post): void }) {
   const { t } = useApp();
@@ -195,7 +195,7 @@ export function News() {
   useEffect(() => setNext(null), [path]);
   const have = q.data?.articles, look = useCallback(async () => { if (!have) return; try { const d = await api('GET', path); const ids = new Set(have.map((a) => a.id)), n = d.articles.filter((a: any) => !ids.has(a.id)).length; if (n) setNext({ ...d, n }); else q.set(d); } catch { /* the next look tries again */ } }, [path, have]);
   usePolling(look, 180_000);
-  return <><div className="top"><h1>{t('news')}</h1><div className="row" style={{ gap: '.5rem' }}><select style={{ width: 'auto' }} aria-label={t('regions')} value={region} onChange={(e) => { setRegion(e.target.value); if (e.target.value) setNational(false); }}><option value="">{t('regions')}</option>{REGIONS.map((r) => <option key={r} value={r}>{t(`r_${r}` as any)}</option>)}</select><select style={{ width: 'auto' }} aria-label={t('language')} value={lang} onChange={(e) => setLang(e.target.value)}><option value="es">Español</option><option value="en">English</option><option value="fr">Français</option><option value="all">{t('all')}</option></select></div></div>
+  return <><div className="top"><h1>{t('news')}</h1><div className="row wrap" style={{ gap: '.5rem' }}><select style={{ width: 'auto' }} aria-label={t('regions')} value={region} onChange={(e) => { setRegion(e.target.value); if (e.target.value) setNational(false); }}><option value="">{t('regions')}</option>{REGIONS.map((r) => <option key={r} value={r}>{t(`r_${r}` as any)}</option>)}</select><select style={{ width: 'auto' }} aria-label={t('language')} value={lang} onChange={(e) => setLang(e.target.value)}><option value="es">Español</option><option value="en">English</option><option value="fr">Français</option><option value="all">{t('all')}</option></select></div></div>
     <div className="tabs" role="tablist"><button role="tab" aria-selected={national} onClick={() => { setRegion(''); setNational(true); }}>{t('national')}</button>{CATS.map(([c, k]) => <button key={c} role="tab" aria-selected={!national && !region && cat === c} onClick={() => { setRegion(''); setNational(false); setCat(c); }}>{t(k)}</button>)}</div>
     {next && <div className="fresh"><button className="btn main" onClick={() => { q.set(next); setNext(null); scrollTo({ top: 0, behavior: 'smooth' }); }}>{t('news_new', { n: next.n })}</button></div>}
     <p className="pad small mute" style={{ paddingBottom: 0 }}>{q.data?.updated_at && `${t('news_updated', { d: ago(q.data.updated_at, locale) })} `}{t('news_note')}</p>

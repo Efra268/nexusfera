@@ -6,6 +6,38 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 
 export const CHANGELOG: Update[] = [
   {
+    date: '2026-12-26',
+    title: ['Contexto, no censura', 'Context, not censorship', 'Du contexte, pas de censure'],
+    items: [
+      ['En publicaciones de debate o actualidad aparece una tarjeta “Contexto IA” que puedes abrir: un resumen neutral, posibles sesgos y otras perspectivas. Nunca borra ni esconde la publicación original.', 'On debate or news posts you can open a “AI context” card: a neutral summary, possible biases and other perspectives. It never deletes or hides the original post.', 'Sur les publications de débat ou d’actualité, une carte « Contexte IA » que tu peux ouvrir : un résumé neutre, des biais possibles et d’autres perspectives. Elle ne supprime ni ne masque jamais la publication d’origine.'],
+      ['El contexto se genera una vez y queda guardado para todos; es orientativo y puede contener errores.', 'The context is generated once and cached for everyone; it’s a guide and may contain errors.', 'Le contexte est généré une fois puis mis en cache pour tout le monde ; il est indicatif et peut contenir des erreurs.'],
+    ],
+  },
+  {
+    date: '2026-12-26',
+    title: ['Pregúntale a @NexusIA en los hilos', 'Ask @NexusIA right in the thread', 'Demande à @NexusIA dans le fil'],
+    items: [
+      ['Menciona @NexusIA en los comentarios de una publicación o en grupos y canales para pedir un resumen, detectar falacias o aclarar una duda. Responde según el tema y respeta tu cupo de IA.', 'Mention @NexusIA in a post’s comments or in groups and channels to ask for a summary, spot fallacies or clear something up. It answers per topic and respects your AI quota.', 'Mentionne @NexusIA dans les commentaires d’une publication ou dans les groupes et canaux pour un résumé, repérer des sophismes ou clarifier un point. Il répond selon le sujet et respecte ton quota d’IA.'],
+      ['En los chats cifrados de extremo a extremo nunca leemos tus mensajes: ahí tienes un botón para consultar a NexusIA en privado, enviando solo el texto que tú elijas.', 'In end-to-end encrypted chats we never read your messages: there you get a button to consult NexusIA privately, sending only the text you choose.', 'Dans les chats chiffrés de bout en bout, nous ne lisons jamais tes messages : tu y trouves un bouton pour consulter NexusIA en privé, en n’envoyant que le texte de ton choix.'],
+    ],
+  },
+  {
+    date: '2026-12-26',
+    title: ['Elige cómo ver tu inicio', 'Choose how your home feels', 'Choisis ton fil d’accueil'],
+    items: [
+      ['En “Para ti” añadimos un selector rápido: Todo, Aprender, Debates y Descubrir. Ajusta lo que ves sin esconder nada más.', 'In “For you” we added a quick selector: All, Learn, Debates and Discover. It shapes what you see without hiding anything else.', 'Dans « Pour vous », un sélecteur rapide : Tout, Apprendre, Débats et Découvrir. Il oriente ton fil sans rien masquer.'],
+      ['“Aprender” da más peso a temas de estudio y a tu nivel académico; “Debates” resalta las discusiones con argumentos.', '“Learn” gives more weight to study topics and your academic level; “Debates” highlights argument-driven discussions.', '« Apprendre » valorise les sujets d’étude et ton niveau ; « Débats » met en avant les discussions argumentées.'],
+    ],
+  },
+  {
+    date: '2026-12-25',
+    title: ['Mejor en cada pantalla', 'Better on every screen', 'Mieux sur chaque écran'],
+    items: [
+      ['Afinamos NEXUSFERA para que se vea y funcione bien en teléfono, tablet, laptop y computadora.', 'We tuned NEXUSFERA to look and work well on phone, tablet, laptop and desktop.', 'Nous avons peaufiné NEXUSFERA pour un bon rendu sur téléphone, tablette, portable et ordinateur.'],
+      ['En los videos: en computadora y laptop ahora se ven en una tarjeta vertical centrada, y cargamos solo el video que estás viendo para ahorrar tus datos en el teléfono.', 'For videos: on desktop and laptop they now show as a centered vertical card, and we load only the video you’re watching to save your mobile data.', 'Pour les vidéos : sur ordinateur et portable, elles s’affichent dans une carte verticale centrée, et nous ne chargeons que la vidéo en cours pour économiser tes données.'],
+    ],
+  },
+  {
     date: '2026-12-24',
     title: ['Notificaciones en tu celular', 'Notifications on your phone', 'Notifications sur ton téléphone'],
     items: [

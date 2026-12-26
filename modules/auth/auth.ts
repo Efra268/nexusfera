@@ -32,6 +32,8 @@ export async function signup(i: { email: string; password: string; name: string;
   const age = ageOn(i.birthdate);
   if (!(age >= 0 && age < 120)) throw new AppError(400, 'bad_birthdate');
   if (age < MIN_AGE) throw new AppError(403, 'too_young');
+  // Reserved for the platform and its system accounts, so no one can impersonate them.
+  if (['nexusia', 'nexusfera', 'nexus', 'admin', 'administrador', 'support', 'soporte', 'system', 'sistema', 'staff'].includes(i.handle.toLowerCase())) throw new AppError(409, 'handle_taken');
   const hash = await hashPassword(i.password);
   const id = await tx(async (t) => {
     const [u] = await t('INSERT INTO users(email,password_hash,birthdate) VALUES ($1,$2,$3) RETURNING id', [i.email.toLowerCase(), hash, i.birthdate]);

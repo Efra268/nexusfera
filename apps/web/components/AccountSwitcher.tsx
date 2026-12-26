@@ -3,7 +3,7 @@ import { Check, LogIn, Plus, UserCircle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, useApp } from '@/lib/client';
 import { Seal } from './Seal';
-import { Avatar, Dialog } from './ui';
+import { Avatar, Dialog, Req } from './ui';
 
 type Acc = { id: string; handle: string; name: string; avatar_id: string | null; verified: any; active: boolean };
 
@@ -44,9 +44,9 @@ export function AccountSwitcher() {
         ? <button className="btn" onClick={() => setAdding(true)}><Plus size={16} />{t('add_account')}</button>
         : <form className="stack" onSubmit={add}>
           <p className="small mute">{t('add_account_hint')}</p>
-          <label className="field">{t('email')}<input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" /></label>
-          <label className="field">{t('password')}<input type="password" required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="current-password" /></label>
-          <div className="row end"><button type="button" className="btn" onClick={() => setAdding(false)}>{t('cancel')}</button><button className="btn main" disabled={busy || !f.email || !f.password}><LogIn size={16} />{t('sign_in')}</button></div>
+          <label className="field"><Req>{t('email')}</Req><input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" /></label>
+          <label className="field"><Req>{t('password')}</Req><input type="password" required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="current-password" /></label>
+          <div className="row end"><button type="button" className="btn" onClick={() => setAdding(false)}>{t('cancel')}</button><button className="btn main" disabled={busy || !f.email || !f.password} aria-busy={busy}><LogIn size={16} />{t('sign_in')}</button></div>
         </form>}
     </Dialog>}
   </>;

@@ -4,10 +4,10 @@ import { InstallSection } from '@/components/Pwa';
 import { PushSection } from '@/components/Push';
 import { RateButton } from '@/components/RatePrompt';
 import { getTone, playTone, setTone, TONES, type Tone } from '@/lib/sound';
-import { useEffect, useRef, useState } from 'react';
-import { Avatar, Dialog, Empty, Load, TopicOrb } from '@/components/ui';
-import { api, coverUrl, uploadFile, useApi, useApp, xmasLive } from '@/lib/client';
-import { LOCALES, type Key } from '@/lib/i18n';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Avatar, Dialog, Empty, Load, Req, ReqNote, TopicOrb } from '@/components/ui';
+import { ApiError, api, coverUrl, uploadFile, useApi, useApp, xmasLive } from '@/lib/client';
+import { errorText, LOCALES, type Key } from '@/lib/i18n';
 import { TIMEZONES } from '@/lib/timezones';
 import { TOPICS } from '@/lib/topics';
 
@@ -30,21 +30,26 @@ function SoundSection() {
     <div><button type="button" className="btn slim" onClick={() => playTone(tone)} disabled={tone === 'off'}>{t('test_sound')}</button></div>
   </section>;
 }
-export function Settings() {
+/** `served` is the country list in the language the page was sent in: Node and the browser sort and name countries differently, and the first paint must match. */
+export function Settings({ served }: { served: { locale: string; countries: [string, string][] } }) {
   const { me, t, refresh, toast, fail } = useApp();
   const [f, set] = useState({ name: me.name, bio: me.bio, country: me.country, occupation: me.occupation, university: me.university, locale: me.locale, interests: me.interests, show_presence: me.show_presence, read_receipts: me.read_receipts, private: me.private, followers_public: me.followers_public, following_public: me.following_public, timezone: me.timezone, frame: me.frame });
-  const zones = (() => { const d = Intl.DateTimeFormat().resolvedOptions().timeZone; const list = [...TIMEZONES]; for (const z of [f.timezone, d]) if (z && !list.some(([v]) => v === z)) list.unshift([z, z]); return list; })();
+  const countries = useMemo(() => (me.locale === served.locale ? served.countries : countryOptions(me.locale)), [me.locale, served]);
+  // The browser's own time zone is unknown to the server, so it joins the list after the first paint.
+  const [d, setZone] = useState('');
+  useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
+  const zones = (() => { const list = [...TIMEZONES]; for (const z of [f.timezone, d]) if (z && !list.some(([v]) => v === z)) list.unshift([z, z]); return list; })();
   const [student, setStudent] = useState(!!me.university);
-  const [pw, setPw] = useState({ current: '', next: '' }), [del, setDel] = useState<string | null>(null), [theme, pick] = useState('system'), file = useRef<HTMLInputElement>(null), cover = useRef<HTMLInputElement>(null);
+  const [pw, setPw] = useState({ current: '', next: '' }), [pwBad, setPwBad] = useState(''), [del, setDel] = useState<string | null>(null), [theme, pick] = useState('system'), file = useRef<HTMLInputElement>(null), cover = useRef<HTMLInputElement>(null);
   useEffect(() => { pick(document.cookie.match(/nx_theme=(\w+)/)?.[1] ?? 'system'); }, []);
   const run = async (g: () => Promise<unknown>, note = t('changes_saved')) => { try { await g(); toast(note); } catch (e) { fail(e); } };
   return <><div className="top"><h1>{t('settings')}</h1></div>
     <form className="pad rule stack" onSubmit={(e) => { e.preventDefault(); run(async () => { await api('PATCH', '/me', f); await refresh(); }); }}>
-      <h2>{t('profile')}</h2><div className="row"><Avatar p={me} size={72} link={false} /><input ref={file} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (x) run(async () => { const m = await uploadFile(x); await api('PATCH', '/me', { avatar_id: m.id }); await refresh(); }); }} /><button type="button" className="btn" onClick={() => file.current?.click()}>{t('change_photo')}</button>{me.avatar_id && <button type="button" className="btn" onClick={() => run(async () => { await api('PATCH', '/me', { avatar_id: null }); await refresh(); })}>{t('remove')}</button>}</div>
+      <h2>{t('profile')}</h2><ReqNote text={t('required_note')} /><div className="row"><Avatar p={me} size={72} link={false} /><input ref={file} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (x) run(async () => { const m = await uploadFile(x); await api('PATCH', '/me', { avatar_id: m.id }); await refresh(); }); }} /><button type="button" className="btn" onClick={() => file.current?.click()}>{t('change_photo')}</button>{me.avatar_id && <button type="button" className="btn" onClick={() => run(async () => { await api('PATCH', '/me', { avatar_id: null }); await refresh(); })}>{t('remove')}</button>}</div>
       <div className="field">{t('cover')}<div className="cover" style={{ height: '6rem', borderRadius: '12px', ...(me.cover_id && !(me.cover_id === 'preset:xmas' && !xmasLive()) ? { backgroundImage: `url(${coverUrl(me.cover_id)})` } : {}) }} /><div className="row wrap"><input ref={cover} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (x) run(async () => { const m = await uploadFile(x); await api('PATCH', '/me', { cover_id: m.id }); await refresh(); }); }} /><button type="button" className="btn" onClick={() => cover.current?.click()}>{t('change_cover')}</button>{xmasLive() && <button type="button" className="btn" onClick={() => run(async () => { await api('PATCH', '/me', { cover_id: 'preset:xmas' }); await refresh(); })}>🎄 {t('cover_xmas')}</button>}{me.cover_id && <button type="button" className="btn" onClick={() => run(async () => { await api('PATCH', '/me', { cover_id: null }); await refresh(); })}>{t('remove')}</button>}</div><small>{t('cover_hint')}</small></div>
-      <label className="field">{t('name')}<input required maxLength={60} value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />{me.verified && me.role !== 'admin' && <small>{t('v_name_change')}</small>}</label>
+      <label className="field"><Req>{t('name')}</Req><input required maxLength={60} value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />{me.verified && me.role !== 'admin' && <small>{t('v_name_change')}</small>}</label>
       <label className="field">{t('bio')}<textarea rows={3} maxLength={300} value={f.bio} onChange={(e) => set({ ...f, bio: e.target.value })} /></label>
-      <label className="field">{t('country')}<select value={f.country} onChange={(e) => set({ ...f, country: e.target.value })}><option value="">{t('country_pick')}</option>{countryOptions(me.locale).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
+      <label className="field">{t('country')}<select value={f.country} onChange={(e) => set({ ...f, country: e.target.value })}><option value="">{t('country_pick')}</option>{countries.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
       <label className="field">{t('occupation')}<input maxLength={80} placeholder={t('occupation_ph')} value={f.occupation} onChange={(e) => set({ ...f, occupation: e.target.value })} /></label>
       <label className="check"><input type="checkbox" checked={student} onChange={(e) => { setStudent(e.target.checked); if (!e.target.checked) set({ ...f, university: '' }); }} /><span>{t('is_student')}</span></label>
       {student && <label className="field">{t('university')}<select value={f.university} onChange={(e) => set({ ...f, university: e.target.value })}><option value="">{t('choose_university')}</option>{UNIVERSITIES.map((u) => <option key={u} value={u}>{u}</option>)}</select></label>}
@@ -65,7 +70,7 @@ export function Settings() {
     <VerificationSection />
     <section className="pad rule stack"><h2>{t('plus_title')}</h2>
       {me.plus
-        ? <p><strong style={{ color: 'var(--main)' }}>⭐ {t('plus_active')}</strong>{me.plus_until && <> · {t('plus_until_label')} {new Date(me.plus_until).toLocaleDateString(me.locale)}</>}</p>
+        ? <p><strong style={{ color: 'var(--accent)' }}>⭐ {t('plus_active')}</strong>{me.plus_until && <> · {t('plus_until_label')} {new Date(me.plus_until).toLocaleDateString(me.locale)}</>}</p>
         : <p className="mute">{t('plus_free')}</p>}
       <ul className="small" style={{ margin: 0, paddingInlineStart: '1.1rem', lineHeight: 1.9 }}>
         <li>{t('plus_inc_ai')}</li>
@@ -82,17 +87,17 @@ export function Settings() {
     <section className="pad rule stack"><h2>{t('rate_app')}</h2><p className="mute">{t('rate_prompt')}</p><RateButton /></section>
     <InstallSection />
     <Standing />
-    <form className="pad rule stack" onSubmit={(e) => { e.preventDefault(); run(async () => { await api('POST', '/me/password', pw); setPw({ current: '', next: '' }); }); }}><h2>{t('account')}</h2><p className="mute">{me.email}</p>
-      <label className="field">{t('current_password')}<input required type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></label>
-      <label className="field">{t('new_password')}<input required type="password" autoComplete="new-password" minLength={10} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /><small>{t('password_hint')}</small></label>
+    <form className="pad rule stack" onSubmit={(e) => { e.preventDefault(); setPwBad(''); run(async () => { try { await api('POST', '/me/password', pw); } catch (x) { if (x instanceof ApiError && x.code === 'bad_password') setPwBad(errorText(t, x.code)); throw x; } setPw({ current: '', next: '' }); }); }}><h2>{t('account')}</h2><p className="mute">{me.email}</p>
+      <label className="field"><Req>{t('current_password')}</Req><input required type="password" aria-invalid={!!pwBad || undefined} aria-describedby={pwBad ? 'pw-error' : undefined} autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />{pwBad && <small id="pw-error" className="bad">{pwBad}</small>}</label>
+      <label className="field"><Req>{t('new_password')}</Req><input required type="password" autoComplete="new-password" minLength={10} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /><small>{t('password_hint')}</small></label>
       <button className="btn" style={{ justifySelf: 'start' }}>{t('change_password')}</button></form>
     <section className="pad rule row wrap"><a className="btn" href="/api/me/export" download>{t('download_data')}</a><button className="btn risk" onClick={() => setDel('')}>{t('delete_account')}</button></section>
     {del !== null && <DeleteAccount onClose={() => setDel(null)} />}</>;
 }
 export function DeleteAccount({ onClose }: { onClose(): void }) {
   const { t, fail } = useApp();
-  const [pw, setPw] = useState('');
-  return <Dialog title={t('delete_account')} onClose={onClose}><p>{t('delete_account_q')}</p><label className="field">{t('password')}<input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label><div className="row end"><button className="btn" onClick={onClose}>{t('cancel')}</button><button className="btn risk" disabled={!pw} onClick={async () => { try { await api('POST', '/me/delete', { password: pw }); location.href = '/'; } catch (e) { fail(e); } }}>{t('delete_account')}</button></div></Dialog>;
+  const [pw, setPw] = useState(''), [bad, setBad] = useState('');
+  return <Dialog title={t('delete_account')} onClose={onClose}><p>{t('delete_account_q')}</p><label className="field"><Req>{t('password')}</Req><input type="password" required aria-invalid={!!bad || undefined} aria-describedby={bad ? 'del-error' : undefined} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />{bad && <small id="del-error" role="alert" className="bad">{bad}</small>}</label><div className="row end"><button className="btn" onClick={onClose}>{t('cancel')}</button><button className="btn risk" disabled={!pw} onClick={async () => { try { await api('POST', '/me/delete', { password: pw }); location.href = '/'; } catch (e) { if (e instanceof ApiError && e.code === 'bad_password') setBad(errorText(t, e.code)); else fail(e); } }}>{t('delete_account')}</button></div></Dialog>;
 }
 /** Pending follow requests, shown only when there are any to approve. */
 export function FollowRequests() {
@@ -117,5 +122,5 @@ export function Standing() {
   if (!q.data?.actions.length) return null;
   const open = q.data.appeals.some((a) => a.status === 'open');
   return <section className="pad rule stack"><h2>{t('standing')}</h2><Load q={q}>{(d) => <ul className="stack">{d.actions.map((a, i) => <li key={i} className="note"><strong>{t(`a_${a.action}` as Key)}</strong> <span className="small mute">{new Date(a.created_at).toLocaleDateString(locale)}</span><p>{a.note}</p></li>)}{d.appeals.map((a) => <li key={a.id}><strong>{t('appeal')}: {t(a.status as Key).toLowerCase()}</strong><p className="mute">{a.body}</p></li>)}</ul>}</Load>
-    {!open && <form className="stack" onSubmit={async (e) => { e.preventDefault(); try { await api('POST', '/me/appeals', { body }); setBody(''); toast(t('appeal_sent')); q.load(); } catch (x) { fail(x); } }}><label className="field">{t('appeal')}<textarea required minLength={10} maxLength={2000} rows={4} placeholder={t('appeal_ph')} value={body} onChange={(e) => setBody(e.target.value)} /></label><button className="btn main" style={{ justifySelf: 'start' }}>{t('appeal')}</button></form>}</section>;
+    {!open && <form className="stack" onSubmit={async (e) => { e.preventDefault(); try { await api('POST', '/me/appeals', { body }); setBody(''); toast(t('appeal_sent')); q.load(); } catch (x) { fail(x); } }}><label className="field"><Req>{t('appeal')}</Req><textarea required minLength={10} maxLength={2000} rows={4} placeholder={t('appeal_ph')} value={body} onChange={(e) => setBody(e.target.value)} /></label><button className="btn main" style={{ justifySelf: 'start' }}>{t('appeal')}</button></form>}</section>;
 }
