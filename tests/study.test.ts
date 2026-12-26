@@ -100,6 +100,21 @@ describe('study schedule', () => {
     expect((await a.ok('GET', '/study/schedule')).classes.length).toBe(0);
   });
 
+  it('counts the study day in the reader\'s own time zone, not UTC', async () => {
+    const a = await person();
+    const id = a.id;
+    // A zone whose calendar day differs from UTC right now, whatever the hour.
+    const tz = new Date().getUTCHours() >= 10 ? 'Pacific/Kiritimati' : 'Pacific/Pago_Pago';
+    await q('UPDATE profiles SET timezone=$2 WHERE user_id=$1', [id, tz]);
+    const midnight = `(date_trunc('day', now() AT TIME ZONE $2::text) AT TIME ZONE $2::text)`;
+    await q(`INSERT INTO focus_sessions(user_id,minutes,created_at) VALUES ($1,7,${midnight}),($1,100,${midnight} - interval '1 second')`, [id, tz]);
+    expect((await a.ok('GET', '/study/focus')).today).toBe(7);
+    // A streak already saved under the later UTC day is kept, not reset.
+    await q(`INSERT INTO study_streaks(user_id,current,longest,last_day) VALUES ($1,4,4,(now() AT TIME ZONE $2::text)::date + 1)`, [id, tz]);
+    expect((await a.ok('POST', '/study/focus', { minutes: 5 })).streak.current).toBe(4);
+    const [r] = await q(`SELECT last_day = (now() AT TIME ZONE $2::text)::date AS local FROM study_streaks WHERE user_id=$1`, [id, tz]);
+    expect(r.local).toBe(true);
+  });
   it('logs Pomodoro focus and bumps the study streak', async () => {
     const a = await person();
     expect((await a.ok('GET', '/study/focus')).streak.current).toBe(0);

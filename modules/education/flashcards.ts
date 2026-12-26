@@ -106,20 +106,21 @@ export async function reviewCard(me: Me, cardId: string, grade: number) {
     ease = Math.max(1.3, ease + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02)));
   }
   await q(`UPDATE flashcards SET ease = $2, interval_days = $3, reps = $4, due = now() + make_interval(days => $3) WHERE id = $1`, [cardId, ease, interval, reps]);
-  const streak = await bumpStreak(me.id);
+  const streak = await bumpStreak(me);
   return { interval_days: interval, reps, streak };
 }
 
-/** Bump the daily study streak in O(1): +1 if yesterday, reset to 1 if there was a gap, unchanged if already today. */
-/** Bump the daily study streak (shared by flashcard reviews and Productividad focus sessions). */
-export async function bumpStreak(userId: string) {
+/** Bump the daily study streak in O(1): +1 if yesterday, reset to 1 if there was a gap, unchanged if already today.
+ *  Days are the user's own (profile time zone). Shared by flashcard reviews and Productividad focus sessions. */
+export async function bumpStreak({ id: userId, timezone }: Pick<Me, 'id' | 'timezone'>) {
   const [{ today, yest }] = await q<{ today: string; yest: string }>(
-    `SELECT (now() AT TIME ZONE 'UTC')::date::text AS today, ((now() AT TIME ZONE 'UTC')::date - 1)::text AS yest`);
+    `SELECT (now() AT TIME ZONE $1::text)::date::text AS today, ((now() AT TIME ZONE $1::text)::date - 1)::text AS yest`, [timezone]);
   const s = await one<{ current: number; longest: number; last_day: string | null }>(`SELECT current, longest, last_day::text AS last_day FROM study_streaks WHERE user_id = $1`, [userId]);
   let current = 1;
   let longest = 1;
   if (s) {
-    if (s.last_day === today) { current = s.current; longest = s.longest; }
+    // A later last_day comes from a more eastern zone (or the old UTC day): already counted, never a gap.
+    if (s.last_day && s.last_day >= today) { current = s.current; longest = s.longest; }
     else if (s.last_day === yest) { current = s.current + 1; longest = Math.max(s.longest, current); }
     else { current = 1; longest = Math.max(s.longest, 1); }
   }
