@@ -70,7 +70,8 @@ export async function askAi(call: AiCall): Promise<{ text: string; model: string
   const it = streamAi(call);
   let text = '';
   for (;;) {
-    const s = await it.next();
+    // An answer cut half-way is of no use here: for the caller the AI was simply not available.
+    const s = await it.next().catch((e) => { throw e instanceof AiUnavailable || call.signal?.aborted ? e : new AiUnavailable('all_failed'); });
     if (s.done) return { text: text.trim(), ...s.value };
     text += s.value;
   }

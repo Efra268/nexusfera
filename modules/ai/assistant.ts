@@ -188,7 +188,8 @@ export async function makeContextNote(me: Me, postId: string): Promise<ContextNo
   let out: ContextNote;
   try {
     const { text, model } = await askAi({ tier: 'deep', purpose: 'context-note', userId: me.id, system, messages: [{ role: 'user', content: body.slice(0, 4000) }], maxTokens: 900 });
-    const j = extractJson(text) as any;
+    let j: any;
+    try { j = extractJson(text); } catch { throw new AppError(502, 'ai_bad_output'); }
     const summary = String(j?.summary ?? '').trim().slice(0, 1200);
     if (!summary) throw new AppError(502, 'ai_bad_output');
     out = { summary, biases: strList(j?.biases), perspectives: strList(j?.perspectives), model };

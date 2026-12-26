@@ -1,5 +1,5 @@
 'use client';
-import { Bookmark, Briefcase, CircleQuestionMark, GraduationCap, Heart, Lock, MessageCircle, Plus, Search as SearchIcon, Share2, UserPlus, VolumeX, X } from 'lucide-react';
+import { Bookmark, Briefcase, CircleQuestionMark, GraduationCap, Heart, Lock, MessageCircle, Plus, Search as SearchIcon, Share2, UserPlus, VolumeX } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';

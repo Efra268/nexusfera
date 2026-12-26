@@ -294,6 +294,14 @@ describe('Notas de Contexto Ético', () => {
     expect(ai.calls).toHaveLength(0); // served from cache, no new model call
     expect((await a.ok('GET', `/posts/${p.id}/context`)).note.summary).toBe(note.summary);
   });
+  it('explains an answer that is cut short or is not valid, instead of a server error', async () => {
+    const p = await a.ok('POST', '/posts', { body: 'Habría que debatir si el voto debe ser obligatorio en todas las elecciones.', topic: 'politics' });
+    await drainJobs({ batch: 20 });
+    for (const [reply, code] of [[{ text: 'Prefiero no responder en ese formato.' }, 'ai_bad_output'], [{ text: '{"summary": sin comillas}' }, 'ai_bad_output'], [{ text: '{"summary":"A me', cut: true }, 'ai_unavailable']] as [Reply, string][]) {
+      script = () => reply;
+      expect((await (await a.raw('POST', `/posts/${p.id}/context`)).json()).error).toBe(code);
+    }
+  });
   it('refuses to add context to a non-debate post', async () => {
     const p = await a.ok('POST', '/posts', { body: 'Qué bonito día para salir a correr por el parque.', topic: 'general' });
     await drainJobs({ batch: 20 });
