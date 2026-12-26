@@ -1,17 +1,20 @@
 'use client';
-import { BellRing, BookText, CalendarDays, Check, Download, Flame, ListTodo, Pause, Play, Plus, RotateCcw, Sparkles, Timer, Trash2 } from 'lucide-react';
+import { AlertTriangle, BellRing, BookText, CalendarClock, CalendarDays, Check, Copy, Download, Flame, GraduationCap, ListTodo, MapPin, Pause, Pencil, Play, Plus, RotateCcw, Sparkles, Timer, Trash2, Video } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, Empty, Load } from '@/components/ui';
 import { api, useApi, useApp } from '@/lib/client';
 import { removeOffline, saveOffline, sendOrQueue, useSaved } from '@/lib/offline';
 import type { Key } from '@/lib/i18n';
-import { TOPICS } from '@/lib/topics';
+import { TOPICS, topicColor } from '@/lib/topics';
 
 type Note = { id: string; title: string; body: string; material_id: string | null; updated_at: string };
 type Task = { id: string; title: string; subject: string; priority: 'low' | 'med' | 'high'; kind: 'task' | 'exam'; due_at: string | null; done: boolean; remind: boolean };
 type Mat = { id: string; title: string };
-type Klass = { id: string; subject: string; title: string; weekday: number; start_min: number; end_min: number; location: string };
+type Klass = { id: string; subject: string; title: string; weekday: number; start_min: number; end_min: number; location: string; modality: 'virtual' | 'presential'; teacher: string; start_date: string | null; end_date: string | null };
+type Exam = { id: string; class_id: string | null; title: string; subject: string; at: string; location: string; note: string; remind: boolean; offsets: number[]; reminded: number[] };
+const OFFSETS: [number, Key][] = [[10080, 'off_7d'], [4320, 'off_3d'], [1440, 'off_24h']];
+const ymd = (d: string | null) => (d ? d.slice(0, 10) : '');
 const PRIOS: ['low' | 'med' | 'high', Key][] = [['high', 'prio_high'], ['med', 'prio_med'], ['low', 'prio_low']];
 const DAYS: Key[] = ['day_mon', 'day_tue', 'day_wed', 'day_thu', 'day_fri', 'day_sat', 'day_sun'];
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -93,38 +96,151 @@ function Pomodoro() {
   </div>;
 }
 
+const TODAY = () => new Date().toISOString().slice(0, 10);
+/** Validity of a class against today's local date: expired, upcoming (cycle not started) or active. */
+function cycleState(c: Klass): 'expired' | 'upcoming' | 'active' {
+  const d = TODAY();
+  if (c.end_date && ymd(c.end_date) < d) return 'expired';
+  if (c.start_date && ymd(c.start_date) > d) return 'upcoming';
+  return 'active';
+}
+const jsToWeekday = (iso: string) => (new Date(iso).getDay() + 6) % 7; // 0=Mon … 6=Sun
+const blankClass = () => ({ subject: 'general', title: '', days: [false, false, false, false, false, false, false], start: '08:00', end: '09:00', location: '', modality: 'presential' as 'virtual' | 'presential', teacher: '', startDate: '', endDate: '' });
+const blankExam = (classId = '', subject = 'general', location = '') => ({ id: '', classId, title: '', subject, date: TODAY(), time: '09:00', location, note: '', remind: true, offsets: [10080, 4320, 1440] });
+
 function Schedule() {
   const { t, locale, fail } = useApp();
-  const q = useApi<{ classes: Klass[]; upcoming: Task[] }>('/study/schedule');
+  const q = useApi<{ classes: Klass[]; exams: Exam[]; examsSoon: { id: string; title: string; at: string }[]; upcoming: Task[] }>('/study/schedule');
   const prefs = useApi<{ prefs: { enabled: boolean; study: boolean } }>('/me/push');
-  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
-  const [f, setF] = useState({ subject: 'general', title: '', weekday: 0, start: '08:00', end: '09:00', location: '' });
-  const add = async () => {
-    if (busy) return; setBusy(true);
-    try { await api('POST', '/study/classes', { subject: f.subject, title: f.title, weekday: f.weekday, startMin: toMin(f.start), endMin: toMin(f.end), location: f.location }); setOpen(false); setF({ subject: 'general', title: '', weekday: 0, start: '08:00', end: '09:00', location: '' }); await q.load(); } catch (e) { fail(e); } finally { setBusy(false); }
+  const [open, setOpen] = useState(false), [editId, setEditId] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const [f, setF] = useState(blankClass());
+  const [fullWeek, setFullWeek] = useState(false);
+  const [exam, setExam] = useState<ReturnType<typeof blankExam> | null>(null), [examBusy, setExamBusy] = useState(false);
+
+  const openNew = () => { setEditId(null); setF(blankClass()); setOpen(true); };
+  const openEdit = (c: Klass) => {
+    const days = [false, false, false, false, false, false, false]; days[c.weekday] = true;
+    setEditId(c.id); setF({ subject: c.subject, title: c.title, days, start: hhmm(c.start_min), end: hhmm(c.end_min), location: c.location, modality: c.modality, teacher: c.teacher, startDate: ymd(c.start_date), endDate: ymd(c.end_date) });
+    setOpen(true);
   };
+  const badRange = toMin(f.end) <= toMin(f.start) || (!!f.startDate && !!f.endDate && f.endDate < f.startDate);
+  const chosenDays = f.days.map((on, i) => (on ? i : -1)).filter((i) => i >= 0);
+  // Warn (never block) if the chosen slot clashes with an existing class on the same day and overlapping cycle.
+  const overlapDays = !q.data ? [] : chosenDays.filter((wd) => q.data!.classes.some((c) =>
+    c.id !== editId && c.weekday === wd && c.start_min < toMin(f.end) && c.end_min > toMin(f.start)
+    && (!c.start_date || !f.endDate || ymd(c.start_date) <= f.endDate) && (!c.end_date || !f.startDate || ymd(c.end_date) >= f.startDate)));
+
+  const payload = () => ({ subject: f.subject, title: f.title, startMin: toMin(f.start), endMin: toMin(f.end), location: f.location, modality: f.modality, teacher: f.teacher, startDate: f.startDate || null, endDate: f.endDate || null });
+  const save = async () => {
+    if (busy || badRange || (!editId && !chosenDays.length)) return; setBusy(true);
+    try {
+      if (editId) await api('PATCH', `/study/classes/${editId}`, { ...payload(), weekday: chosenDays[0] ?? f.days.findIndex(Boolean) });
+      else for (const wd of chosenDays) await api('POST', '/study/classes', { ...payload(), weekday: wd });
+      setOpen(false); await q.load();
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  const duplicate = async (c: Klass) => { try { await api('POST', '/study/classes', { subject: c.subject, title: c.title, weekday: c.weekday, startMin: c.start_min, endMin: c.end_min, location: c.location, modality: c.modality, teacher: c.teacher, startDate: ymd(c.start_date) || null, endDate: ymd(c.end_date) || null }); await q.load(); } catch (e) { fail(e); } };
   const del = async (id: string) => { try { await api('DELETE', `/study/classes/${id}`); await q.load(); } catch (e) { fail(e); } };
   const toggleReminders = async (on: boolean) => { try { await api('PUT', '/me/push/prefs', { study: on, ...(on ? { enabled: true } : {}) }); await prefs.load(); } catch (e) { fail(e); } };
+
+  const saveExam = async () => {
+    if (!exam || examBusy || !exam.title.trim()) return; setExamBusy(true);
+    const body = { title: exam.title, subject: exam.subject, classId: exam.classId || null, at: new Date(`${exam.date}T${exam.time}`).toISOString(), location: exam.location, note: exam.note, remind: exam.remind, offsets: exam.offsets };
+    try { await api(exam.id ? 'PATCH' : 'POST', exam.id ? `/study/exams/${exam.id}` : '/study/exams', body); setExam(null); await q.load(); } catch (e) { fail(e); } finally { setExamBusy(false); }
+  };
+  const editExam = (e: Exam) => { const d = new Date(e.at); setExam({ id: e.id, classId: e.class_id ?? '', title: e.title, subject: e.subject, date: ymd(e.at), time: hhmm(d.getHours() * 60 + d.getMinutes()), location: e.location, note: e.note, remind: e.remind, offsets: e.offsets }); };
+  const delExam = async (id: string) => { try { await api('DELETE', `/study/exams/${id}`); await q.load(); } catch (e) { fail(e); } };
+
+  const CYCLE: Record<string, Key> = { expired: 'cycle_expired', upcoming: 'cycle_upcoming', active: 'cycle_active' };
   return <div className="pad stack" style={{ gap: '1rem' }}>
     {prefs.data && <label className="row" style={{ gap: '.5rem', alignItems: 'center' }}><BellRing size={16} /><span className="grow small">{t('study_reminders')}</span><input type="checkbox" checked={prefs.data.prefs.enabled && prefs.data.prefs.study} onChange={(e) => toggleReminders(e.target.checked)} /></label>}
     <p className="note small">{t('reminders_help')}</p>
-    <button className="btn main" onClick={() => setOpen(true)}><Plus size={16} /> {t('class_new')}</button>
-    <Load q={q}>{(d) => <>
-      {d.classes.length ? DAYS.map((dk, wd) => { const day = d.classes.filter((c) => c.weekday === wd); return day.length ? <section key={wd} className="stack" style={{ gap: '.3rem' }}><h3 className="small mute">{t(dk)}</h3><ul className="items" style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '.3rem' }}>{day.map((c) => <li key={c.id} className="row" style={{ gap: '.5rem' }}><span className="grow"><strong>{c.title || t(('t_' + c.subject) as Key)}</strong><br /><span className="small mute">{hhmm(c.start_min)}–{hhmm(c.end_min)}{c.location ? ` · ${c.location}` : ''} · {t(('t_' + c.subject) as Key)}</span></span><button className="icon bad" aria-label={t('delete')} onClick={() => del(c.id)}><Trash2 size={16} /></button></li>)}</ul></section> : null; }) : <Empty><CalendarDays size={32} />{t('no_classes')}</Empty>}
-      {d.upcoming.length > 0 && <section className="stack" style={{ gap: '.4rem', marginTop: '.6rem' }}><h3 className="small mute">{t('upcoming')}</h3><ul className="items" style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '.3rem' }}>{d.upcoming.map((u) => <li key={u.id} className="row"><span className="grow small"><strong>{u.title}</strong> · {u.kind === 'exam' ? t('kind_exam') : t(('t_' + u.subject) as Key)}{u.remind ? ' 🔔' : ''}</span><span className="small mute">{new Date(u.due_at!).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}</span></li>)}</ul></section>}
-    </>}</Load>
-    {open && <Dialog title={t('class_new')} onClose={() => setOpen(false)}><div className="stack" style={{ gap: '.6rem' }}>
+    <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+      <button className="btn main" onClick={openNew}><Plus size={16} /> {t('class_new')}</button>
+      <button className="btn" onClick={() => setExam(blankExam())}><GraduationCap size={16} /> {t('exam_new')}</button>
+      <button className="btn slim" aria-pressed={fullWeek} onClick={() => setFullWeek((v) => !v)}>{t(fullWeek ? 'week_mon_sun' : 'week_mon_fri')}</button>
+    </div>
+    <Load q={q}>{(d) => {
+      const days = fullWeek ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4];
+      const examWeekdays = new Set(d.exams.map((e) => jsToWeekday(e.at)));
+      return <>
+        {d.examsSoon.length > 0 && <div className="note" role="status" style={{ borderInlineStart: '3px solid var(--warn, #c9821f)', paddingInlineStart: '.6rem' }}>
+          <strong className="small"><AlertTriangle size={14} /> {t('exams_soon')}</strong>
+          <ul className="small mute" style={{ margin: '.2rem 0 0', paddingInlineStart: '1.1rem' }}>{d.examsSoon.map((e) => <li key={e.id}>{e.title} · {new Date(e.at).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}</li>)}</ul>
+        </div>}
+        {d.classes.length ? <div className="sched-grid" style={{ display: 'grid', gridTemplateColumns: `repeat(${days.length}, minmax(140px, 1fr))`, gap: '.5rem', overflowX: 'auto' }}>
+          {days.map((wd) => <section key={wd} className="stack" style={{ gap: '.35rem', minWidth: 0 }}>
+            <h3 className="small mute" style={{ display: 'flex', alignItems: 'center', gap: '.3rem' }}>{t(DAYS[wd])}{examWeekdays.has(wd) && <GraduationCap size={13} aria-label={t('has_exam')} />}</h3>
+            {d.classes.filter((c) => c.weekday === wd).sort((a, b) => a.start_min - b.start_min).map((c) => {
+              const st = cycleState(c);
+              return <div key={c.id} className="card" style={{ borderInlineStart: `4px solid ${topicColor(c.subject)}`, padding: '.45rem .55rem', opacity: st === 'expired' ? 0.6 : 1 }}>
+                <strong className="small" style={{ display: 'block' }}>{c.title || t(('t_' + c.subject) as Key)}</strong>
+                <span className="small mute" style={{ display: 'block' }}>{hhmm(c.start_min)}–{hhmm(c.end_min)}</span>
+                <span className="small mute" style={{ display: 'flex', alignItems: 'center', gap: '.25rem', flexWrap: 'wrap' }}>
+                  {c.modality === 'virtual' ? <Video size={12} /> : <MapPin size={12} />}{c.location || t(c.modality === 'virtual' ? 'mod_virtual' : 'mod_presential')}
+                </span>
+                {c.teacher && <span className="small mute" style={{ display: 'block' }}>{c.teacher}</span>}
+                {st !== 'active' && <span className="chip small" style={{ fontSize: '.7rem' }}>{t(CYCLE[st])}</span>}
+                <div className="row" style={{ gap: '.15rem', marginTop: '.3rem' }}>
+                  <button className="icon" aria-label={t('edit')} onClick={() => openEdit(c)}><Pencil size={14} /></button>
+                  <button className="icon" aria-label={t('duplicate')} onClick={() => duplicate(c)}><Copy size={14} /></button>
+                  <button className="icon" aria-label={t('exam_mark')} onClick={() => setExam(blankExam(c.id, c.subject, c.location))}><GraduationCap size={14} /></button>
+                  <button className="icon bad" aria-label={t('delete')} onClick={() => del(c.id)}><Trash2 size={14} /></button>
+                </div>
+              </div>;
+            })}
+          </section>)}
+        </div> : <Empty><CalendarDays size={32} />{t('no_classes')}</Empty>}
+
+        {d.exams.length > 0 && <section className="stack" style={{ gap: '.4rem', marginTop: '.6rem' }}><h3 className="small mute"><CalendarClock size={14} /> {t('exams_upcoming')}</h3>
+          <ul className="items" style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '.3rem' }}>{d.exams.map((e) => <li key={e.id} className="row" style={{ gap: '.5rem' }}>
+            <span className="grow small"><strong>{e.title}</strong>{e.remind ? ' 🔔' : ''}<br /><span className="mute">{new Date(e.at).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}{e.location ? ` · ${e.location}` : ''}</span></span>
+            <button className="icon" aria-label={t('edit')} onClick={() => editExam(e)}><Pencil size={15} /></button>
+            <button className="icon bad" aria-label={t('delete')} onClick={() => delExam(e.id)}><Trash2 size={15} /></button>
+          </li>)}</ul></section>}
+        {d.upcoming.length > 0 && <section className="stack" style={{ gap: '.4rem' }}><h3 className="small mute">{t('upcoming')}</h3><ul className="items" style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '.3rem' }}>{d.upcoming.map((u) => <li key={u.id} className="row"><span className="grow small"><strong>{u.title}</strong> · {u.kind === 'exam' ? t('kind_exam') : t(('t_' + u.subject) as Key)}{u.remind ? ' 🔔' : ''}</span><span className="small mute">{new Date(u.due_at!).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}</span></li>)}</ul></section>}
+      </>;
+    }}</Load>
+
+    {open && <Dialog title={t(editId ? 'class_edit' : 'class_new')} onClose={() => setOpen(false)}><div className="stack" style={{ gap: '.6rem' }}>
       <input autoFocus value={f.title} maxLength={120} placeholder={t('class_title_ph')} aria-label={t('class_title_ph')} onChange={(e) => setF({ ...f, title: e.target.value })} />
       <div className="row wrap" style={{ gap: '.5rem' }}>
-        <label className="small mute">{t('weekday')}<br /><select value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })}>{DAYS.map((dk, i) => <option key={i} value={i}>{t(dk)}</option>)}</select></label>
         <label className="small mute">{t('subject')}<br /><select value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })}>{TOPICS.map((x) => <option key={x} value={x}>{t(('t_' + x) as Key)}</option>)}</select></label>
+        <label className="small mute">{t('modality')}<br /><select value={f.modality} onChange={(e) => setF({ ...f, modality: e.target.value as 'virtual' | 'presential' })}><option value="presential">{t('mod_presential')}</option><option value="virtual">{t('mod_virtual')}</option></select></label>
       </div>
+      <label className="small mute">{t('weekdays')}<br />
+        <div className="row" style={{ gap: '.25rem', flexWrap: 'wrap', marginTop: '.2rem' }}>{DAYS.map((dk, i) => <button key={i} type="button" className="btn slim" aria-pressed={f.days[i]} disabled={!!editId && f.days[i] === false && f.days.some(Boolean)} onClick={() => setF({ ...f, days: editId ? f.days.map((_, j) => j === i) : f.days.map((on, j) => (j === i ? !on : on)) })}>{t(dk).slice(0, 3)}</button>)}</div>
+      </label>
       <div className="row wrap" style={{ gap: '.5rem' }}>
         <label className="small mute">{t('from_time')}<br /><input type="time" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
         <label className="small mute">{t('to_time')}<br /><input type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></label>
       </div>
-      <input value={f.location} maxLength={120} placeholder={t('location')} aria-label={t('location')} onChange={(e) => setF({ ...f, location: e.target.value })} />
-      <div className="row end"><button className="btn" onClick={() => setOpen(false)}>{t('cancel')}</button><button className="btn main" disabled={busy || toMin(f.end) <= toMin(f.start)} aria-busy={busy} onClick={add}>{t('save_changes')}</button></div>
+      <div className="row wrap" style={{ gap: '.5rem' }}>
+        <label className="small mute">{t('cycle_start')}<br /><input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
+        <label className="small mute">{t('cycle_end')}<br /><input type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></label>
+      </div>
+      <input value={f.location} maxLength={120} placeholder={t('room_ph')} aria-label={t('room_ph')} onChange={(e) => setF({ ...f, location: e.target.value })} />
+      <input value={f.teacher} maxLength={120} placeholder={t('teacher_ph')} aria-label={t('teacher_ph')} onChange={(e) => setF({ ...f, teacher: e.target.value })} />
+      {badRange && <p className="note small bad">{t('bad_range')}</p>}
+      {overlapDays.length > 0 && <p className="note small" style={{ color: 'var(--warn, #c9821f)' }}><AlertTriangle size={13} /> {t('overlap_warn')}</p>}
+      <div className="row end"><button className="btn" onClick={() => setOpen(false)}>{t('cancel')}</button><button className="btn main" disabled={busy || badRange || (!editId && !chosenDays.length)} aria-busy={busy} onClick={save}>{t('save_changes')}</button></div>
+    </div></Dialog>}
+
+    {exam && <Dialog title={t(exam.id ? 'exam_edit' : 'exam_new')} onClose={() => setExam(null)}><div className="stack" style={{ gap: '.6rem' }}>
+      <input autoFocus value={exam.title} maxLength={200} placeholder={t('exam_title_ph')} aria-label={t('exam_title_ph')} onChange={(e) => setExam({ ...exam, title: e.target.value })} />
+      <div className="row wrap" style={{ gap: '.5rem' }}>
+        <label className="small mute">{t('date')}<br /><input type="date" value={exam.date} onChange={(e) => setExam({ ...exam, date: e.target.value })} /></label>
+        <label className="small mute">{t('time')}<br /><input type="time" value={exam.time} onChange={(e) => setExam({ ...exam, time: e.target.value })} /></label>
+        <label className="small mute">{t('subject')}<br /><select value={exam.subject} onChange={(e) => setExam({ ...exam, subject: e.target.value })}>{TOPICS.map((x) => <option key={x} value={x}>{t(('t_' + x) as Key)}</option>)}</select></label>
+      </div>
+      <label className="small mute">{t('exam_class')}<br /><select value={exam.classId} onChange={(e) => setExam({ ...exam, classId: e.target.value })}><option value="">{t('exam_no_class')}</option>{(q.data?.classes ?? []).map((c) => <option key={c.id} value={c.id}>{c.title || t(('t_' + c.subject) as Key)}</option>)}</select></label>
+      <input value={exam.location} maxLength={120} placeholder={t('room_ph')} aria-label={t('room_ph')} onChange={(e) => setExam({ ...exam, location: e.target.value })} />
+      <input value={exam.note} maxLength={500} placeholder={t('exam_note_ph')} aria-label={t('exam_note_ph')} onChange={(e) => setExam({ ...exam, note: e.target.value })} />
+      <label className="row" style={{ gap: '.5rem', alignItems: 'center' }}><BellRing size={15} /><span className="grow small">{t('exam_remind')}</span><input type="checkbox" checked={exam.remind} onChange={(e) => setExam({ ...exam, remind: e.target.checked })} /></label>
+      <fieldset className="stack" style={{ gap: '.25rem', border: 0, padding: 0, opacity: exam.remind ? 1 : 0.5 }}><legend className="small mute">{t('remind_before')}</legend>
+        <div className="row" style={{ gap: '.4rem', flexWrap: 'wrap' }}>{OFFSETS.map(([v, l]) => <label key={v} className="row slim" style={{ gap: '.25rem', alignItems: 'center' }}><input type="checkbox" disabled={!exam.remind} checked={exam.offsets.includes(v)} onChange={(e) => setExam({ ...exam, offsets: e.target.checked ? [...exam.offsets, v] : exam.offsets.filter((o) => o !== v) })} />{t(l)}</label>)}</div>
+      </fieldset>
+      <div className="row end"><button className="btn" onClick={() => setExam(null)}>{t('cancel')}</button><button className="btn main" disabled={examBusy || !exam.title.trim()} aria-busy={examBusy} onClick={saveExam}>{t('save_changes')}</button></div>
     </div></Dialog>}
   </div>;
 }

@@ -7,6 +7,15 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-26T05:58:00Z',
+    title: ['Horario con ciclos y exámenes', 'Schedule with cycles and exams', 'Emploi du temps avec cycles et examens'],
+    items: [
+      ['El Horario ahora soporta ciclos: cada clase lleva modalidad (virtual/presencial), aula, docente y rango de vigencia (inicio y fin de ciclo), con varios días a la vez y aviso si una franja se solapa.', 'The Schedule now supports cycles: each class carries a modality (online/in person), room, teacher and a validity range (cycle start and end), with several days at once and a warning if a slot overlaps.', 'L’emploi du temps gère désormais les cycles : chaque cours a une modalité (en ligne/présentiel), une salle, un enseignant et une période de validité (début et fin de cycle), avec plusieurs jours à la fois et une alerte en cas de chevauchement.'],
+      ['Cuadrícula semanal (L–V o L–D) con color por materia, estado de vigencia (activa, próxima o vencida) y acciones rápidas por bloque: editar, duplicar, eliminar o marcar examen.', 'Weekly grid (Mon–Fri or Mon–Sun) with a colour per subject, validity state (active, upcoming or ended) and quick actions per block: edit, duplicate, delete or mark an exam.', 'Grille hebdomadaire (Lun–Ven ou Lun–Dim) avec une couleur par matière, l’état de validité (actif, à venir ou terminé) et des actions rapides par bloc : modifier, dupliquer, supprimer ou marquer un examen.'],
+      ['Registra fechas de examen ligadas a una clase y recibe recordatorios anticipados (7 días, 3 días y 24 h antes) por notificación, además de un aviso visible cuando falten pocos días.', 'Record exam dates tied to a class and get early reminders (7 days, 3 days and 24h before) by notification, plus a visible alert when the exam is only days away.', 'Enregistre les dates d’examen liées à un cours et reçois des rappels anticipés (7 jours, 3 jours et 24 h avant) par notification, plus une alerte visible quand l’examen approche.'],
+    ],
+  },
+  {
     at: '2026-12-26T05:31:00Z',
     title: ['Humanizador de textos', 'Text humanizer', 'Humaniseur de textes'],
     items: [

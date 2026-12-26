@@ -171,3 +171,67 @@ describe('study schedule', () => {
     await q('DELETE FROM study_tasks WHERE user_id=$1', [a.id]);
   });
 });
+
+describe('class cycles, exams and early reminders', () => {
+  it('validates time and date ranges and warns about overlaps', async () => {
+    const a = await person();
+    // hora_fin > hora_inicio
+    expect((await a.call('POST', '/study/classes', { weekday: 1, startMin: 480, endMin: 480 })).status).toBe(422);
+    // fecha_fin >= fecha_inicio
+    expect((await a.call('POST', '/study/classes', { weekday: 1, startMin: 480, endMin: 540, startDate: '2027-03-01', endDate: '2027-01-01' })).status).toBe(422);
+
+    const c = await a.ok('POST', '/study/classes', { subject: 'math', title: 'Cálculo', weekday: 1, startMin: 480, endMin: 540, modality: 'virtual', teacher: 'Dra. Ruiz', startDate: '2027-02-01', endDate: '2027-06-30' });
+    expect(c.modality).toBe('virtual');
+    expect(c.teacher).toBe('Dra. Ruiz');
+    expect(c.start_date).toContain('2027-02-01');
+
+    // same weekday, overlapping slot and cycle → warned (not blocked)
+    const over = await a.ok('POST', '/study/classes/check', { weekday: 1, startMin: 500, endMin: 560, excludeId: c.id ? undefined : undefined });
+    expect(over.overlaps.some((x: any) => x.id === c.id)).toBe(true);
+    // a non-overlapping slot and a different day do not warn
+    expect((await a.ok('POST', '/study/classes/check', { weekday: 1, startMin: 600, endMin: 660 })).overlaps.length).toBe(0);
+    expect((await a.ok('POST', '/study/classes/check', { weekday: 2, startMin: 500, endMin: 560 })).overlaps.length).toBe(0);
+    await a.ok('DELETE', `/study/classes/${c.id}`);
+  });
+
+  it('creates exams linked to a class and surfaces them in the schedule view', async () => {
+    const a = await person();
+    const c = await a.ok('POST', '/study/classes', { subject: 'science', title: 'Biología', weekday: 3, startMin: 600, endMin: 660 });
+    const at = new Date(Date.now() + 2 * 24 * 3600_000).toISOString();
+    const e = await a.ok('POST', '/study/exams', { title: 'Examen parcial', subject: 'science', classId: c.id, at, location: 'Lab 2', offsets: [10080, 1440] });
+    expect(e.class_id).toBe(c.id);
+    expect(e.offsets).toEqual([10080, 1440]);
+
+    const view = await a.ok('GET', '/study/schedule');
+    expect(view.exams.some((x: any) => x.id === e.id)).toBe(true);
+    expect(view.examsSoon.some((x: any) => x.id === e.id)).toBe(true); // within 3 days
+
+    // an exam cannot link to someone else's class
+    const b = await person();
+    const bc = await b.ok('POST', '/study/classes', { weekday: 0, startMin: 480, endMin: 540 });
+    const be = await a.ok('POST', '/study/exams', { title: 'Ajeno', at, classId: bc.id });
+    expect(be.class_id).toBeNull();
+    expect((await b.call('DELETE', `/study/exams/${e.id}`)).status).toBe(404); // scoped to owner
+    await a.ok('DELETE', `/study/exams/${e.id}`);
+    expect((await a.ok('GET', '/study/exams')).some((x: any) => x.id === e.id)).toBe(false);
+  });
+
+  it('delivers the most urgent reached lead time once and leaves far exams alone', async () => {
+    const a = await person();
+    // exam in 2h: the 7d, 3d and 24h lead times have all been reached
+    const soon = await a.ok('POST', '/study/exams', { title: 'Oral', at: new Date(Date.now() + 2 * 3600_000).toISOString(), remind: true });
+    const far = await a.ok('POST', '/study/exams', { title: 'Lejano', at: new Date(Date.now() + 30 * 24 * 3600_000).toISOString(), remind: true });
+    await enqueue('exam.reminders', {});
+    await drainJobs({ batch: 50 });
+    const reached = (await one<{ reminded: number[] }>('SELECT reminded FROM exams WHERE id=$1', [soon.id]))!.reminded;
+    expect(reached).toContain(1440); // every reached lead time is marked, so none re-fires
+    expect(reached).toContain(10080);
+    expect((await one<{ reminded: number[] }>('SELECT reminded FROM exams WHERE id=$1', [far.id]))!.reminded).toEqual([]);
+
+    // a second scan finds nothing new to mark
+    await enqueue('exam.reminders', {});
+    await drainJobs({ batch: 50 });
+    expect((await one<{ reminded: number[] }>('SELECT reminded FROM exams WHERE id=$1', [soon.id]))!.reminded.sort()).toEqual([...reached].sort());
+    await q('DELETE FROM exams WHERE user_id=$1', [a.id]);
+  });
+});

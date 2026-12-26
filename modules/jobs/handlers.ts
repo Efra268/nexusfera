@@ -2,7 +2,7 @@ import { one, q } from '@nexusfera/database/client';
 import { enqueue, onJob } from '@nexusfera/core/jobs/queue';
 import { badges, notify } from '../social-network/notifications';
 import { getPrefs, pushToUser, summaryFor } from '../notifications/push';
-import { pendingReminders, markReminded } from '../education/productivity';
+import { pendingReminders, markReminded, pendingExamReminders, markExamReminded } from '../education/productivity';
 import { transcribeMedia } from '../multimedia/media';
 import { ageOn } from '../auth/auth';
 import { getPost, listComments, addAiComment } from '../social-network/posts';
@@ -128,8 +128,46 @@ onJob('study.reminders', async () => {
   await enqueue('study.reminders', {}, { runAt: Date.now() + 10 * 60_000, dedupe: 'study.reminders' });
 });
 
+/**
+ * Exam reminders: send a Web Push ahead of each exam at its configured lead times (7 days, 3 days and
+ * 24h by default, plus any the student set). Per exam we fire ONE push for the most urgent lead time
+ * whose moment has arrived but was not yet sent, and mark every reached lead time delivered — so a
+ * freshly added exam does not re-announce lead times that are already in the past, and each distinct
+ * lead time fires at most once. The body carries only the student's OWN exam title. Re-arms every 10 min.
+ */
+const EXAM_LEAD: Record<string, (o: number) => string> = {
+  es: (o) => o >= 10080 ? 'en 7 días' : o >= 4320 ? 'en 3 días' : o >= 1440 ? 'mañana' : 'pronto',
+  en: (o) => o >= 10080 ? 'in 7 days' : o >= 4320 ? 'in 3 days' : o >= 1440 ? 'tomorrow' : 'soon',
+  fr: (o) => o >= 10080 ? 'dans 7 jours' : o >= 4320 ? 'dans 3 jours' : o >= 1440 ? 'demain' : 'bientôt',
+  pt: (o) => o >= 10080 ? 'em 7 dias' : o >= 4320 ? 'em 3 dias' : o >= 1440 ? 'amanhã' : 'em breve',
+  it: (o) => o >= 10080 ? 'tra 7 giorni' : o >= 4320 ? 'tra 3 giorni' : o >= 1440 ? 'domani' : 'presto',
+  de: (o) => o >= 10080 ? 'in 7 Tagen' : o >= 4320 ? 'in 3 Tagen' : o >= 1440 ? 'morgen' : 'bald',
+  ru: (o) => o >= 10080 ? 'через 7 дней' : o >= 4320 ? 'через 3 дня' : o >= 1440 ? 'завтра' : 'скоро',
+  ar: (o) => o >= 10080 ? 'خلال 7 أيام' : o >= 4320 ? 'خلال 3 أيام' : o >= 1440 ? 'غدًا' : 'قريبًا',
+};
+const EXAM_TITLE: Record<string, string> = {
+  es: 'Examen', en: 'Exam', fr: 'Examen', pt: 'Exame', it: 'Esame', de: 'Prüfung', ru: 'Экзамен', ar: 'امتحان',
+};
+onJob('exam.reminders', async () => {
+  const now = Date.now();
+  for (const e of await pendingExamReminders()) {
+    const at = new Date(e.at).getTime();
+    const reached = e.offsets.filter((o) => o > 0 && !e.reminded.includes(o) && now >= at - o * 60_000);
+    if (!reached.length) continue;
+    const soonest = Math.min(...reached); // most urgent lead time drives the single push
+    const prefs = await getPrefs(e.user_id);
+    if (prefs.enabled && prefs.study) {
+      const lead = EXAM_LEAD[e.locale] ?? EXAM_LEAD.en, tl = EXAM_TITLE[e.locale] ?? EXAM_TITLE.en;
+      await pushToUser(e.user_id, { title: tl, body: `${e.title} · ${lead(soonest)}`, url: '/study' });
+    }
+    await markExamReminded(e.id, reached); // mark every reached lead time, sent or skipped by prefs
+  }
+  await enqueue('exam.reminders', {}, { runAt: Date.now() + 10 * 60_000, dedupe: 'exam.reminders' });
+});
+
 /** Make sure the recurring jobs exist. Called from the cron endpoint; dedupe keeps it to one each. */
 export async function seedRecurringJobs(): Promise<void> {
   await enqueue('stories.cleanup', {}, { dedupe: 'stories.cleanup' });
   await enqueue('study.reminders', {}, { dedupe: 'study.reminders' });
+  await enqueue('exam.reminders', {}, { dedupe: 'exam.reminders' });
 }
