@@ -7,6 +7,13 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-26T19:12:00Z',
+    title: ['Primeros pasos para quien llega', 'First steps for newcomers', 'Premiers pas pour les nouveaux'],
+    items: [
+      ['Al entrar por primera vez verás en Inicio una tarjeta de “Primeros pasos” que te lleva directo a lo bueno: preguntarle a Nexus, armar tu horario, aprender con la IA y descubrir gente y temas. Se cierra cuando quieras y no vuelve a aparecer.', 'On your first visit, Home shows a “First steps” card that takes you straight to the good parts: ask Nexus, build your schedule, learn with AI, and discover people and topics. Close it whenever you like and it won’t come back.', 'À ta première visite, l’accueil affiche une carte « Premiers pas » qui te mène droit à l’essentiel : demander à Nexus, créer ton emploi du temps, apprendre avec l’IA et découvrir des gens et des thèmes. Ferme-la quand tu veux, elle ne revient pas.'],
+    ],
+  },
+  {
     at: '2026-12-26T17:38:00Z',
     title: ['Buscador, exportación y avisos en tu espacio', 'Search, export and warnings in your space', 'Recherche, export et alertes dans ton espace'],
     items: [

@@ -34,6 +34,23 @@ function UpdateBanner() {
     <button className="icon" aria-label={t('close')} onClick={seen}><X size={18} /></button>
   </div>;
 }
+/** A dismissible "first steps" card for new people, pointing them to the things that make the app click:
+ *  ask the AI, build a schedule, learn, and find people. Hidden for good once dismissed (localStorage). */
+function FirstSteps() {
+  const { t } = useApp();
+  const [show, setShow] = useState(false);
+  useEffect(() => { try { setShow(!localStorage.getItem('nx-onboarded')); } catch { /* private mode */ } }, []);
+  if (!show) return null;
+  const done = () => { try { localStorage.setItem('nx-onboarded', '1'); } catch { /* private mode */ } setShow(false); };
+  const steps: [string, Key][] = [['/nexus', 'onb_nexus'], ['/study', 'onb_study'], ['/learn', 'onb_learn'], ['/search', 'onb_discover']];
+  return <div className="newsbar" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '.5rem' }}>
+    <div className="row" style={{ alignItems: 'center', gap: '.4rem' }}>
+      <Sparkles size={18} aria-hidden /><strong className="grow">{t('onb_title')}</strong>
+      <button className="icon" aria-label={t('close')} onClick={done}><X size={18} /></button>
+    </div>
+    <div className="row wrap" style={{ gap: '.4rem' }}>{steps.map(([href, k]) => <Link key={href} href={href} className="chip" onClick={done}>{t(k)}</Link>)}</div>
+  </div>;
+}
 export function Home() {
   const { t, fail } = useApp();
   const [mode, setMode] = useState('for-you'), [topic, setTopic] = useState(''), [focus, setFocus] = useState('all'), [tune, setTune] = useState(false), [more, setMore] = useState(false);
@@ -45,6 +62,7 @@ export function Home() {
   return <>
     <div className="top"><h1>{t('home')}</h1><button className="icon" aria-label={t('tune')} title={t('tune')} onClick={() => setTune(true)}><SlidersHorizontal size={21} /></button></div>
     <UpdateBanner />
+    <FirstSteps />
     <StoryBar />
     <Composer topic={mode === 'latest' ? topic : ''} onPost={(p) => set((x) => [p, ...x])} />
     <div className="tabs" role="tablist">{MODES.map(([m, k]) => <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); localStorage.setItem('nx-feed', m); }}>{t(k)}</button>)}</div>

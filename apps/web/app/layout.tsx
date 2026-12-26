@@ -17,8 +17,8 @@ export const metadata: Metadata = {
   manifest: '/manifest.webmanifest',
   alternates: { canonical: '/' },
   appleWebApp: { capable: true, title: 'NEXUSFERA', statusBarStyle: 'black-translucent' },
-  openGraph: { type: 'website', siteName: 'NEXUSFERA', title: 'NEXUSFERA · Conecta. Aprende. Crea. Descubre.', description: DESC, url: SITE, locale: 'es_ES', images: [{ url: '/brand/icon-512.png', width: 512, height: 512, alt: 'NEXUSFERA' }] },
-  twitter: { card: 'summary', title: 'NEXUSFERA · Conecta. Aprende. Crea. Descubre.', description: DESC, images: ['/brand/icon-512.png'] },
+  openGraph: { type: 'website', siteName: 'NEXUSFERA', title: 'NEXUSFERA · Conecta. Aprende. Crea. Descubre.', description: DESC, url: SITE, locale: 'es_ES', images: [{ url: '/brand/og.png', width: 1200, height: 630, alt: 'NEXUSFERA' }] },
+  twitter: { card: 'summary_large_image', title: 'NEXUSFERA · Conecta. Aprende. Crea. Descubre.', description: DESC, images: ['/brand/og.png'] },
 };
 export const viewport: Viewport = { viewportFit: 'cover', themeColor: [{ media: '(prefers-color-scheme: dark)', color: '#130c28' }, { media: '(prefers-color-scheme: light)', color: '#ffffff' }] };
 export default async function Root({ children }: { children: ReactNode }) {
