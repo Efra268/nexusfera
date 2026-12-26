@@ -20,6 +20,8 @@ export type Post = {
   media: { id: string; kind: 'image' | 'video' | 'audio'; transcript?: string | null }[];
   poll: { id: string; label: string; votes: number }[] | null; my_vote: string | null;
   reactions: Record<string, number>; my_reaction: string | null; comments: number; reposts: number; reposted: boolean; saved: boolean; views: number;
+  /** Only for questions: the verified answer, if any, and whether this viewer may verify one. */
+  question: { solution_id: string | null; can_solve: boolean } | null;
   repost: Post | null; reason?: { code: string; topic?: string };
 };
 /** Who may see post `p` ($1 = viewer). Every query that returns posts must include it. */
@@ -51,7 +53,10 @@ export async function hydrate(viewer: string, ids: string[], nested = false): Pr
       (SELECT count(*)::int FROM posts x WHERE x.repost_of=p.id) AS reposts,
       (SELECT count(*)::int FROM post_views pv WHERE pv.post_id=p.id) AS views,
       EXISTS (SELECT 1 FROM posts x WHERE x.repost_of=p.id AND x.author_id=$1 AND x.body='') AS reposted,
-      EXISTS (SELECT 1 FROM bookmarks b WHERE b.post_id=p.id AND b.user_id=$1) AS saved
+      EXISTS (SELECT 1 FROM bookmarks b WHERE b.post_id=p.id AND b.user_id=$1) AS saved,
+      CASE WHEN p.kind='question' THEN json_build_object(
+        'solution_id',(SELECT s.id FROM comments s WHERE s.id=p.solution_id AND s.hidden_at IS NULL),
+        'can_solve',p.author_id=$1 OR EXISTS (SELECT 1 FROM community_members cm WHERE cm.community_id=p.community_id AND cm.user_id=$1 AND cm.role IN ('owner','moderator'))) END AS question
      FROM posts p JOIN profiles a ON a.user_id=p.author_id WHERE p.id=ANY($2::uuid[]) AND ${VISIBLE}`, [viewer, ids]);
   const inner = nested ? [] : await hydrate(viewer, rows.map((r) => r.repost_of).filter(Boolean), true);
   const originals = new Map(inner.map((p) => [p.id, p]));
@@ -60,7 +65,7 @@ export async function hydrate(viewer: string, ids: string[], nested = false): Pr
   return ids.map((id) => by.get(id)!).filter((p) => p && (p.body || p.media.length || p.poll || p.repost));
 }
 export async function mustSee(viewer: string, id: string) {
-  const p = await one(`SELECT p.id,p.author_id,p.body,p.repost_of,p.community_id FROM posts p WHERE p.id=$2 AND ${VISIBLE}`, [viewer, id]);
+  const p = await one(`SELECT p.id,p.author_id,p.body,p.repost_of,p.community_id,p.kind FROM posts p WHERE p.id=$2 AND ${VISIBLE}`, [viewer, id]);
   if (!p) throw new AppError(404, 'not_found');
   return p;
 }
@@ -79,8 +84,9 @@ async function mentions(me: Me, text: string, target: string) {
   const handles = [...new Set([...text.matchAll(/(?<![\w@])@([a-z0-9_]{3,24})/gi)].map((m) => m[1].toLowerCase()))].filter((h) => h !== NEXUSIA_HANDLE).slice(0, 10);
   for (const u of await q('SELECT user_id FROM profiles WHERE handle=ANY($1)', [handles])) await notify(u.user_id, me.id, 'mention', target);
 }
-export async function createPost(me: Me, i: { body: string; topic?: string; media: string[]; poll: string[]; communitySlug?: string; repostOf?: string; audience?: 'public' | 'close'; scheduledAt?: string }) {
+export async function createPost(me: Me, i: { body: string; topic?: string; media: string[]; poll: string[]; communitySlug?: string; repostOf?: string; audience?: 'public' | 'close'; scheduledAt?: string; kind?: 'post' | 'question' }) {
   await rateLimit(`post:${me.id}`, 40, 3600);
+  if (i.kind === 'question' && (!i.body.trim() || !i.communitySlug || i.repostOf || i.poll.length)) throw new AppError(400, 'bad_question');
   if (!i.body && !i.media.length && !i.repostOf) throw new AppError(400, 'empty_post');
   // Schedule for the future (a plain repost cannot be scheduled); otherwise publish now.
   const when = i.scheduledAt ? Date.parse(i.scheduledAt) : NaN;
@@ -105,8 +111,8 @@ export async function createPost(me: Me, i: { body: string; topic?: string; medi
   }
   const tags = [...new Set([...i.body.matchAll(/#([\p{L}\p{N}_]{2,40})/gu)].map((m) => m[1].toLowerCase()))].slice(0, 10);
   const id = await tx(async (t) => {
-    const [p] = await t('INSERT INTO posts(author_id,community_id,repost_of,body,lang,topic,tags,audience,scheduled_at,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,COALESCE($9,now())) RETURNING id',
-      [me.id, communityId, original?.id ?? null, i.body, detectLang(i.body), i.topic ?? detectTopic(i.body), tags, communityId ? 'public' : i.audience === 'close' ? 'close' : 'public', sched]);
+    const [p] = await t('INSERT INTO posts(author_id,community_id,repost_of,body,lang,topic,tags,audience,scheduled_at,created_at,kind) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,COALESCE($9,now()),$10) RETURNING id',
+      [me.id, communityId, original?.id ?? null, i.body, detectLang(i.body), i.topic ?? detectTopic(i.body), tags, communityId ? 'public' : i.audience === 'close' ? 'close' : 'public', sched, i.kind ?? 'post']);
     for (const [n, m] of i.media.entries()) {
       const ok = await t('INSERT INTO post_media(post_id,media_id,position) SELECT $1,id,$3 FROM media WHERE id=$2 AND owner_id=$4 AND received=parts RETURNING media_id', [p.id, m, n, me.id]);
       if (!ok.length) throw new AppError(400, 'bad_media');
@@ -138,11 +144,12 @@ export async function deletePost(me: Me, id: string) {
 }
 /** Edit the text of one's own post. Re-detects language and tags, re-checks the content, and marks the post as edited. */
 export async function editPost(me: Me, id: string, body: string) {
-  const p = await one<{ repost_of: string | null; media: number; poll: boolean }>(
-    `SELECT p.repost_of, (SELECT count(*)::int FROM post_media WHERE post_id=p.id) AS media, EXISTS (SELECT 1 FROM poll_options WHERE post_id=p.id) AS poll
+  const p = await one<{ repost_of: string | null; media: number; poll: boolean; kind: string }>(
+    `SELECT p.repost_of, p.kind, (SELECT count(*)::int FROM post_media WHERE post_id=p.id) AS media, EXISTS (SELECT 1 FROM poll_options WHERE post_id=p.id) AS poll
      FROM posts p WHERE p.id=$1 AND p.author_id=$2 AND p.hidden_at IS NULL`, [id, me.id]);
   if (!p) throw new AppError(404, 'not_found');
   if (p.repost_of && !body) throw new AppError(400, 'empty_post'); // a bare repost has no text to edit
+  if (p.kind === 'question' && !body.trim()) throw new AppError(400, 'bad_question');
   if (!body && !p.media && !p.poll) throw new AppError(400, 'empty_post');
   const tags = [...new Set([...body.matchAll(/#([\p{L}\p{N}_]{2,40})/gu)].map((m) => m[1].toLowerCase()))].slice(0, 10);
   await q('UPDATE posts SET body=$2,lang=$3,tags=$4,edited_at=now() WHERE id=$1', [id, body, detectLang(body), tags]);
@@ -174,14 +181,16 @@ export async function vote(me: Me, id: string, option: string) {
   await q('INSERT INTO poll_votes(post_id,user_id,option_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [id, me.id, option]).catch((e) => { throw e.code === '23503' ? new AppError(400, 'bad_option') : e; });
   return (await hydrate(me.id, [id]))[0];
 }
+/** Oldest first; under a question, the verified solution comes first and then the answers with most votes. */
 export async function listComments(viewer: string, postId: string) {
-  await mustSee(viewer, postId);
+  const p = await mustSee(viewer, postId);
+  const votes = '(SELECT count(*) FROM comment_likes l WHERE l.comment_id=c.id)';
   return q(`SELECT c.id,c.parent_id,c.body,c.sticker,c.media_id,c.created_at,c.edited_at IS NOT NULL AS edited,c.author_id=$1 AS mine,c.ai,p.handle,p.name,p.avatar_id,p.verified,
       (SELECT count(*)::int FROM comment_likes l WHERE l.comment_id=c.id) AS likes,
       EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id=c.id AND l.user_id=$1) AS liked
     FROM comments c JOIN profiles p ON p.user_id=c.author_id
     WHERE c.post_id=$2 AND c.hidden_at IS NULL AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=c.author_id) OR (b.blocker_id=c.author_id AND b.blocked_id=$1))
-    ORDER BY c.created_at LIMIT 500`, [viewer, postId]);
+    ORDER BY ${p.kind === 'question' ? `c.id=(SELECT solution_id FROM posts WHERE id=$2) IS TRUE DESC, c.parent_id IS NULL DESC, CASE WHEN c.parent_id IS NULL THEN ${votes} END DESC, ` : ''}c.created_at LIMIT 500`, [viewer, postId]);
 }
 export async function addComment(me: Me, postId: string, body: string, parentId?: string, sticker?: string, mediaId?: string) {
   await rateLimit(`comment:${me.id}`, 120, 3600);
@@ -195,7 +204,7 @@ export async function addComment(me: Me, postId: string, body: string, parentId?
   // Two visual levels: replying to a reply joins the same thread.
   const [c] = await q('INSERT INTO comments(post_id,author_id,body,parent_id,sticker,media_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [postId, me.id, body, parent?.parent_id ?? parent?.id ?? null, sticky, media?.id ?? null]);
   if (parent) await notify(parent.author_id, me.id, 'reply', `/p/${postId}`);
-  if (parent?.author_id !== p.author_id) await notify(p.author_id, me.id, 'comment', `/p/${postId}`);
+  if (parent?.author_id !== p.author_id) await notify(p.author_id, me.id, p.kind === 'question' && !parent ? 'answer' : 'comment', `/p/${postId}`);
   await mentions(me, body, `/p/${postId}`);
   if (body.trim()) await reviewPublic('comment', c.id, me.id, body);
   // @NexusIA in a comment: the invoker spends their own 6h quota, then a job posts the answer in
@@ -221,7 +230,8 @@ export async function likeComment(me: Me, id: string, on: boolean) {
     `SELECT c.author_id, c.post_id FROM comments c WHERE c.id=$1 AND c.hidden_at IS NULL
      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$2 AND b.blocked_id=c.author_id) OR (b.blocker_id=c.author_id AND b.blocked_id=$2))`, [id, me.id]);
   if (!c) throw new AppError(404, 'not_found');
-  await mustSee(me.id, c.post_id); // the post (and so the comment) must be visible to the viewer
+  const p = await mustSee(me.id, c.post_id); // the post (and so the comment) must be visible to the viewer
+  if (on && p.kind === 'question' && c.author_id === me.id) throw new AppError(403, 'own_answer'); // under a question a like is a vote
   if (on) {
     await q('INSERT INTO comment_likes(comment_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, me.id]);
     if (c.author_id !== me.id) await notify(c.author_id, me.id, 'reaction', `/p/${c.post_id}`);

@@ -10,7 +10,7 @@ import { PostView } from '@/components/Post';
 import { Comments, type C } from '@/components/Comments';
 import { StoryBar } from '@/components/Stories';
 import { Dialog, Empty, Load, TopicOrb } from '@/components/ui';
-import { CHANGELOG, isUnseen, latestUpdate } from '@/lib/changelog';
+import { isUnseen } from '@/lib/news';
 import { api, useApi, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
@@ -22,15 +22,15 @@ const MODES: [string, Key][] = [['for-you', 'for_you'], ['following', 'following
 const FOCI: [string, Key][] = [['all', 'focus_all'], ['learn', 'focus_learn'], ['debate', 'focus_debate']];
 /** A dismissible banner at the top of Home announcing the newest update, so people notice it. */
 function UpdateBanner() {
-  const { t, locale } = useApp();
+  const { t, locale, latest } = useApp();
   const [show, setShow] = useState(false);
-  useEffect(() => { try { setShow(isUnseen(localStorage.getItem('nx-seen-news'))); } catch { /* private mode */ } }, []);
+  useEffect(() => { try { setShow(isUnseen(localStorage.getItem('nx-seen-news'), latest.at)); } catch { /* private mode */ } }, [latest.at]);
   if (!show) return null;
-  const u = CHANGELOG[0]; const i = locale === 'es' ? 0 : locale === 'en' ? 1 : 2;
-  const seen = () => { try { localStorage.setItem('nx-seen-news', latestUpdate); window.dispatchEvent(new Event('nx-news-seen')); } catch { /* private mode */ } setShow(false); };
+  const i = locale === 'es' ? 0 : locale === 'en' ? 1 : 2;
+  const seen = () => { try { localStorage.setItem('nx-seen-news', latest.at); window.dispatchEvent(new Event('nx-news-seen')); } catch { /* private mode */ } setShow(false); };
   return <div className="newsbar">
     <Sparkles size={18} aria-hidden />
-    <Link href="/novedades" className="grow" onClick={seen}><strong>{t('whats_new')}: </strong>{u.title[i]}</Link>
+    <Link href="/novedades" className="grow" onClick={seen}><strong>{t('whats_new')}: </strong>{latest.title[i]}</Link>
     <button className="icon" aria-label={t('close')} onClick={seen}><X size={18} /></button>
   </div>;
 }
@@ -79,8 +79,8 @@ export function PostPage({ id }: { id: string }) {
   const { t } = useApp();
   const router = useRouter();
   const q = useApi<{ post: Post; comments: C[] }>(`/posts/${id}`);
-  return <><div className="top"><h1>{t('comments')}</h1></div><div className="rule" /><Load q={q}>{(d) => <>
+  return <><div className="top"><h1>{t(q.data?.post.question ? 'answers' : 'comments')}</h1></div><div className="rule" /><Load q={q}>{(d) => <>
     <PostView post={d.post} lead onChange={(post) => q.set({ ...d, post })} onRemove={() => router.push('/home')} />
-    <Comments postId={id} comments={d.comments} reload={q.load} />
+    <Comments postId={id} comments={d.comments} reload={q.load} question={d.post.question ? { ...d.post.question, asker: d.post.mine, onSolve: async (commentId) => { await api('PUT', `/posts/${id}/solution`, { commentId }); await q.load(); } } : undefined} />
   </>}</Load></>;
 }

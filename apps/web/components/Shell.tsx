@@ -3,7 +3,7 @@ import { Bell, BookOpen, Bookmark, Clapperboard, House, ListTodo, LogOut, Mail, 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { isUnseen } from '@/lib/changelog';
+import { isUnseen } from '@/lib/news';
 import { api, useApi, useApp } from '@/lib/client';
 import { flushQueue } from '@/lib/offline';
 import type { Key } from '@/lib/i18n';
@@ -19,11 +19,11 @@ import { Avatar, Dialog, Mark } from './ui';
 
 const NexusIcon = () => <Mark size={22} />;
 export function Shell({ children }: { children: ReactNode }) {
-  const { me, t, badges } = useApp();
+  const { me, t, badges, latest } = useApp();
   const path = usePathname(), nexus = useNexus();
   const [more, setMore] = useState(false);
   const [freshNews, setFreshNews] = useState(false);
-  useEffect(() => { const check = () => { try { setFreshNews(isUnseen(localStorage.getItem('nx-seen-news'))); } catch { /* private mode */ } }; check(); window.addEventListener('nx-news-seen', check); return () => window.removeEventListener('nx-news-seen', check); }, []);
+  useEffect(() => { const check = () => { try { setFreshNews(isUnseen(localStorage.getItem('nx-seen-news'), latest.at)); } catch { /* private mode */ } }; check(); window.addEventListener('nx-news-seen', check); return () => window.removeEventListener('nx-news-seen', check); }, [latest.at]);
   useEffect(() => { if (path === '/novedades') setFreshNews(false); }, [path]);
   const wide = /^\/(nexus|messages|admin|moderation)/.test(path);
   const at = (h: string) => (path === h || path.startsWith(`${h}/`) ? 'page' as const : undefined);

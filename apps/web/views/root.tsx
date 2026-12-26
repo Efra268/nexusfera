@@ -6,10 +6,11 @@ import { NexusProvider } from '@/components/Nexus';
 import { Shell } from '@/components/Shell';
 import { Mark } from '@/components/ui';
 import { AppProvider, api, useApp } from '@/lib/client';
+import type { Latest } from '@/lib/news';
 import { DeleteAccount, Standing } from './settings';
 
-export function AppRoot({ initial, children }: { initial: { me: Me; ai: boolean; badges: { notifications: number; messages: number } }; children: ReactNode }) {
-  return <AppProvider initial={initial}>{initial.me.status === 'active' ? <NexusProvider><Shell>{children}</Shell></NexusProvider> : <Closed />}</AppProvider>;
+export function AppRoot({ initial, latest, children }: { latest: Latest; initial: { me: Me; ai: boolean; badges: { notifications: number; messages: number } }; children: ReactNode }) {
+  return <AppProvider initial={initial} latest={latest}>{initial.me.status === 'active' ? <NexusProvider><Shell>{children}</Shell></NexusProvider> : <Closed />}</AppProvider>;
 }
 /** A suspended or closed account still sees the reason, can appeal, take its data and leave. */
 function Closed() {

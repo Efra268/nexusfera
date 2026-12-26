@@ -2,7 +2,6 @@
 import { MessageSquare } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { latestUpdate } from '@/lib/changelog';
 import { api, useApp } from '@/lib/client';
 import { Dialog } from './ui';
 
@@ -12,7 +11,7 @@ import { Dialog } from './ui';
  * plus the app version — so a report lands in the admin inbox with enough to reproduce it.
  */
 export function FeedbackButton() {
-  const { t, locale, fail, toast } = useApp();
+  const { t, locale, latest, fail, toast } = useApp();
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<'bug' | 'idea'>('bug');
@@ -22,7 +21,7 @@ export function FeedbackButton() {
     setBusy(true);
     try {
       const standalone = typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches;
-      await api('POST', '/feedback', { kind, message: message.trim(), path, locale, app: `${standalone ? 'pwa' : 'web'} ${latestUpdate}` });
+      await api('POST', '/feedback', { kind, message: message.trim(), path, locale, app: `${standalone ? 'pwa' : 'web'} ${latest.at}` });
       toast(t('feedback_sent'));
       setMessage('');
       setOpen(false);

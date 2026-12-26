@@ -140,7 +140,8 @@ export const notInterested = (userId: string, postId: string) => q(`INSERT INTO 
 export const trending = (viewer: string) => q(
   `SELECT tag, count(DISTINCT p.author_id)::int AS people, count(*)::int AS posts FROM posts p, unnest(p.tags) AS tag
    WHERE ${VISIBLE} AND p.created_at>now()-interval '7 days' GROUP BY tag ORDER BY people DESC, posts DESC, tag LIMIT 8`, [viewer]);
-const ids = async (viewer: string, where: string, params: unknown[], order = 'p.created_at DESC', join = '') =>
+/** The newest posts matching a condition that this viewer may see ($1 = viewer, params from $2). */
+export const ids = async (viewer: string, where: string, params: unknown[], order = 'p.created_at DESC', join = '') =>
   hydrate(viewer, (await q(`SELECT p.id FROM posts p ${join} WHERE ${VISIBLE} AND ${where} ORDER BY ${order} LIMIT 50`, [viewer, ...params])).map((r) => r.id));
 export const postsByAuthor = async (v: string, author: string) => (await ids(v, 'p.author_id=$2', [author], 'p.id=(SELECT pinned_post FROM profiles WHERE user_id=$2) IS TRUE DESC, p.created_at DESC')).map((p) => (p.pinned ? { ...p, reason: { code: 'pinned', topic: p.topic } } : p));
 export const postsByCommunity = (v: string, community: string) => ids(v, 'p.community_id=$2', [community]);

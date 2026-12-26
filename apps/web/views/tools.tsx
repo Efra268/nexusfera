@@ -3,12 +3,12 @@ import { Calculator, Copy, Languages, Quote, Ruler, SpellCheck, Table2, Plus, Tr
 import { useMemo, useState } from 'react';
 import { Dialog } from '@/components/ui';
 import { api, useApp } from '@/lib/client';
-import type { Key, Locale } from '@/lib/i18n';
+import { ELEMENT_NAMES } from '@/lib/element-names';
+import { LOCALES, RTL, type Key, type Locale } from '@/lib/i18n';
 import { ELEMENTS, type Element, type ElementCat } from '@/lib/elements';
 
 type Tab = 'grades' | 'convert' | 'periodic' | 'cite' | 'proofread' | 'translate';
 const TABS: [Tab, Key, any][] = [['grades', 'tab_grades', Calculator], ['convert', 'tab_convert', Ruler], ['periodic', 'tab_periodic', Table2], ['cite', 'tab_cite', Quote], ['proofread', 'tab_proofread', SpellCheck], ['translate', 'tab_translate', Languages]];
-const LOCALES: Locale[] = ['es', 'en', 'fr', 'pt', 'it', 'de', 'ru', 'ar'];
 
 /** Utilidades Rápidas de Estudio: offline calculators + online AI helpers (citations, proofreader, translator). */
 export function Tools() {
@@ -79,7 +79,7 @@ function Translate() {
   return <div className="pad stack" style={{ gap: '.7rem' }}>
     {!ai && <p className="note small">{t('ai_tool_offline')}</p>}
     <textarea rows={6} maxLength={8000} value={text} placeholder={t('translate_ph')} aria-label={t('translate_ph')} style={{ width: '100%', fontSize: '1rem' }} onChange={(e) => setText(e.target.value)} />
-    <label className="small mute">{t('translate_to')} <select value={to} onChange={(e) => setTo(e.target.value as Locale)}>{LOCALES.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}</select></label>
+    <label className="small mute">{t('translate_to')} <select value={to} onChange={(e) => setTo(e.target.value as Locale)}>{(Object.keys(LOCALES) as Locale[]).map((l) => <option key={l} value={l}>{LOCALES[l]}</option>)}</select></label>
     <button className="btn main" disabled={busy || !ai || !text.trim()} aria-busy={busy} onClick={run}><Languages size={15} /> {t('translate_run')}</button>
     {out && <ResultBox text={out} />}
   </div>;
@@ -143,11 +143,11 @@ function Convert() {
   }, [val, from, to, cat]);
   return <div className="pad stack" style={{ gap: '.8rem' }}>
     <div className="row wrap" style={{ gap: '.4rem' }}>{CATS.map((c, i) => <button key={c.key} className="btn slim" aria-pressed={i === ci} onClick={() => pickCat(i)}>{t(c.key)}</button>)}</div>
-    <div className="row" style={{ gap: '.5rem', alignItems: 'flex-end' }}>
-      <label className="grow small mute">{t('convert_value')}<br /><input className="grow" style={{ width: '100%' }} type="number" inputMode="decimal" step="any" value={val} onChange={(e) => setVal(e.target.value)} /></label>
-      <select value={from} aria-label={t('from_unit')} onChange={(e) => setFrom(e.target.value)}>{cat.units.map((u) => <option key={u.sym} value={u.sym}>{u.sym}</option>)}</select>
-      <span>→</span>
-      <select value={to} aria-label={t('to_unit')} onChange={(e) => setTo(e.target.value)}>{cat.units.map((u) => <option key={u.sym} value={u.sym}>{u.sym}</option>)}</select>
+    <div className="row wrap" style={{ gap: '.5rem', alignItems: 'flex-end' }}>
+      <label className="small mute" style={{ flex: '1 1 100%' }}>{t('convert_value')}<br /><input className="grow" style={{ width: '100%' }} type="number" inputMode="decimal" step="any" value={val} onChange={(e) => setVal(e.target.value)} /></label>
+      <select style={{ flex: '1 1 5rem', width: 'auto' }} value={from} aria-label={t('from_unit')} onChange={(e) => setFrom(e.target.value)}>{cat.units.map((u) => <option key={u.sym} value={u.sym}>{u.sym}</option>)}</select>
+      <span aria-hidden style={{ alignSelf: 'center' }}>{RTL.includes(locale) ? '←' : '→'}</span>
+      <select style={{ flex: '1 1 5rem', width: 'auto' }} value={to} aria-label={t('to_unit')} onChange={(e) => setTo(e.target.value)}>{cat.units.map((u) => <option key={u.sym} value={u.sym}>{u.sym}</option>)}</select>
     </div>
     <div className="inner row"><span className="grow">{t('result')}</span><strong style={{ fontSize: '1.3rem' }}>{out === null ? '—' : `${out.toLocaleString(locale, { maximumFractionDigits: 6 })} ${to}`}</strong></div>
   </div>;
@@ -160,10 +160,11 @@ const CAT_COLOR: Record<ElementCat, string> = { alkali: '#e67e22', alkaline: '#f
 function Periodic() {
   const { t, locale } = useApp();
   const [sel, setSel] = useState<Element | null>(null);
+  const nameOf = (el: Element) => locale === 'es' ? el.es : locale === 'en' ? el.en : ELEMENT_NAMES[locale][el.n - 1];
   return <div className="pad stack" style={{ gap: '.8rem' }}>
     <div style={{ overflowX: 'auto' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(18, minmax(26px, 1fr))', gridAutoRows: '30px', gap: 2, minWidth: 560 }}>
-        {ELEMENTS.map((el) => <button key={el.n} title={`${el.n} · ${locale === 'es' ? el.es : el.en}`} onClick={() => setSel(el)}
+      <div dir="ltr" style={{ display: 'grid', gridTemplateColumns: 'repeat(18, minmax(26px, 1fr))', gridAutoRows: '30px', gap: 2, minWidth: 560 }}>
+        {ELEMENTS.map((el) => <button key={el.n} title={`${el.n} · ${nameOf(el)}`} aria-label={`${el.n} · ${el.sym} · ${nameOf(el)}`} onClick={() => setSel(el)}
           style={{ gridColumn: el.x, gridRow: el.y, background: CAT_COLOR[el.cat], color: '#fff', border: 'none', borderRadius: 3, fontSize: '.62rem', fontWeight: 700, cursor: 'pointer', lineHeight: 1, padding: 0 }}>
           <span style={{ display: 'block', fontSize: '.5rem', fontWeight: 400 }}>{el.n}</span>{el.sym}</button>)}
       </div>
@@ -171,7 +172,7 @@ function Periodic() {
     <div className="row wrap small" style={{ gap: '.5rem' }}>{(Object.keys(CAT_KEY) as ElementCat[]).map((c) => <span key={c} className="row" style={{ gap: '.25rem', alignItems: 'center' }}><span style={{ width: 11, height: 11, borderRadius: 2, background: CAT_COLOR[c], display: 'inline-block' }} />{t(CAT_KEY[c])}</span>)}</div>
     {sel && <Dialog title={`${sel.n} · ${sel.sym}`} onClose={() => setSel(null)}><div className="stack" style={{ gap: '.4rem', textAlign: 'center' }}>
       <div style={{ fontSize: '3rem', fontWeight: 700, color: CAT_COLOR[sel.cat] }}>{sel.sym}</div>
-      <strong>{locale === 'es' ? sel.es : sel.en}</strong>
+      <strong>{nameOf(sel)}</strong>
       <div className="row" style={{ justifyContent: 'center', gap: '1.4rem' }}>
         <span className="stack" style={{ gap: 0 }}><strong>{sel.n}</strong><span className="small mute">{t('atomic_number')}</span></span>
         <span className="stack" style={{ gap: 0 }}><strong>{sel.mass}</strong><span className="small mute">{t('atomic_mass')}</span></span>

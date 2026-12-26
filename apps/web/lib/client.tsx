@@ -1,4 +1,5 @@
 'use client';
+import type { Latest } from './news';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Me } from '@nexusfera/modules/auth/auth';
 import { dirOf, errorText, translator, type Locale, type Tr } from './i18n';
@@ -50,11 +51,11 @@ export function useSeen(id: string, enabled = true) {
   }, [id, enabled]);
   return ref;
 }
-type App = { me: Me; t: Tr; locale: Locale; ai: boolean; badges: { notifications: number; messages: number }; refresh(): Promise<void>; toast(text: string): void; fail(e: unknown): void };
+type App = { latest: Latest; me: Me; t: Tr; locale: Locale; ai: boolean; badges: { notifications: number; messages: number }; refresh(): Promise<void>; toast(text: string): void; fail(e: unknown): void };
 const Ctx = createContext<App>(null as any);
 export const useApp = () => useContext(Ctx);
 
-export function AppProvider({ initial, children }: { initial: { me: Me; ai: boolean; badges: App['badges'] }; children: ReactNode }) {
+export function AppProvider({ initial, latest, children }: { latest: Latest; initial: { me: Me; ai: boolean; badges: App['badges'] }; children: ReactNode }) {
   const [state, setState] = useState(initial);
   const [note, setNote] = useState<{ text: string; id: number } | null>(null);
   const t = useMemo(() => translator(state.me.locale), [state.me.locale]);
@@ -79,7 +80,7 @@ export function AppProvider({ initial, children }: { initial: { me: Me; ai: bool
   }, [refresh]);
   const toast = useCallback((text: string) => setNote({ text, id: Date.now() }), []);
   useEffect(() => { if (note) { const i = setTimeout(() => setNote(null), 5000); return () => clearTimeout(i); } }, [note]);
-  const value = useMemo<App>(() => ({ ...state, t, locale: state.me.locale, refresh, toast, fail: (e) => toast(errorText(t, e instanceof ApiError ? e.code : 'server')) }), [state, t, refresh, toast]);
+  const value = useMemo<App>(() => ({ ...state, latest, t, locale: state.me.locale, refresh, toast, fail: (e) => toast(errorText(t, e instanceof ApiError ? e.code : 'server')) }), [state, latest, t, refresh, toast]);
   return <Ctx.Provider value={value}>{children}<div className="toast" role="status" aria-live="polite">{note && <p key={note.id}>{note.text}</p>}</div></Ctx.Provider>;
 }
 const IDLE = 120_000;

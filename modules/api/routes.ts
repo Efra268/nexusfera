@@ -15,6 +15,7 @@ import { maintainSometimes } from '../autopilot/autopilot';
 import * as ai from '../ai/assistant';
 import * as auth from '../auth/auth';
 import * as com from '../communities/communities';
+import * as qa from '../communities/qa';
 import * as edu from '../education/education';
 import * as materials from '../education/materials';
 import * as flash from '../education/flashcards';
@@ -145,7 +146,7 @@ route('GET /search', 'user', 'Search posts, people and communities. q', null, as
 route('GET /tags/:tag', 'user', 'Posts with a hashtag', null, (c) => feed.postsByTag(c.me.id, c.p.tag.toLowerCase()));
 route('GET /saved', 'user', 'Saved posts', null, (c) => feed.savedPosts(c.me.id));
 route('GET /videos', 'user', 'Ranked video feed. mode, cursor', null, (c) => feed.feed(c.me, z.enum(['for-you', 'following', 'latest', 'discover']).catch('for-you').parse(c.query.get('mode')), c.query.get('cursor') ?? undefined, undefined, 'video'));
-route('POST /posts', 'user', 'Publish, quote or repost', z.object({ body: line(5000).default(''), topic: topic.optional(), media: z.array(id).max(4).default([]), poll: z.array(line(80, 1)).max(6).refine((p) => p.length !== 1, 'at least two options').default([]), communitySlug: line(40).optional(), repostOf: id.optional(), audience: z.enum(['public', 'close']).optional(), scheduledAt: z.iso.datetime({ offset: true }).optional() }), (c) => posts.createPost(c.me, c.body));
+route('POST /posts', 'user', 'Publish, quote or repost', z.object({ body: line(5000).default(''), topic: topic.optional(), media: z.array(id).max(4).default([]), poll: z.array(line(80, 1)).max(6).refine((p) => p.length !== 1, 'at least two options').default([]), communitySlug: line(40).optional(), repostOf: id.optional(), audience: z.enum(['public', 'close']).optional(), scheduledAt: z.iso.datetime({ offset: true }).optional(), kind: z.enum(['post', 'question']).optional() }), (c) => posts.createPost(c.me, c.body));
 route('GET /posts/:id', 'user', 'One post with comments', null, async (c) => ({ post: await posts.getPost(c.me.id, c.p.id), comments: await posts.listComments(c.me.id, c.p.id) }));
 route('GET /posts/:id/context', 'user', 'Cached ethical-context note for a debate/news post, or null', null, async (c) => ({ note: await ai.getContextNote(c.me, c.p.id) }));
 route('POST /posts/:id/context', 'user', 'Generate (if missing) and return the ethical-context note; spends AI quota on a cache miss', null, async (c) => ({ note: await ai.makeContextNote(c.me, c.p.id) }));
@@ -158,6 +159,7 @@ route('POST /posts/:id/vote', 'user', 'Vote in a poll', z.object({ option: id })
 route('POST /posts/:id/not-interested', 'user', 'Show less like this', null, (c) => feed.notInterested(c.me.id, c.p.id));
 route('POST /posts/views', 'user', 'Mark posts as seen (unique viewers)', z.object({ ids: z.array(id).max(50) }), (c) => posts.recordViews(c.me.id, c.body.ids));
 route('POST /posts/:id/comments', 'user', 'Comment or reply', z.object({ body: line(2000).default(''), parentId: id.optional(), sticker: line(80).optional(), mediaId: id.optional() }), (c) => posts.addComment(c.me, c.p.id, c.body.body, c.body.parentId, c.body.sticker, c.body.mediaId));
+route('PUT /posts/:id/solution', 'user', 'Verify an answer as the solution of a question (asker or community staff); null clears it', z.object({ commentId: id.nullable() }), (c) => qa.setSolution(c.me, c.p.id, c.body.commentId));
 route('PATCH /comments/:id', 'user', 'Edit own comment', z.object({ body: line(2000, 1) }), (c) => posts.editComment(c.me, c.p.id, c.body.body));
 route('PUT /comments/:id/like', 'user', 'Like or unlike a comment', z.object({ on: z.boolean() }), (c) => posts.likeComment(c.me, c.p.id, c.body.on));
 route('POST /comments/:id/translate', 'user', 'Translate a comment', z.object({ to: locale }), async (c) => ({ text: await ai.translateComment(c.me, c.p.id, c.body.to) }));
@@ -208,6 +210,7 @@ route('DELETE /conversations/:id', 'user', 'Leave a conversation', null, (c) => 
 route('GET /communities', 'user', 'Communities', null, (c) => com.listCommunities(c.me));
 route('POST /communities', 'user', 'Create a community', z.object({ name: line(60, 3), description: line(500), topic, isPrivate: z.boolean() }), async (c) => ({ slug: await com.createCommunity(c.me, c.body) }));
 route('GET /communities/:slug', 'user', 'Community and its posts', null, async (c) => { const community = await com.getCommunity(c.me, c.p.slug); return { community, posts: community.can_read ? await feed.postsByCommunity(c.me.id, community.id) : [] }; });
+route('GET /communities/:slug/questions', 'user', 'Questions of a community; filter=open|solved', null, async (c) => { const community = await com.getCommunity(c.me, c.p.slug); return community.can_read ? qa.listQuestions(c.me.id, community.id, z.enum(['open', 'solved']).optional().catch(undefined).parse(c.query.get('filter') ?? undefined)) : []; });
 route('GET /communities/:slug/members', 'user', 'Members', null, (c) => com.communityMembers(c.me, c.p.slug));
 route('POST /communities/:slug/join', 'user', 'Join, or ask to join if private', null, async (c) => ({ role: await com.joinCommunity(c.me, c.p.slug) }));
 route('POST /communities/:slug/leave', 'user', 'Leave', null, (c) => com.leaveCommunity(c.me, c.p.slug));

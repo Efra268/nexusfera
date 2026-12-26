@@ -1,5 +1,5 @@
 'use client';
-import { Bookmark, CalendarClock, ChevronDown, Ellipsis, Eye, Heart, Languages, MessageCircle, Repeat2, Scale } from 'lucide-react';
+import { BadgeCheck, Bookmark, CalendarClock, ChevronDown, CircleQuestionMark, Ellipsis, Eye, Heart, Languages, MessageCircle, Repeat2, Scale } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { Post } from '@nexusfera/modules/social-network/posts';
@@ -80,14 +80,15 @@ export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?
           {p.mine && <button className="bad" onClick={() => setDialog('delete')}>{t('delete')}</button>}
         </Menu>
       </div>
-      {p.body && <p className="body" lang={tr ? locale : p.lang === 'und' ? undefined : p.lang}><RichText text={tr ?? p.body} /></p>}
+      {p.question && <p style={{ margin: '.3rem 0 0' }}><span className={`chip slim${p.question.solution_id ? ' solved-chip' : ''}`}>{p.question.solution_id ? <BadgeCheck size={14} aria-hidden /> : <CircleQuestionMark size={14} aria-hidden />} {t('question')} · {t(p.question.solution_id ? 'solved' : 'unsolved')}</span></p>}
+      {p.body && <p className="body" dir="auto" lang={tr ? locale : p.lang === 'und' ? undefined : p.lang}><RichText text={tr ?? p.body} /></p>}
       {canTranslate && <button className="act" style={{ marginInlineStart: '-.6rem' }} disabled={busy} aria-busy={busy} onClick={() => tr ? setTr(null) : act(async () => { setBusy(true); try { setTr((await api('POST', `/posts/${p.id}/translate`, { to: locale })).text); } finally { setBusy(false); } })}><Languages size={16} />{tr ? `${t('translated_by')}. ${t('show_original')}` : t('translate')}</button>}
       <Media items={p.media} />
       {p.poll && <div className="poll">{p.poll.map((o) => p.my_vote ? <div key={o.id} className={o.id === p.my_vote ? 'mine' : ''}><i style={{ width: `${votes ? (100 * o.votes) / votes : 0}%` }} /><span>{o.label}</span><span>{votes ? Math.round((100 * o.votes) / votes) : 0}%</span></div> : <button key={o.id} onClick={() => act(async () => put(await api('POST', `/posts/${p.id}/vote`, { option: o.id })))}>{o.label}</button>)}<span className="small mute">{votes} {t('votes')}</span></div>}
       {!plain && p.repost && <Link href={`/p/${p.repost.id}`} className="inner"><strong>{p.repost.author.name}<Seal v={p.repost.author.verified} /></strong> <span className="mute small">@{p.repost.author.handle}</span><p style={{ whiteSpace: 'pre-wrap' }}>{p.repost.body.slice(0, 400)}</p></Link>}
       {ai && !plain && p.body && CONTEXT_TOPICS.has(p.topic) && <ContextCard id={p.id} />}
       <div className="acts">
-        <Link className="act" href={`/p/${p.id}`} aria-label={`${t('comments')}: ${p.comments}`}><MessageCircle size={19} />{p.comments || ''}</Link>
+        <Link className="act" href={`/p/${p.id}`} aria-label={`${t(p.question ? 'answers' : 'comments')}: ${p.comments}`}><MessageCircle size={19} />{p.comments || ''}</Link>
         <Menu side="left" className={`act${p.reposted ? ' on' : ''}`} label={`${t('repost')}: ${p.reposts}`} icon={<><Repeat2 size={20} />{p.reposts || ''}</>}>
           <button onClick={() => act(async () => { const x = await api('POST', '/posts', { repostOf: p.id }); put({ ...p, reposted: !x.undone, reposts: p.reposts + (x.undone ? -1 : 1) }); })}>{t(p.reposted ? 'unrepost' : 'repost')}</button>
           <button onClick={() => setDialog('quote')}>{t('quote')}</button>
@@ -96,7 +97,7 @@ export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?
           {REACTIONS.map(([k, e, label]) => <button key={k} aria-pressed={p.my_reaction === k} onClick={() => act(async () => put(await api('PUT', `/posts/${p.id}/reaction`, { kind: p.my_reaction === k ? null : k })))}><span aria-hidden>{e}</span>{t(label)}<span className="grow" /><span className="mute">{p.reactions[k] ?? ''}</span></button>)}
         </Menu>
         <button className={`act${p.saved ? ' on' : ''}`} aria-pressed={p.saved} aria-label={t(p.saved ? 'unsave' : 'save')} title={t(p.saved ? 'unsave' : 'save')} onClick={() => act(async () => { await api('PUT', `/posts/${p.id}/saved`, { on: !p.saved }); put({ ...p, saved: !p.saved }); })}><Bookmark size={19} fill={p.saved ? 'currentColor' : 'none'} /></button>
-        <button className="act" title={t('ask_nexus')} aria-label={t('ask_nexus')} onClick={() => nexus({ about: { kind: 'post', id: p.id } })}><Mark size={20} />{t('ask')}</button>
+        <button className="act" title={t('ask_nexus')} aria-label={t('ask_nexus')} onClick={() => nexus({ about: { kind: 'post', id: p.id } })}><Mark size={20} /><span className="act-label">{t('ask')}</span></button>
         <span className="act" aria-label={`${t('views')}: ${p.views ?? 0}`} title={t('views')} style={{ marginInlineStart: 'auto', cursor: 'default' }}><Eye size={18} />{p.views ?? 0}</span>
       </div>
     </div>

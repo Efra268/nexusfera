@@ -7,6 +7,15 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-26T03:15:02Z',
+    title: ['Preguntas y respuestas en comunidades', 'Questions and answers in communities', 'Questions et réponses dans les communautés'],
+    items: [
+      ['Cada comunidad tiene una pestaña “Preguntas”: pregunta, vota las respuestas más útiles y filtra las que siguen sin resolver.', 'Every community has a “Questions” tab: ask, vote for the most useful answers and filter the ones still unsolved.', 'Chaque communauté a un onglet « Questions » : demande, vote pour les réponses les plus utiles et filtre celles qui restent sans solution.'],
+      ['Quien pregunta o modera puede marcar la solución verificada. Si es tu respuesta, suma a tu Aporte Intelectual.', 'The person asking or a moderator can mark the verified solution. If it is your answer, it adds to your Intellectual contribution.', 'La personne qui demande ou un modérateur peut marquer la solution vérifiée. Si c’est ta réponse, elle compte dans ton Apport intellectuel.'],
+      ['El temporizador Pomodoro ya no se reinicia al pausarlo, la tabla periódica está en los 8 idiomas y los errores se explican mejor.', 'Pausing the Pomodoro timer no longer resets it, the periodic table is in all 8 languages, and errors are better explained.', 'Mettre le minuteur Pomodoro en pause ne le réinitialise plus, le tableau périodique est dans les 8 langues et les erreurs sont mieux expliquées.'],
+    ],
+  },
+  {
     at: '2026-12-26T03:00:00Z',
     title: ['Modo sin conexión', 'Offline mode', 'Mode hors ligne'],
     items: [
@@ -474,6 +483,3 @@ export function localAt(at: string, tz?: string) {
 /** Date and time of an update, written in the reader's language and time zone. */
 export const publishedAt = (at: string, locale: string, tz?: string) =>
   new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(`${localAt(at, tz)}Z`));
-
-/** Whether there is something newer than what this device last saw. Older versions stored only a day: '2026-12-26' reached the Pomodoro entry. */
-export const isUnseen = (seen: string | null) => (seen === '2026-12-26' ? '2026-12-26T02:26:16Z' : seen ?? '') < latestUpdate;
