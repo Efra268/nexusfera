@@ -173,13 +173,13 @@ export async function markReminded(ids: string[]) {
 }
 
 // ── Pomodoro / focus log ──────────────────────────────────────────────────────
-/** Today's focus minutes, all-time total and the daily study streak (shared with Aprender). */
+/** Today's focus minutes (the user's local day), all-time total and the daily study streak (shared with Aprender). */
 export async function focusStats(me: Me) {
   const [row] = await q<{ today: number; total: number }>(
     `SELECT
-       COALESCE(SUM(minutes) FILTER (WHERE created_at >= (now() AT TIME ZONE 'UTC')::date), 0)::int AS today,
+       COALESCE(SUM(minutes) FILTER (WHERE (created_at AT TIME ZONE $2::text)::date = (now() AT TIME ZONE $2::text)::date), 0)::int AS today,
        COALESCE(SUM(minutes), 0)::int AS total
-     FROM focus_sessions WHERE user_id = $1`, [me.id]);
+     FROM focus_sessions WHERE user_id = $1`, [me.id, me.timezone]);
   const s = await one<{ current: number; longest: number }>('SELECT current, longest FROM study_streaks WHERE user_id = $1', [me.id]);
   return { today: row.today, total: row.total, streak: { current: s?.current ?? 0, longest: s?.longest ?? 0 } };
 }
@@ -187,6 +187,6 @@ export async function focusStats(me: Me) {
 export async function recordFocus(me: Me, minutes: number) {
   const m = Math.max(1, Math.min(240, Math.round(minutes)));
   await q('INSERT INTO focus_sessions(user_id, minutes) VALUES ($1, $2)', [me.id, m]);
-  await bumpStreak(me.id);
+  await bumpStreak(me);
   return focusStats(me);
 }

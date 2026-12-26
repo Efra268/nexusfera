@@ -1,19 +1,20 @@
 // Novedades de NEXUSFERA: cada mejora o actualización se añade aquí (la más reciente primero) y se muestra en la app.
-// Add each improvement at the top. `date` is ISO (YYYY-MM-DD). Text is [es, en, fr].
+// Add each improvement at the top. `at` is the moment it was published, in UTC (`date -u +%FT%TZ`); the app shows it in each reader's time zone. Text is [es, en, fr].
+// An `at` without the final Z is the reader's own clock (the Christmas surprise opens at everyone's local midnight).
 // `after` (YYYY-MM-DD): hide the entry until that date in the reader's own time zone (used to keep a surprise).
 // `gift`: a season token (e.g. 'xmas2026'); tapping the entry lets the reader claim that gift.
-export type Update = { date: string; title: [string, string, string]; items: [string, string, string][]; after?: string; gift?: string };
+export type Update = { at: string; title: [string, string, string]; items: [string, string, string][]; after?: string; gift?: string };
 
 export const CHANGELOG: Update[] = [
   {
-    date: '2026-12-26',
+    at: '2026-12-26T02:39:20Z',
     title: ['Utilidades de estudio (sin conexión)', 'Study tools (offline)', 'Outils d’étude (hors ligne)'],
     items: [
       ['Nueva sección “Utilidades” en el menú con herramientas que funcionan sin conexión: calculadora de promedio ponderado, conversor de unidades y tabla periódica interactiva.', 'New “Tools” section in the menu with utilities that work offline: a weighted-average calculator, a unit converter and an interactive periodic table.', 'Nouvelle section « Outils » dans le menu avec des utilitaires qui fonctionnent hors ligne : calculatrice de moyenne pondérée, convertisseur d’unités et tableau périodique interactif.'],
     ],
   },
   {
-    date: '2026-12-26',
+    at: '2026-12-26T02:26:16Z',
     title: ['Temporizador Pomodoro', 'Pomodoro timer', 'Minuteur Pomodoro'],
     items: [
       ['Nueva pestaña “Enfoque” en Productividad: un temporizador Pomodoro 25/5 (ajustable) para estudiar por bloques con descansos.', 'New “Focus” tab in Productivity: a 25/5 (adjustable) Pomodoro timer to study in blocks with breaks.', 'Nouvel onglet « Concentration » dans Productivité : un minuteur Pomodoro 25/5 (ajustable) pour étudier par blocs avec des pauses.'],
@@ -21,7 +22,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-26',
+    at: '2026-12-26T02:19:42Z',
     title: ['Horario y recordatorios de estudio', 'Schedule and study reminders', 'Emploi du temps et rappels d’étude'],
     items: [
       ['En Productividad tienes ahora una pestaña “Horario”: arma tu semana de clases y ve de un vistazo tus próximos exámenes y entregas.', 'Productivity now has a “Schedule” tab: build your weekly classes and see your upcoming exams and deliverables at a glance.', 'Productivité a désormais un onglet « Emploi du temps » : compose ta semaine de cours et vois d’un coup d’œil tes examens et rendus à venir.'],
@@ -29,7 +30,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-26',
+    at: '2026-12-26T02:11:24Z',
     title: ['Cuaderno de notas y tareas', 'Notes and tasks notebook', 'Carnet de notes et de tâches'],
     items: [
       ['Nueva sección “Productividad” en el menú: toma notas en Markdown y lleva tu lista de tareas con prioridad, materia y fecha de entrega.', 'New “Productivity” section in the menu: take Markdown notes and keep your to-do list with priority, subject and due date.', 'Nouvelle section « Productivité » dans le menu : prends des notes en Markdown et gère ta liste de tâches avec priorité, matière et échéance.'],
@@ -37,7 +38,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-26',
+    at: '2026-12-26T01:53:45Z',
     title: ['Tu perfil académico y tu aporte', 'Your academic profile and contribution', 'Ton profil académique et ton apport'],
     items: [
       ['Cada perfil tiene ahora una pestaña “Académico” con la universidad e intereses, las guías y barajas compartidas, y tus debates destacados.', 'Every profile now has an “Academic” tab with university and interests, shared guides and decks, and your featured debates.', 'Chaque profil a désormais un onglet « Académique » : université et centres d’intérêt, guides et jeux partagés, et tes débats en vedette.'],
@@ -45,7 +46,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-26',
+    at: '2026-12-26T01:28:44Z',
     title: ['Contexto, no censura', 'Context, not censorship', 'Du contexte, pas de censure'],
     items: [
       ['En publicaciones de debate o actualidad aparece una tarjeta “Contexto IA” que puedes abrir: un resumen neutral, posibles sesgos y otras perspectivas. Nunca borra ni esconde la publicación original.', 'On debate or news posts you can open a “AI context” card: a neutral summary, possible biases and other perspectives. It never deletes or hides the original post.', 'Sur les publications de débat ou d’actualité, une carte « Contexte IA » que tu peux ouvrir : un résumé neutre, des biais possibles et d’autres perspectives. Elle ne supprime ni ne masque jamais la publication d’origine.'],
@@ -53,7 +54,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-26',
+    at: '2026-12-26T01:15:17Z',
     title: ['Pregúntale a @NexusIA en los hilos', 'Ask @NexusIA right in the thread', 'Demande à @NexusIA dans le fil'],
     items: [
       ['Menciona @NexusIA en los comentarios de una publicación o en grupos y canales para pedir un resumen, detectar falacias o aclarar una duda. Responde según el tema y respeta tu cupo de IA.', 'Mention @NexusIA in a post’s comments or in groups and channels to ask for a summary, spot fallacies or clear something up. It answers per topic and respects your AI quota.', 'Mentionne @NexusIA dans les commentaires d’une publication ou dans les groupes et canaux pour un résumé, repérer des sophismes ou clarifier un point. Il répond selon le sujet et respecte ton quota d’IA.'],
@@ -61,7 +62,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-26',
+    at: '2026-12-26T00:57:30Z',
     title: ['Elige cómo ver tu inicio', 'Choose how your home feels', 'Choisis ton fil d’accueil'],
     items: [
       ['En “Para ti” añadimos un selector rápido: Todo, Aprender, Debates y Descubrir. Ajusta lo que ves sin esconder nada más.', 'In “For you” we added a quick selector: All, Learn, Debates and Discover. It shapes what you see without hiding anything else.', 'Dans « Pour vous », un sélecteur rapide : Tout, Apprendre, Débats et Découvrir. Il oriente ton fil sans rien masquer.'],
@@ -69,7 +70,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-25',
+    at: '2026-12-25T21:19:03Z',
     title: ['Mejor en cada pantalla', 'Better on every screen', 'Mieux sur chaque écran'],
     items: [
       ['Afinamos NEXUSFERA para que se vea y funcione bien en teléfono, tablet, laptop y computadora.', 'We tuned NEXUSFERA to look and work well on phone, tablet, laptop and desktop.', 'Nous avons peaufiné NEXUSFERA pour un bon rendu sur téléphone, tablette, portable et ordinateur.'],
@@ -77,7 +78,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T23:36:47Z',
     title: ['Notificaciones en tu celular', 'Notifications on your phone', 'Notifications sur ton téléphone'],
     items: [
       ['Te avisamos en el celular cuando recibas un mensaje, un me gusta o un comentario. Un aviso te invita a activarlas con un toque.', 'We alert you on your phone when you get a message, like or comment. A prompt invites you to turn them on in one tap.', 'Nous t’alertons sur ton téléphone pour un message, un j’aime ou un commentaire. Une invitation permet de les activer en un geste.'],
@@ -85,91 +86,91 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T22:58:44Z',
     title: ['Pequeños ajustes', 'Small refinements', 'Petits ajustements'],
     items: [
       ['Pulimos los comentarios y los avisos: ya no suena dos veces una notificación si tienes la app abierta, y el menú de menciones y la foto se comportan mejor.', 'Polished comments and alerts: a notification no longer sounds twice when the app is open, and the mentions menu and photo behave better.', 'Commentaires et alertes peaufinés : une notification ne sonne plus deux fois quand l’app est ouverte, et le menu de mentions et la photo se comportent mieux.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T22:51:30Z',
     title: ['Comenta con fotos y menciones', 'Comment with photos and mentions', 'Commente avec photos et mentions'],
     items: [
       ['Ahora puedes adjuntar una foto a tus comentarios y etiquetar a otras personas escribiendo @ con sugerencias automáticas.', 'You can now attach a photo to your comments and mention people by typing @ with live suggestions.', 'Tu peux maintenant joindre une photo à tes commentaires et mentionner des personnes en tapant @ avec des suggestions.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T22:51:30Z',
     title: ['Avisos que suenan al instante', 'Alerts that sound instantly', 'Des alertes qui sonnent aussitôt'],
     items: [
       ['Cuando te llega una notificación, suena y vibra en tu dispositivo, y si tienes la app abierta la escuchas al momento.', 'When a notification arrives it sounds and vibrates on your device, and if the app is open you hear it right away.', 'Quand une notification arrive, elle sonne et vibre sur ton appareil, et si l’app est ouverte tu l’entends aussitôt.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T22:39:50Z',
     title: ['Comentarios en tu idioma', 'Comments in your language', 'Commentaires dans ta langue'],
     items: [
       ['Toca Traducir en cualquier comentario y lo verás en el idioma que configuraste; vuelve al original con un toque.', 'Tap Translate on any comment to read it in your chosen language, and switch back to the original in one tap.', 'Touche Traduire sur n’importe quel commentaire pour le lire dans ta langue, et reviens à l’original en un geste.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T22:39:50Z',
     title: ['Comentarios con más vida', 'Livelier comments', 'Des commentaires plus vivants'],
     items: [
       ['Ahora en los comentarios de videos y publicaciones puedes usar emojis y stickers, dar me gusta y responder, todo desde el mismo lugar.', 'Comments on videos and posts now support emojis and stickers, likes and replies — all from one place.', 'Les commentaires des vidéos et des publications acceptent désormais emojis et stickers, j’aime et réponses — au même endroit.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T22:11:31Z',
     title: ['Varias cuentas, un toque', 'Several accounts, one tap', 'Plusieurs comptes, un geste'],
     items: [
       ['Ahora puedes tener varias cuentas en el mismo dispositivo y cambiar entre ellas sin cerrar sesión, desde el menú.', 'You can now keep several accounts on one device and switch between them without signing out, from the menu.', 'Tu peux désormais garder plusieurs comptes sur un appareil et passer de l’un à l’autre sans te déconnecter, depuis le menu.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T22:11:31Z',
     title: ['Notificaciones con sonido', 'Notifications with sound', 'Notifications avec son'],
     items: [
       ['Las notificaciones llegan a tu dispositivo con vibración, y dentro de la app suena un tono agradable que puedes elegir o silenciar en Ajustes.', 'Notifications reach your device with a gentle buzz, and inside the app a pleasant tone plays — pick it or mute it in Settings.', 'Les notifications arrivent sur ton appareil avec une vibration, et dans l’app un son agréable se joue — choisis-le ou coupe-le dans les Réglages.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T22:11:31Z',
     title: ['Califica la app', 'Rate the app', 'Évalue l’app'],
     items: [
       ['Cuéntanos qué te parece NEXUSFERA con una calificación de estrellas, desde el aviso o desde Ajustes.', 'Tell us what you think of NEXUSFERA with a star rating, from the prompt or from Settings.', 'Dis-nous ce que tu penses de NEXUSFERA avec une note en étoiles, depuis l’invite ou les Réglages.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T21:42:37Z',
     title: ['Inicio más fluido', 'Smoother start', 'Démarrage plus fluide'],
     items: [
       ['Arreglamos un parpadeo al abrir la pantalla de registro: ahora carga limpia y rápida.', 'Fixed a flicker on the sign-up screen so it loads clean and fast.', "Correction d'un scintillement sur l'écran d'inscription : il se charge net et vite."],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T21:30:27Z',
     title: ['Envíanos tu opinión', 'Send us your feedback', 'Envoie-nous ton avis'],
     items: [
       ['Nuevo botón de Comentarios en el menú: reporta un fallo o propón una idea en un toque, durante la beta.', 'New Feedback button in the menu: report a bug or suggest an idea in one tap during the beta.', 'Nouveau bouton Commentaires dans le menu : signale un bug ou propose une idée en un geste pendant la bêta.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T21:12:11Z',
     title: ['Videos sin fin', 'Endless videos', 'Vidéos sans fin'],
     items: [
       ['El reel de videos ahora carga más a medida que te desplazas, sin tener que tocar nada.', 'The video reel now loads more as you scroll, with nothing to tap.', 'Le fil de vidéos charge désormais la suite au fil du défilement, sans rien toucher.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T21:07:45Z',
     title: ['Pestañas en Videos', 'Tabs in Videos', 'Onglets dans Vidéos'],
     items: [
       ['La sección Videos ahora tiene pestañas: Para ti, Siguiendo y Descubrir, para elegir qué videos ver.', 'The Videos section now has tabs: For you, Following and Discover, to choose which videos to watch.', 'La section Vidéos a maintenant des onglets : Pour toi, Abonnements et Découvrir, pour choisir les vidéos à regarder.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T21:00:12Z',
     title: ['Videos aparte y con más alcance', 'Videos on their own, with more reach', 'Les vidéos à part, avec plus de portée'],
     items: [
       ['Ahora hay dos feeds: Inicio muestra las publicaciones y la sección Videos es un feed de videos recomendados (ya no por orden de fecha).', 'There are now two feeds: Home shows posts, and the Videos section is a recommended video feed (no longer just by date).', 'Il y a maintenant deux fils : Accueil montre les publications, et la section Vidéos est un fil de vidéos recommandées (plus seulement par date).'],
@@ -177,21 +178,21 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T20:49:47Z',
     title: ['Las vistas te ayudan a llegar más lejos', 'Views help you reach further', 'Les vues t’aident à aller plus loin'],
     items: [
       ['Ahora las vistas únicas de una publicación cuentan (con peso suave) para recomendarla: si tu video o publicación se ve mucho, llega a más gente, sin que nadie pueda inflarlo.', 'Unique views on a post now count (with a gentle weight) toward recommending it: the more your video or post is seen, the further it reaches — and it cannot be inflated.', 'Les vues uniques d’une publication comptent désormais (avec un poids léger) pour la recommander : plus ta vidéo ou publication est vue, plus elle est diffusée — sans pouvoir être gonflée.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T20:41:48Z',
     title: ['Tu país, en tu idioma', 'Your country, in your language', 'Ton pays, dans ta langue'],
     items: [
       ['En los perfiles, el país ahora aparece con su nombre traducido a tu idioma (en los 8 idiomas de la app), en lugar del código.', 'On profiles, the country now shows its name translated into your language (in all 8 app languages), instead of the code.', 'Sur les profils, le pays s’affiche désormais avec son nom traduit dans ta langue (dans les 8 langues de l’app), au lieu du code.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T19:52:58Z',
     title: ['Más segura, y notas de voz arregladas', 'More secure, voice notes fixed', 'Plus sûre, notes vocales corrigées'],
     items: [
       ['Reforzamos la seguridad del sitio con una política de contenido (CSP) y más protecciones de cabeceras.', 'We hardened the site with a Content Security Policy and stronger header protections.', 'Nous avons renforcé la sécurité du site avec une politique de contenu (CSP) et des en-têtes plus stricts.'],
@@ -199,7 +200,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T19:09:51Z',
     title: ['Vistas en las publicaciones', 'Views on posts', 'Vues sur les publications'],
     items: [
       ['Cada publicación muestra cuántas personas la han visto, con un ícono de ojo 👁️ junto a las demás acciones.', 'Every post shows how many people have seen it, with an eye icon 👁️ beside the other actions.', 'Chaque publication indique combien de personnes l’ont vue, avec une icône œil 👁️ à côté des autres actions.'],
@@ -207,7 +208,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T18:48:59Z',
     title: ['Nexusfera Plus: insignia y marcos', 'Nexusfera Plus: badge and frames', 'Nexusfera Plus : badge et cadres'],
     items: [
       ['Quienes tengan Plus lucen una insignia ⭐ junto a su nombre en toda la app, para que se note.', 'Plus members show a ⭐ badge next to their name across the app, so it stands out.', 'Les membres Plus affichent un badge ⭐ à côté de leur nom partout dans l’app.'],
@@ -216,7 +217,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T18:03:48Z',
     title: ['Preparando Nexusfera Plus', 'Nexusfera Plus is coming', 'Nexusfera Plus arrive'],
     items: [
       ['Estamos preparando Nexusfera Plus. En Ajustes puedes ver tu estado; de momento se activa manualmente.', 'We’re preparing Nexusfera Plus. You can see your status in Settings; for now it’s enabled manually.', 'Nous préparons Nexusfera Plus. Vous voyez votre statut dans Réglages ; pour l’instant activé manuellement.'],
@@ -224,7 +225,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T17:58:33Z',
     title: ['Notas de voz', 'Voice notes', 'Notes vocales'],
     items: [
       ['Graba y envía notas de voz en mensajes y publicaciones con el botón del micrófono.', 'Record and send voice notes in messages and posts with the mic button.', 'Enregistrez et envoyez des notes vocales dans les messages et publications avec le bouton micro.'],
@@ -232,7 +233,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T17:46:40Z',
     title: ['Buscador más inteligente', 'Smarter search', 'Recherche plus intelligente'],
     items: [
       ['La búsqueda de comunidades ahora entiende el significado, no solo las palabras exactas.', 'Community search now understands meaning, not just exact words.', 'La recherche de communautés comprend désormais le sens, pas seulement les mots exacts.'],
@@ -240,7 +241,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T17:34:20Z',
     title: ['Tarjetas de repaso', 'Review flashcards', 'Cartes de révision'],
     items: [
       ['Convierte tus apuntes y PDF en mazos de tarjetas: NexusIA crea las preguntas por ti.', 'Turn your notes and PDFs into decks of cards: NexusIA writes the questions for you.', 'Transformez vos notes et PDF en paquets de cartes : NexusIA rédige les questions.'],
@@ -249,7 +250,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T17:23:18Z',
     title: ['Notificaciones push', 'Push notifications', 'Notifications push'],
     items: [
       ['Actívalas en Ajustes para enterarte de menciones, comentarios y mensajes aunque tengas la app cerrada.', 'Turn them on in Settings to hear about mentions, comments and messages even when the app is closed.', 'Activez-les dans Réglages pour les mentions, commentaires et messages même app fermée.'],
@@ -257,7 +258,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T17:12:33Z',
     title: ['Más rápida y estable', 'Faster and more stable', 'Plus rapide et plus stable'],
     items: [
       ['Las tareas pesadas ahora corren en segundo plano, así la app responde más rápido.', 'Heavy tasks now run in the background, so the app responds faster.', 'Les tâches lourdes s’exécutent en arrière-plan, l’app répond plus vite.'],
@@ -266,7 +267,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T16:08:46Z',
     title: ['Más uso de IA y se renueva cada 6 horas', 'More AI use, renewing every 6 hours', 'Plus d’IA, renouvelée toutes les 6 heures'],
     items: [
       ['Tu cupo de IA ahora se renueva cada 6 horas (antes era diario).', 'Your AI allowance now renews every 6 hours (it used to be daily).', 'Ton quota d’IA se renouvelle désormais toutes les 6 heures (c’était quotidien).'],
@@ -274,7 +275,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T04:37:37Z',
     title: ['Historias', 'Stories', 'Stories'],
     items: [
       ['Sube historias (foto o video) que duran 24 horas; tu foto de perfil se resalta con un anillo de colores cuando tienes una, como en TikTok e Instagram.', 'Share stories (photo or video) that last 24 hours; your profile photo gets a colorful ring when you have one, like on TikTok and Instagram.', 'Publie des stories (photo ou vidéo) qui durent 24 h ; ta photo de profil s’entoure d’un anneau coloré quand tu en as une, comme sur TikTok et Instagram.'],
@@ -283,21 +284,21 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T06:11:34Z',
     title: ['Programa tus publicaciones', 'Schedule your posts', 'Programme tes publications'],
     items: [
       ['Al publicar, toca el reloj 🗓️ para elegir fecha y hora. La publicación queda privada hasta ese momento y luego aparece sola para todos.', 'When posting, tap the clock 🗓️ to pick a date and time. The post stays private until then, and appears for everyone on its own.', 'En publiant, touche l’horloge 🗓️ pour choisir la date et l’heure. La publication reste privée jusque-là, puis apparaît pour tout le monde.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T06:04:34Z',
     title: ['Descubre personas', 'Discover people', 'Découvre des personnes'],
     items: [
       ['En Buscar → Personas ahora te sugerimos a quién seguir según tus intereses en común, sin repetir a quienes ya sigues.', 'In Search → People we now suggest who to follow based on your shared interests, without repeating people you already follow.', 'Dans Recherche → Personnes, nous te suggérons désormais qui suivre selon vos intérêts communs, sans répéter ceux que tu suis déjà.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T06:01:20Z',
     title: ['Emojis y stickers', 'Emojis and stickers', 'Émojis et autocollants'],
     items: [
       ['Ahora puedes enviar emojis y stickers en los comentarios y en los chats privados, y crear tus propios stickers desde una imagen.', 'You can now send emojis and stickers in comments and private chats, and create your own stickers from an image.', 'Tu peux maintenant envoyer des émojis et des autocollants dans les commentaires et les chats privés, et créer tes propres autocollants à partir d’une image.'],
@@ -305,14 +306,14 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T05:37:11Z',
     title: ['Edita tus publicaciones', 'Edit your posts', 'Modifie tes publications'],
     items: [
       ['Ahora puedes editar el texto de tus publicaciones desde el menú (···) → Editar. Queda una marca de "editado".', 'You can now edit the text of your posts from the (···) menu → Edit. An "edited" mark is shown.', 'Tu peux maintenant modifier le texte de tes publications depuis le menu (···) → Modifier. Une mention « modifié » apparaît.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T05:12:37Z',
     title: ['Guía de estudio con tus apuntes y NexusIA', 'Study guide from your notes with NexusIA', 'Guide d’étude avec tes notes et NexusIA'],
     items: [
       ['Sube apuntes, PDF, diapositivas o documentos y NEXUSFERA te arma una guía de estudio ordenada, fiel a tu material.', 'Upload notes, a PDF, slides or documents and NEXUSFERA builds you an ordered study guide, faithful to your material.', 'Téléverse des notes, un PDF, des diapositives ou des documents et NEXUSFERA te crée un guide d’étude ordonné, fidèle à ton contenu.'],
@@ -321,7 +322,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-25',
+    at: '2026-12-25T00:00:00',
     after: '2026-12-25',
     gift: 'xmas2026',
     title: ['🎄 Sorpresa de Navidad', '🎄 Christmas surprise', '🎄 Surprise de Noël'],
@@ -331,7 +332,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T03:59:16Z',
     title: ['Fondo de perfil y quién está en línea', 'Profile background and who is online', 'Fond de profil et qui est en ligne'],
     items: [
       ['Pon una imagen de fondo en tu perfil. Si no eliges ninguna, se muestra un diseño propio de NEXUSFERA para que siempre luzca bien.', 'Set a background image on your profile. With none, a built-in NEXUSFERA design is shown so it always looks finished.', 'Mets une image de fond sur ton profil. Sans image, un design NEXUSFERA intégré s’affiche pour un rendu toujours soigné.'],
@@ -339,7 +340,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T03:20:14Z',
     title: ['Edición de Navidad: marcos de perfil y tu región', 'Christmas edition: profile frames and your region', 'Édition de Noël : cadres de profil et ta région'],
     items: [
       ['Los primeros marcos para el perfil, con tema navideño (Navidad, dorado, nieve, pino). Elígelo en Ajustes y aparecerá alrededor de tu foto en toda la app.', 'The first profile frames, Christmas-themed (Christmas, gold, snow, evergreen). Pick one in Settings and it appears around your photo everywhere.', 'Les premiers cadres de profil, sur le thème de Noël (Noël, doré, neige, sapin). Choisis-le dans les Réglages ; il entoure ta photo partout.'],
@@ -348,7 +349,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T02:50:37Z',
     title: ['Estudia a tu manera y cambia de idioma sin errores', 'Study your way, and switch language without errors', 'Étudie à ta façon et change de langue sans erreur'],
     items: [
       ['Al subir un documento, apuntes o diapositivas, ahora eliges cómo estudiarlos: solo los puntos clave, o los puntos clave con su explicación, y si quieres además un test.', 'When you upload a document, notes or slides, you now choose how to study: just the key points, or the key points with an explanation — and whether to also get a test.', 'En important un document, des notes ou des diapositives, tu choisis comment étudier : seulement les points clés, ou les points clés avec explication — et si tu veux aussi un test.'],
@@ -356,7 +357,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T02:40:09Z',
     title: ['Tú decides quién ve tu perfil', 'You decide who sees your profile', 'Tu décides qui voit ton profil'],
     items: [
       ['Cuentas privadas: si la activas en Ajustes, solo tus seguidores aprobados ven lo que publicas y tú aceptas quién te sigue.', 'Private accounts: turn it on in Settings and only your approved followers see your posts — you approve who follows you.', 'Comptes privés : active-le dans Réglages et seuls tes abonnés approuvés voient tes publications — tu valides qui te suit.'],
@@ -365,7 +366,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T02:21:50Z',
     title: ['Instala NEXUSFERA y sube archivos más grandes', 'Install NEXUSFERA and upload bigger files', 'Installe NEXUSFERA et importe des fichiers plus grands'],
     items: [
       ['Arriba verás un acceso para descargar NEXUSFERA como app; se abre en su propia ventana, con su icono, y funciona como cualquier aplicación.', 'A shortcut at the top lets you install NEXUSFERA as an app; it opens in its own window, with its own icon, like any app.', 'Un raccourci en haut te permet d’installer NEXUSFERA comme une app ; elle s’ouvre dans sa propre fenêtre, avec son icône.'],
@@ -373,7 +374,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T02:12:46Z',
     title: ['Estudia desde tus diapositivas', 'Study from your slides', 'Révise à partir de tes diapositives'],
     items: [
       ['En Aprender ya puedes subir diapositivas de PowerPoint (.pptx), además de documentos de Word (.docx) y OpenDocument (.odp/.odt), no solo PDF o apuntes.', 'In Learn you can now upload PowerPoint slides (.pptx), as well as Word (.docx) and OpenDocument (.odp/.odt) files, not just PDFs or notes.', 'Dans Apprendre, tu peux maintenant importer des diapositives PowerPoint (.pptx), ainsi que des fichiers Word (.docx) et OpenDocument (.odp/.odt), pas seulement des PDF ou des notes.'],
@@ -381,14 +382,14 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T02:06:27Z',
     title: ['Mira quién sigue a quién', 'See who follows who', 'Vois qui suit qui'],
     items: [
       ['Toca “seguidores” o “seguidos” en cualquier perfil para ver la lista de personas, con su insignia, y seguir o dejar de seguir desde ahí.', 'Tap “followers” or “following” on any profile to see the list of people, with their badge, and follow or unfollow right there.', 'Touche « abonnés » ou « abonnements » sur un profil pour voir la liste, avec les badges, et suivre ou ne plus suivre directement.'],
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T01:37:51Z',
     title: ['Cinco idiomas nuevos en la interfaz', 'Five new interface languages', 'Cinq nouvelles langues d’interface'],
     items: [
       ['NEXUSFERA ya habla portugués, italiano, alemán, ruso y árabe, además de español, inglés y francés.', 'NEXUSFERA now speaks Portuguese, Italian, German, Russian and Arabic, on top of Spanish, English and French.', 'NEXUSFERA parle désormais portugais, italien, allemand, russe et arabe, en plus de l’espagnol, l’anglais et le français.'],
@@ -396,7 +397,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T01:04:01Z',
     title: ['Noticias por región y muchos más países', 'News by region and many more countries', 'Actualités par région et beaucoup plus de pays'],
     items: [
       ['Nuevo selector “Regiones” en Noticias: Hispanoamérica, Norteamérica, Europa, África, Asia y Oceanía.', 'New “Regions” picker in News: Hispanic America, North America, Europe, Africa, Asia and Oceania.', 'Nouveau sélecteur « Régions » dans Actualités : Amérique hispanique, du Nord, Europe, Afrique, Asie et Océanie.'],
@@ -404,7 +405,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-24T00:34:43Z',
     title: ['Noticias de tu país y temas para estudiantes', 'News from your country and student topics', 'Actualités de ton pays et thèmes étudiants'],
     items: [
       ['Nueva pestaña “Nacional” en Noticias: titulares de medios de tu propio país.', 'New “National” tab in News: headlines from your own country’s outlets.', 'Nouvel onglet « National » dans Actualités : les titres des médias de ton pays.'],
@@ -414,7 +415,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    at: '2026-12-23T23:46:21Z',
     title: ['Nexus IA renovada, Aprender y más seguridad', 'Nexus AI revamped, Learn and more security', 'Nexus IA renouvelée, Apprendre et plus de sécurité'],
     items: [
       ['Nexus IA ahora responde bien hasta las preguntas más complejas, y si un modelo falla, cambia solo a otro.', 'Nexus AI now answers even the most complex questions, and switches model on its own if one fails.', 'Nexus IA répond désormais même aux questions complexes, et change de modèle tout seul en cas d’échec.'],
@@ -426,7 +427,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-23',
+    at: '2026-12-23T03:40:04Z',
     title: ['Seguridad y novedades', 'Security and what’s new', 'Sécurité et nouveautés'],
     items: [
       ['Esta sección de Novedades: cada mejora de NEXUSFERA se muestra aquí.', 'This What’s new section: every NEXUSFERA improvement shows up here.', 'Cette section Nouveautés : chaque amélioration de NEXUSFERA y apparaît.'],
@@ -435,7 +436,7 @@ export const CHANGELOG: Update[] = [
     ],
   },
   {
-    date: '2026-12-22',
+    at: '2026-12-23T03:40:04Z',
     title: ['Vídeos, verificación y feed', 'Videos, verification and feed', 'Vidéos, vérification et fil'],
     items: [
       ['Sección de vídeos tipo feed vertical: me gusta, comentar, compartir, guardar, seguir y crear.', 'Short-video feed: like, comment, share, save, follow and create.', 'Fil de vidéos courtes : j’aime, commenter, partager, enregistrer, suivre et créer.'],
@@ -446,4 +447,17 @@ export const CHANGELOG: Update[] = [
     ],
   },
 ];
-export const latestUpdate = CHANGELOG[0]?.date ?? '';
+export const latestUpdate = CHANGELOG[0]?.at ?? '';
+
+/** An update's publication moment on the reader's clock, as sortable `YYYY-MM-DDTHH:mm:ss`. */
+export function localAt(at: string, tz?: string) {
+  if (!at.endsWith('Z')) return at;
+  const f = (timeZone?: string) => new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short', timeStyle: 'medium' }).format(new Date(at)).replace(' ', 'T');
+  try { return f(tz || undefined); } catch { return f(); }
+}
+/** Date and time of an update, written in the reader's language and time zone. */
+export const publishedAt = (at: string, locale: string, tz?: string) =>
+  new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(`${localAt(at, tz)}Z`));
+
+/** Whether there is something newer than what this device last saw. Older versions stored only a day: '2026-12-26' reached the Pomodoro entry. */
+export const isUnseen = (seen: string | null) => (seen === '2026-12-26' ? '2026-12-26T02:26:16Z' : seen ?? '') < latestUpdate;

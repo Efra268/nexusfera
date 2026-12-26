@@ -126,7 +126,7 @@ export async function progress(me: Me) {
   const [subjects, recent, days] = await Promise.all([
     q('SELECT subject,count(*)::int AS quizzes,round(avg(score))::int AS average,max(score) AS best FROM quizzes WHERE user_id=$1 AND score IS NOT NULL GROUP BY subject ORDER BY quizzes DESC', [me.id]),
     q('SELECT id,subject,topic,level,score,created_at FROM quizzes WHERE user_id=$1 ORDER BY created_at DESC LIMIT 12', [me.id]),
-    q(`SELECT DISTINCT ((now() AT TIME ZONE 'UTC')::date-(finished_at AT TIME ZONE 'UTC')::date) AS ago FROM quizzes WHERE user_id=$1 AND finished_at IS NOT NULL ORDER BY ago`, [me.id]),
+    q(`SELECT DISTINCT ((now() AT TIME ZONE $2::text)::date-(finished_at AT TIME ZONE $2::text)::date) AS ago FROM quizzes WHERE user_id=$1 AND finished_at IS NOT NULL ORDER BY ago`, [me.id, me.timezone]),
   ]);
   let streak = 0;
   const first = days[0]?.ago;

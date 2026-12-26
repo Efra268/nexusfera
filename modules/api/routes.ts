@@ -74,7 +74,7 @@ const withCookie = (token: string) => authJson(token, [token]);
 const ua = (r: Request) => r.headers.get('user-agent') ?? '';
 
 // Accounts
-route('POST /auth/signup', 'public', 'Create an account and sign in', z.object({ email: z.email().max(200), password, name: line(60, 1), handle, birthdate: z.iso.date(), country: z.string().refine(isCountry, 'bad_country'), locale, interests: z.array(topic).max(15), terms: z.literal(true) }), async (c) => withCookie(await auth.signup(c.body, ua(c.req), c.ip)));
+route('POST /auth/signup', 'public', 'Create an account and sign in', z.object({ email: z.email().max(200), password, name: line(60, 1), handle, birthdate: z.iso.date(), country: z.string().refine(isCountry, 'bad_country'), locale, interests: z.array(topic).max(15), timezone: z.string().max(60).optional(), terms: z.literal(true) }), async (c) => withCookie(await auth.signup(c.body, ua(c.req), c.ip)));
 route('POST /auth/login', 'public', 'Sign in', z.object({ email: z.string().max(200), password: z.string().max(200) }), async (c) => withCookie(await auth.login(c.body.email, c.body.password, ua(c.req), c.ip)));
 route('POST /auth/forgot', 'public', 'Email a one-time password-reset code. email, locale', z.object({ email: z.email().max(200), locale: locale.optional() }), (c) => auth.requestReset(c.body.email, c.ip, c.body.locale ?? 'es'));
 route('POST /auth/reset', 'public', 'Set a new password with the emailed code. email, code, password', z.object({ email: z.email().max(200), code: z.string().length(6), password }), async (c) => withCookie(await auth.resetPassword(c.body.email, c.body.code, c.body.password, ua(c.req), c.ip)));

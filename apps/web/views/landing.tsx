@@ -27,7 +27,7 @@ export function Landing({ locale: first, countries: firstCountries, today }: { l
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setError(null);
     try {
-      if (up) { await api('POST', '/auth/signup', { ...f, locale }); location.href = '/home'; }
+      if (up) { await api('POST', '/auth/signup', { ...f, locale, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }); location.href = '/home'; }
       else if (login) { await api('POST', '/auth/login', { email: f.email, password: f.password }); location.href = '/home'; }
       else if (forgot) { const r: any = await api('POST', '/auth/forgot', { email: f.email, locale }); if (r?.email_configured === false) throw new ApiError('email_off'); setMode('reset'); setBusy(false); }
       else { await api('POST', '/auth/reset', { email: f.email, code: f.code, password: f.password }); location.href = '/home'; }

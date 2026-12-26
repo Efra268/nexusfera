@@ -1,3 +1,4 @@
+import { isTimezone } from '../auth/auth';
 import { one, q } from '@nexusfera/database/client';
 import { AppError } from '@nexusfera/security/guard';
 import { DEBATE_TOPICS } from '@nexusfera/core/lexicon';
@@ -83,7 +84,6 @@ export const FRAMES = ['none', 'christmas', 'gold', 'snow', 'evergreen', 'newyea
 export const PLUS_FRAMES = ['aura', 'royal'] as const;
 /** Built-in profile covers served from /covers/<name>.svg, usable without uploading an image. */
 export const PRESET_COVERS = ['xmas'];
-const isTimezone = (tz: string) => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; } };
 export async function updateProfile(me: Me, i: Partial<Pick<Me, 'name' | 'bio' | 'country' | 'occupation' | 'university' | 'locale' | 'interests' | 'show_presence' | 'read_receipts' | 'private' | 'followers_public' | 'following_public' | 'timezone' | 'frame'>> & { avatar_id?: string | null; cover_id?: string | null }) {
   if (i.avatar_id && !(await one(`SELECT 1 FROM media WHERE id=$1 AND owner_id=$2 AND kind='image' AND received=parts`, [i.avatar_id, me.id]))) throw new AppError(400, 'bad_media');
   if (i.cover_id) {

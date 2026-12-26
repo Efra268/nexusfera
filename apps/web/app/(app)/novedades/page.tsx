@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { CHANGELOG, latestUpdate, type Update } from '@/lib/changelog';
+import { CHANGELOG, latestUpdate, localAt, publishedAt, type Update } from '@/lib/changelog';
 import { Dialog } from '@/components/ui';
 import { api, useApp } from '@/lib/client';
 
@@ -17,11 +17,15 @@ export default function Novedades() {
   const [claimed, setClaimed] = useState(false);
   // Mark the newest update as seen on this device, so the menu dot clears.
   useEffect(() => { try { localStorage.setItem('nx-seen-news', latestUpdate); window.dispatchEvent(new Event('nx-news-seen')); } catch { /* private mode */ } }, []);
-  const today = localDay(me.timezone);
+  // El Salvador is the profile default, so for anyone who never picked a region the device's own zone wins (known only after the first paint).
+  const [device, setDevice] = useState('');
+  useEffect(() => setDevice(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
+  const tz = me.timezone === 'America/El_Salvador' ? device || me.timezone : me.timezone;
+  const today = localDay(tz);
   // The gift can be opened from the 25th through 7 January (Orthodox Christmas); the update itself stays listed afterwards.
   const inWindow = today >= '2026-12-25' && today <= '2027-01-07';
-  // Newest date first; entries sharing a date keep their order in the file (newest on top).
-  const list = useMemo(() => CHANGELOG.filter((u) => !u.after || u.after <= today).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)), [today]);
+  // Newest first; entries published together keep their order in the file.
+  const list = useMemo(() => CHANGELOG.filter((u) => !u.after || u.after <= today).sort((a, b) => localAt(b.at, tz).localeCompare(localAt(a.at, tz))), [today, tz]);
   const already = (u: Update) => !!u.gift && (me.seasons ?? []).includes(u.gift);
   const claim = async () => { if (!gift?.gift) return; try { await api('POST', '/season/claim', { season: gift.gift }); await refresh(); setClaimed(true); } catch (e) { fail(e); } };
   return <>
@@ -29,7 +33,7 @@ export default function Novedades() {
     <div className="rule" />
     {list.map((u) => {
       const inner = <article className="story">
-        <p className="small mute">{new Date(`${u.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+        <p className="small mute"><time dateTime={u.at}>{publishedAt(u.at, locale, tz)}</time></p>
         <h2>{u.title[i]}</h2>
         <ul className="stack" style={{ gap: '.5rem', marginTop: '.6rem' }}>{u.items.map((it, n) => <li key={n} className="row" style={{ alignItems: 'flex-start', gap: '.6rem' }}><span className="orb" style={{ '--c': 'var(--accent)' } as any} aria-hidden /><span className="grow">{it[i]}</span></li>)}</ul>
         {u.gift && (already(u)
@@ -37,8 +41,8 @@ export default function Novedades() {
           : inWindow ? <p style={{ marginTop: '.7rem' }}><span className="btn main">🎁 {t('xmas_gift')}</span></p> : null)}
       </article>;
       return u.gift
-        ? <button key={u.date} className="newsgift" onClick={() => { setClaimed(already(u)); setGift(u); }}>{inner}</button>
-        : <div key={u.date}>{inner}</div>;
+        ? <button key={u.title[0]} className="newsgift" onClick={() => { setClaimed(already(u)); setGift(u); }}>{inner}</button>
+        : <div key={u.title[0]}>{inner}</div>;
     })}
     {gift && <Dialog title={gift.title[i]} onClose={() => setGift(null)}>
       <div className="stack" style={{ textAlign: 'center', alignItems: 'center', gap: '1rem' }}>

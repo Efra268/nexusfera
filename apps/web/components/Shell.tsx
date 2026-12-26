@@ -3,7 +3,7 @@ import { Bell, BookOpen, Bookmark, Clapperboard, House, ListTodo, LogOut, Mail, 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { latestUpdate } from '@/lib/changelog';
+import { isUnseen } from '@/lib/changelog';
 import { api, useApi, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { AccountSwitcher } from './AccountSwitcher';
@@ -22,7 +22,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname(), nexus = useNexus();
   const [more, setMore] = useState(false);
   const [freshNews, setFreshNews] = useState(false);
-  useEffect(() => { const check = () => { try { setFreshNews(localStorage.getItem('nx-seen-news') !== latestUpdate); } catch { /* private mode */ } }; check(); window.addEventListener('nx-news-seen', check); return () => window.removeEventListener('nx-news-seen', check); }, []);
+  useEffect(() => { const check = () => { try { setFreshNews(isUnseen(localStorage.getItem('nx-seen-news'))); } catch { /* private mode */ } }; check(); window.addEventListener('nx-news-seen', check); return () => window.removeEventListener('nx-news-seen', check); }, []);
   useEffect(() => { if (path === '/novedades') setFreshNews(false); }, [path]);
   const wide = /^\/(nexus|messages|admin|moderation)/.test(path);
   const at = (h: string) => (path === h || path.startsWith(`${h}/`) ? 'page' as const : undefined);
