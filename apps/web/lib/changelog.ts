@@ -6,6 +6,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 
 export const CHANGELOG: Update[] = [
   {
+    date: '2026-12-26',
+    title: ['Elige cómo ver tu inicio', 'Choose how your home feels', 'Choisis ton fil d’accueil'],
+    items: [
+      ['En “Para ti” añadimos un selector rápido: Todo, Aprender, Debates y Descubrir. Ajusta lo que ves sin esconder nada más.', 'In “For you” we added a quick selector: All, Learn, Debates and Discover. It shapes what you see without hiding anything else.', 'Dans « Pour vous », un sélecteur rapide : Tout, Apprendre, Débats et Découvrir. Il oriente ton fil sans rien masquer.'],
+      ['“Aprender” da más peso a temas de estudio y a tu nivel académico; “Debates” resalta las discusiones con argumentos.', '“Learn” gives more weight to study topics and your academic level; “Debates” highlights argument-driven discussions.', '« Apprendre » valorise les sujets d’étude et ton niveau ; « Débats » met en avant les discussions argumentées.'],
+    ],
+  },
+  {
     date: '2026-12-25',
     title: ['Mejor en cada pantalla', 'Better on every screen', 'Mieux sur chaque écran'],
     items: [
