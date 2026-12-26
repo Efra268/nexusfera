@@ -1,23 +1,31 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { ApiError } from './client';
 
 /**
  * Real offline support, built only on IndexedDB and same-origin fetch — it never touches sw.js
  * (Web Push) or the CSP. Two stores: `saved` holds items the user chose to keep on the device
  * (flashcard decks, personal notes and study guides), and `queue` holds changes made while offline
  * (SM-2 reviews and note edits) to replay, in order, when the connection returns.
+ * Every account has its own database, so people sharing a device never see or send each other's things.
  */
 export type SavedKind = 'deck' | 'note' | 'guide';
 export type SavedItem<T = any> = { key: string; kind: SavedKind; id: string; title: string; data: T; at: number };
 export type QueueOp = { id?: number; method: string; path: string; body: unknown; at: number };
 
-const DB = 'nexusfera-offline';
+/** The database of the first version, shared by every account on the device. See adoptLegacy. */
+const LEGACY = 'nexusfera-offline';
 const keyOf = (kind: SavedKind, id: string) => `${kind}:${id}`;
-const canUse = () => typeof indexedDB !== 'undefined';
+let account: string | null = null;
+/** Whose things this page reads and writes. AppProvider sets it before any screen renders. */
+export const setOfflineAccount = (userId: string) => { account = userId; };
+const mine = () => `${LEGACY}-${account}`;
+const canUse = () => typeof indexedDB !== 'undefined' && account !== null;
+const changed = () => window.dispatchEvent(new Event('nx-offline-synced'));
 
-function open(): Promise<IDBDatabase> {
+function open(name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const r = indexedDB.open(DB, 1);
+    const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => {
       const db = r.result;
       if (!db.objectStoreNames.contains('saved')) db.createObjectStore('saved', { keyPath: 'key' });
@@ -28,15 +36,17 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-function tx<T>(store: 'saved' | 'queue', mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return open().then((db) => new Promise<T>((resolve, reject) => {
+function tx<T>(store: 'saved' | 'queue', mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>, name = mine()): Promise<T> {
+  return open(name).then((db) => new Promise<T>((resolve, reject) => {
     const t = db.transaction(store, mode);
     const req = run(t.objectStore(store));
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-    t.oncomplete = () => db.close();
+    t.oncomplete = () => { db.close(); resolve(req.result); };
+    t.onabort = () => { db.close(); reject(t.error); };
   }));
 }
+const drop = (name: string) => new Promise<void>((done) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = () => done(); });
+/** Erases everything this account kept on the device (used when the account is deleted). */
+export const forgetOffline = async () => { if (canUse()) await drop(mine()); };
 
 // ── Saved items ────────────────────────────────────────────────────────────────
 export async function saveOffline<T>(kind: SavedKind, id: string, title: string, data: T): Promise<void> {
@@ -72,34 +82,78 @@ export async function queueCount(): Promise<number> {
   return tx<number>('queue', 'readonly', (s) => s.count());
 }
 
+const send = (method: string, path: string, body?: unknown) =>
+  fetch(`/api${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+/** Answers that may be different later: signed out, too many requests or server trouble. The change is kept. */
+const later = (status: number) => status >= 500 || [401, 408, 429].includes(status);
+const read = async (path: string) => { const r = await send('GET', path); if (!r.ok) throw new Error(path); return r.json(); };
+
 /**
- * Replays queued operations in order. Each is sent to /api; a success or a 4xx (a change the
- * server rejects can never succeed on retry) drops it, while a network or server error stops the
- * flush so order is preserved for the next attempt. Returns how many were sent.
+ * The first version kept every account's things in one database without saying whose they were. Each
+ * account takes only what the server confirms as its own; the rest stays there, unseen, until its owner
+ * signs in on this device. The old database is removed once it is empty.
+ */
+async function adoptLegacy(): Promise<void> {
+  try { if (localStorage.getItem('nx-offline-split')) return; } catch { return; }
+  const all = <T,>(store: 'saved' | 'queue') => tx<T[]>(store, 'readonly', (s) => s.getAll() as IDBRequest<T[]>, LEGACY);
+  const items = await all<SavedItem>('saved'), ops = await all<QueueOp>('queue');
+  if (items.length || ops.length) {
+    const ids = (rows: { id: string }[]) => new Set(rows.map((x) => x.id));
+    const own: Record<SavedKind, Set<string>> = { note: ids(await read('/study/notes')), deck: ids((await read('/learn/decks')).decks), guide: ids(await read('/learn/materials')) };
+    const cards = new Set<string>();
+    let moved = 0;
+    for (const it of items.filter((x) => own[x.kind].has(x.id))) {
+      if (it.kind === 'deck') for (const c of it.data.cards ?? []) cards.add(c.id);
+      if (!(await getOffline(it.kind, it.id))) await tx('saved', 'readwrite', (s) => s.put(it));
+      await tx('saved', 'readwrite', (s) => s.delete(it.key), LEGACY);
+      moved++;
+    }
+    for (const { id, ...op } of ops) {
+      const [, note] = op.path.match(/^\/study\/notes\/([^/]+)$/) ?? [], [, card] = op.path.match(/^\/learn\/cards\/([^/]+)\/review$/) ?? [];
+      if (!own.note.has(note) && !cards.has(card)) continue;
+      await tx('queue', 'readwrite', (s) => s.add(op));
+      await tx('queue', 'readwrite', (s) => s.delete(id!), LEGACY);
+      moved++;
+    }
+    if (moved) changed();
+    if (moved < items.length + ops.length) return;
+  }
+  await drop(LEGACY);
+  try { localStorage.setItem('nx-offline-split', '1'); } catch { /* checked again next time */ }
+}
+
+/**
+ * Replays this account's queued changes in order and returns how many the server accepted. A change it
+ * rejects for good (the note no longer exists) is dropped; anything that may work later stops the
+ * replay, keeping the order. Nothing is sent when another tab has switched to a different account.
  */
 export async function flushQueue(): Promise<number> {
   if (!canUse()) return 0;
-  const ops = await tx<QueueOp[]>('queue', 'readonly', (s) => s.getAll() as IDBRequest<QueueOp[]>);
-  ops.sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
-  let done = 0;
-  for (const op of ops) {
-    try {
-      const r = await fetch(`/api${op.path}`, { method: op.method, headers: { 'Content-Type': 'application/json' }, body: op.body === undefined ? undefined : JSON.stringify(op.body) });
-      if (!r.ok && r.status >= 500) break; // server trouble: keep it for later, preserve order
-    } catch { break; } // offline again: stop, keep the rest
-    await tx('queue', 'readwrite', (s) => s.delete(op.id!));
-    done++;
-  }
-  return done;
+  const run = async () => {
+    try { if ((await read('/me')).me.id !== account) return 0; await adoptLegacy(); } catch { return 0; }
+    const ops = await tx<QueueOp[]>('queue', 'readonly', (s) => s.getAll() as IDBRequest<QueueOp[]>);
+    ops.sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
+    let done = 0;
+    for (const op of ops) {
+      let r: Response;
+      try { r = await send(op.method, op.path, op.body); } catch { break; } // offline again
+      if (later(r.status)) break;
+      await tx('queue', 'readwrite', (s) => s.delete(op.id!));
+      if (r.ok) done++;
+    }
+    return done;
+  };
+  // One replay at a time across tabs, so no change is sent twice.
+  return navigator.locks ? navigator.locks.request(mine(), run) : run();
 }
 
-/** An online/offline request: when online, send it live; otherwise record it to replay later. */
+/** Sends a change now, or records it to replay later (returns false). A change the server rejects for good throws. */
 export async function sendOrQueue(method: string, path: string, body?: unknown): Promise<boolean> {
-  if (typeof navigator !== 'undefined' && navigator.onLine) {
-    try {
-      const r = await fetch(`/api${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-      if (r.ok || r.status < 500) return true;
-    } catch { /* fall through to queue */ }
+  if (navigator.onLine) {
+    let r: Response | null = null;
+    try { r = await send(method, path, body); } catch { /* no connection after all */ }
+    if (r?.ok) return true;
+    if (r && !later(r.status)) throw new ApiError((await r.json().catch(() => null))?.error ?? 'server');
   }
   await queueOp(method, path, body);
   return false;
@@ -122,7 +176,7 @@ export function useOnline(): boolean {
 export function useSaved() {
   const [keys, setKeys] = useState<Set<string>>(new Set());
   const refresh = useCallback(() => { savedKeys().then(setKeys).catch(() => {}); }, []);
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { refresh(); window.addEventListener('nx-offline-synced', refresh); return () => window.removeEventListener('nx-offline-synced', refresh); }, [refresh]);
   const has = useCallback((kind: SavedKind, id: string) => keys.has(keyOf(kind, id)), [keys]);
   return { has, refresh };
 }

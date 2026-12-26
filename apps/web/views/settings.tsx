@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, Dialog, Empty, Load, Req, ReqNote, TopicOrb } from '@/components/ui';
 import { ApiError, api, coverUrl, uploadFile, useApi, useApp, xmasLive } from '@/lib/client';
 import { errorText, LOCALES, type Key } from '@/lib/i18n';
+import { forgetOffline } from '@/lib/offline';
 import { TIMEZONES } from '@/lib/timezones';
 import { TOPICS } from '@/lib/topics';
 
@@ -97,7 +98,7 @@ export function Settings({ served }: { served: { locale: string; countries: [str
 export function DeleteAccount({ onClose }: { onClose(): void }) {
   const { t, fail } = useApp();
   const [pw, setPw] = useState(''), [bad, setBad] = useState('');
-  return <Dialog title={t('delete_account')} onClose={onClose}><p>{t('delete_account_q')}</p><label className="field"><Req>{t('password')}</Req><input type="password" required aria-invalid={!!bad || undefined} aria-describedby={bad ? 'del-error' : undefined} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />{bad && <small id="del-error" role="alert" className="bad">{bad}</small>}</label><div className="row end"><button className="btn" onClick={onClose}>{t('cancel')}</button><button className="btn risk" disabled={!pw} onClick={async () => { try { await api('POST', '/me/delete', { password: pw }); location.href = '/'; } catch (e) { if (e instanceof ApiError && e.code === 'bad_password') setBad(errorText(t, e.code)); else fail(e); } }}>{t('delete_account')}</button></div></Dialog>;
+  return <Dialog title={t('delete_account')} onClose={onClose}><p>{t('delete_account_q')}</p><label className="field"><Req>{t('password')}</Req><input type="password" required aria-invalid={!!bad || undefined} aria-describedby={bad ? 'del-error' : undefined} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />{bad && <small id="del-error" role="alert" className="bad">{bad}</small>}</label><div className="row end"><button className="btn" onClick={onClose}>{t('cancel')}</button><button className="btn risk" disabled={!pw} onClick={async () => { try { await api('POST', '/me/delete', { password: pw }); await forgetOffline().catch(() => {}); location.href = '/'; } catch (e) { if (e instanceof ApiError && e.code === 'bad_password') setBad(errorText(t, e.code)); else fail(e); } }}>{t('delete_account')}</button></div></Dialog>;
 }
 /** Pending follow requests, shown only when there are any to approve. */
 export function FollowRequests() {

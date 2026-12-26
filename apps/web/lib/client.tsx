@@ -3,6 +3,7 @@ import type { Latest } from './news';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Me } from '@nexusfera/modules/auth/auth';
 import { dirOf, errorText, translator, type Locale, type Tr } from './i18n';
+import { setOfflineAccount } from './offline';
 import { playTone } from './sound';
 
 export class ApiError extends Error { constructor(public code: string, public fields: string[] = []) { super(code); } }
@@ -57,9 +58,11 @@ export const useApp = () => useContext(Ctx);
 
 export function AppProvider({ initial, latest, children }: { latest: Latest; initial: { me: Me; ai: boolean; badges: App['badges'] }; children: ReactNode }) {
   const [state, setState] = useState(initial);
+  // Set while rendering, not in an effect: the screens below read the device's storage in their own first effects.
+  if (typeof window !== 'undefined') setOfflineAccount(initial.me.id);
   const [note, setNote] = useState<{ text: string; id: number } | null>(null);
   const t = useMemo(() => translator(state.me.locale), [state.me.locale]);
-  const refresh = useCallback(async () => { try { setState(await api('GET', '/me')); } catch { /* the next tick tries again */ } }, []);
+  const refresh = useCallback(async () => { try { const next = await api('GET', '/me'); if (next.me.id !== initial.me.id) return location.reload(); setState(next); } catch { /* the next tick tries again */ } }, [initial.me.id]); // another tab may have switched accounts
   useEffect(() => { document.documentElement.lang = state.me.locale; document.documentElement.dir = dirOf(state.me.locale); }, [state.me.locale]);
   useEffect(() => { displayTz = state.me.timezone || undefined; }, [state.me.timezone]);
   usePolling(refresh, 20_000);
