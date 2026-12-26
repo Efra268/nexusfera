@@ -132,6 +132,7 @@ input[type=checkbox], input[type=radio] { width: 1.15rem; height: 1.15rem; accen
 .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; } .chip:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* The NexusIA badge on an AI-written comment: small, accent-coloured, never pressable. */
 .ai-chip { gap: .25rem; padding: .05rem .45rem; font-size: .72rem; font-weight: 600; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); margin-inline-start: .4rem; }
+.cite-none, .cite-hanging, .cite-block { line-height: 1.8; } .cite-hanging p { padding-inline-start: 1.27cm; text-indent: -1.27cm; } .cite-block { padding-inline-start: 1.27cm; } .cite-block p + p { text-indent: 1.27cm; }
 .chip.slim { padding: .1rem .6rem; font-size: .78rem; font-weight: 600; gap: .3rem; }
 .solved-chip { gap: .25rem; padding: .1rem .6rem; font-size: .78rem; font-weight: 600; color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
 .thread > li.solved { background: color-mix(in srgb, var(--ok) 8%, transparent); }
