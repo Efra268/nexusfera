@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-26',
+    title: ['Tu perfil académico y tu aporte', 'Your academic profile and contribution', 'Ton profil académique et ton apport'],
+    items: [
+      ['Cada perfil tiene ahora una pestaña “Académico” con la universidad e intereses, las guías y barajas compartidas, y tus debates destacados.', 'Every profile now has an “Academic” tab with university and interests, shared guides and decks, and your featured debates.', 'Chaque profil a désormais un onglet « Académique » : université et centres d’intérêt, guides et jeux partagés, et tes débats en vedette.'],
+      ['Y un índice de Aporte Intelectual que mide lo que de verdad aportas: cuánto guardan, clonan y encuentran útil los demás, y tu participación en debates. No cuenta los me gusta vacíos.', 'And an Intellectual Contribution index that measures what you really add: how much others save, clone and find useful, and your debate participation. Empty likes don’t count.', 'Et un indice d’Apport intellectuel qui mesure ce que tu apportes vraiment : ce que d’autres enregistrent, clonent et trouvent utile, et ta participation aux débats. Les j’aime vides ne comptent pas.'],
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: ['Contexto, no censura', 'Context, not censorship', 'Du contexte, pas de censure'],
     items: [
       ['En publicaciones de debate o actualidad aparece una tarjeta “Contexto IA” que puedes abrir: un resumen neutral, posibles sesgos y otras perspectivas. Nunca borra ni esconde la publicación original.', 'On debate or news posts you can open a “AI context” card: a neutral summary, possible biases and other perspectives. It never deletes or hides the original post.', 'Sur les publications de débat ou d’actualité, une carte « Contexte IA » que tu peux ouvrir : un résumé neutre, des biais possibles et d’autres perspectives. Elle ne supprime ni ne masque jamais la publication d’origine.'],

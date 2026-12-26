@@ -178,6 +178,7 @@ route('GET /media/:id', 'user', 'Image or video, with the permissions of where i
 // People
 route('GET /people/mention', 'user', 'Suggest people to @-mention. q', null, async (c) => { const t = (c.query.get('q') ?? '').trim().slice(0, 24); return t.length < 1 ? [] : people.suggestMentions(c.me, t); });
 route('GET /users/:handle', 'user', 'Profile and posts', null, async (c) => { const profile = await people.profile(c.me.id, c.p.handle); return { profile, posts: await feed.postsByAuthor(c.me.id, profile.id) }; });
+route('GET /users/:handle/academic', 'user', 'Academic tab: shared decks, featured debates and the Aporte Intelectual index', null, (c) => people.academicProfile(c.me.id, c.p.handle));
 route('GET /users/:handle/followers', 'user', 'People who follow this user', null, (c) => people.followList(c.me, c.p.handle, 'followers'));
 route('GET /users/:handle/following', 'user', 'People this user follows', null, (c) => people.followList(c.me, c.p.handle, 'following'));
 route('GET /people', 'user', 'Find people by name, username, bio or role. q, kind (badge), topic', null, (c) => people.findPeople(c.me, { text: (c.query.get('q') ?? '').slice(0, 100), kind: z.enum(ver.KINDS).optional().catch(undefined).parse(c.query.get('kind') ?? undefined), topic: topic.optional().catch(undefined).parse(c.query.get('topic') ?? undefined) }));

@@ -159,7 +159,7 @@ export async function cloneDeck(me: Me, deckId: string) {
        OR (d.community_id IS NOT NULL AND EXISTS (SELECT 1 FROM community_members m WHERE m.community_id = d.community_id AND m.user_id = $2 AND m.role <> 'pending')))`, [deckId, me.id]);
   if (!d) throw new AppError(404, 'not_found');
   const newId = await tx(async (t) => {
-    const [nd] = await t(`INSERT INTO decks (owner_id, title) VALUES ($1, $2) RETURNING id`, [me.id, d.title]);
+    const [nd] = await t(`INSERT INTO decks (owner_id, title, source_deck_id) VALUES ($1, $2, $3) RETURNING id`, [me.id, d.title, deckId]);
     await t(`INSERT INTO flashcards (deck_id, front, back) SELECT $1, front, back FROM flashcards WHERE deck_id = $2`, [nd.id, deckId]);
     return nd.id as string;
   });

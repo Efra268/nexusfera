@@ -177,6 +177,13 @@ dialog { margin: auto; width: min(32rem, calc(100vw - 2rem)); max-height: calc(1
 .context-body h4 { margin: .2rem 0 0; font-size: .78rem; text-transform: none; color: var(--mute); font-weight: 700; }
 .context-body ul { margin: 0; padding-inline-start: 1.1rem; display: grid; gap: .2rem; }
 .context-body .context-note { margin-top: .2rem; font-style: italic; }
+/* Aporte Intelectual: the academic tab's contribution index — real contribution, not empty likes. */
+.aporte { border: 1px solid var(--line); border-radius: 16px; padding: var(--s4); display: grid; gap: .7rem; }
+.aporte-score { display: flex; align-items: baseline; gap: .6rem; }
+.aporte-score strong { font-size: 2.4rem; line-height: 1; color: var(--accent); }
+.aporte-score span { font-weight: 600; }
+.aporte-break { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .4rem .9rem; font-size: .9rem; color: var(--mute); }
+.aporte-break b { color: var(--ink); font-size: 1.05rem; margin-inline-end: .2rem; }
 .acts { display: flex; justify-content: space-between; margin: .5rem 0 -.5rem -.6rem; max-width: 30rem; } .act { display: inline-flex; align-items: center; gap: .4rem; border: 0; background: none; padding: .5rem .6rem; border-radius: 99px; color: var(--mute); font-size: .875rem; text-decoration: none; min-height: 2.4rem; cursor: pointer; } .act:hover { background: var(--well); color: var(--ink); } .act.on { color: var(--magenta); font-weight: 600; } :root[data-theme=dark] .act.on { color: #ff7cc3; }
 .poll { display: grid; gap: .45rem; margin-top: var(--s3); } .poll button, .poll div { position: relative; display: flex; justify-content: space-between; gap: 1rem; padding: .55rem .9rem; border: 1.5px solid var(--line); border-radius: 10px; background: none; text-align: start; overflow: hidden; isolation: isolate; } .poll button:hover { border-color: var(--accent); } .poll i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 18%, transparent); z-index: -1; } .poll .mine { border-color: var(--accent); font-weight: 600; }
 .thread { display: grid; } .thread > li { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0 var(--s3); padding: var(--s4) var(--s5) 0; position: relative; } .thread li li { display: grid; grid-template-columns: 1.75rem 1fr; gap: 0 var(--s3); padding-top: var(--s4); }

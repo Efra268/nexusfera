@@ -24,6 +24,7 @@ export function Profile({ handle }: { handle: string }) {
   const q = useApi<{ profile: any; posts: Post[] }>(`/users/${encodeURIComponent(handle)}`);
   const [report, setReport] = useState(false);
   const [list, setList] = useState<null | 'followers' | 'following'>(null);
+  const [tab, setTab] = useState<'posts' | 'academic'>('posts');
   const act = async (f: () => Promise<unknown>) => { try { await f(); await q.load(); } catch (e) { fail(e); } };
   return <Load q={q}>{({ profile: p, posts }) => <>
     <div className="cover" style={p.cover_id && !(p.cover_id === 'preset:xmas' && !xmasLive()) ? { backgroundImage: `url(${coverUrl(p.cover_id)})` } : undefined} />
@@ -38,7 +39,10 @@ export function Profile({ handle }: { handle: string }) {
       {!!p.interests.length && <div className="row wrap small" style={{ gap: '.3rem 1rem' }}>{p.interests.map((x: string) => <span key={x} className="row" style={{ gap: '.4rem' }}><TopicOrb topic={x} />{t(`t_${x}` as Key)}</span>)}</div>}
       {!p.mine && <div className="row">{p.blocked && <p className="small mute grow">{t('blocked_note')}</p>}<button className="btn slim" onClick={() => act(() => api('PUT', `/users/${p.id}/block`, { on: !p.blocked }))}>{t(p.blocked ? 'unblock' : 'block')}</button><button className="btn slim" onClick={() => setReport(true)}>{t('report')}</button></div>}
     </div>
-    <div className="rule">{p.private && !p.followed && !p.mine ? <Empty><Lock size={32} />{t('private_note')}</Empty> : posts.length ? <PostList posts={posts} set={(f) => q.set((d) => d && { ...d, posts: f(d.posts) })} /> : <Empty>{t('no_posts')}</Empty>}</div>
+    <div className="tabs" role="tablist">{(['posts', 'academic'] as const).map((k) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{t(k === 'posts' ? 'posts' : 'academic')}</button>)}</div>
+    <div className="rule">{p.private && !p.followed && !p.mine ? <Empty><Lock size={32} />{t('private_note')}</Empty>
+      : tab === 'academic' ? <Academic handle={p.handle} />
+      : posts.length ? <PostList posts={posts} set={(f) => q.set((d) => d && { ...d, posts: f(d.posts) })} /> : <Empty>{t('no_posts')}</Empty>}</div>
     {report && <ReportDialog kind="user" id={p.id} onClose={() => setReport(false)} />}
     {list && <FollowList handle={p.handle} rel={list} onClose={() => setList(null)} />}
   </>}</Load>;
@@ -52,6 +56,26 @@ function FollowList({ handle, rel, onClose }: { handle: string; rel: 'followers'
       <Link className="grow" style={{ minWidth: 0 }} href={`/u/${p.handle}`} onClick={onClose}><Avatar p={p} size={44} link={false} online={p.online} /><span className="grow clip"><strong>{p.name}<Seal v={p.verified} /></strong> <span className="mute">@{p.handle}</span>{p.bio && <><br /><span className="small mute clip">{p.bio}</span></>}</span></Link>
       {!p.mine && <button className={`btn slim${p.followed ? '' : ' main'}`} onClick={async () => { try { await api('PUT', `/users/${p.id}/follow`, { on: !p.followed }); q.set(d.map((x) => (x.id === p.id ? { ...x, followed: !p.followed } : x))); } catch (e) { fail(e); } }}>{t(p.followed ? 'unfollow' : 'follow')}</button>}</li>)}</ul> : <Empty>{t(rel === 'followers' ? 'no_followers' : 'no_following')}</Empty>}</Load>
   </Dialog>;
+}
+/** The "Académico" tab: Aporte Intelectual index, shared decks and featured debates. Fetched on demand. */
+function Academic({ handle }: { handle: string }) {
+  const { t } = useApp();
+  const q = useApi<any>(`/users/${encodeURIComponent(handle)}/academic`);
+  return <Load q={q}>{(d) => d.locked ? <div className="pad"><Empty><Lock size={32} />{t('private_note')}</Empty></div> : <div className="pad stack" style={{ gap: '1.2rem', paddingTop: '1rem' }}>
+    <div className="aporte">
+      <div className="aporte-score"><strong>{d.contribution.index}</strong><span>{t('aporte_index')}</span></div>
+      <ul className="aporte-break">
+        <li><b>{d.contribution.saves}</b> {t('aporte_saves')}</li>
+        <li><b>{d.contribution.clones}</b> {t('aporte_clones')}</li>
+        <li><b>{d.contribution.useful}</b> {t('aporte_useful')}</li>
+        <li><b>{d.contribution.debates}</b> {t('aporte_debates')}</li>
+      </ul>
+      <p className="small mute" style={{ margin: 0 }}>{t('aporte_note')}</p>
+    </div>
+    {d.decks.length > 0 && <section className="stack" style={{ gap: '.5rem' }}><h2 style={{ fontSize: '1.05rem' }}>{t('shared_decks')}</h2><ul className="items plain" style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '.5rem' }}>{d.decks.map((k: any) => <li key={k.id}><Link className="inner" href={`/c/${k.slug}`}><strong>{k.title}</strong><br /><span className="small mute">{k.cards} {t('cards')} · {k.community}</span></Link></li>)}</ul></section>}
+    {d.debates.length > 0 && <section className="stack" style={{ gap: '.3rem' }}><h2 style={{ fontSize: '1.05rem' }}>{t('featured_debates')}</h2><PostList posts={d.debates} set={() => {}} /></section>}
+    {!d.decks.length && !d.debates.length && d.contribution.index === 0 && <Empty>{t('academic_empty')}</Empty>}
+  </div>}</Load>;
 }
 type Tab = 'people' | 'posts' | 'communities';
 export function Search() {
