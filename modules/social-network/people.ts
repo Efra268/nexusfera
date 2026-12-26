@@ -1,8 +1,11 @@
+import { isTimezone } from '../auth/auth';
 import { one, q } from '@nexusfera/database/client';
 import { AppError } from '@nexusfera/security/guard';
+import { DEBATE_TOPICS } from '@nexusfera/core/lexicon';
 import type { Me } from '../auth/auth';
 import { isPlus } from '../plus/plus';
 import { notify } from './notifications';
+import { VISIBLE, hydrate } from './posts';
 
 export async function profile(viewer: string, handle: string) {
   const p = await one(
@@ -81,7 +84,6 @@ export const FRAMES = ['none', 'christmas', 'gold', 'snow', 'evergreen', 'newyea
 export const PLUS_FRAMES = ['aura', 'royal'] as const;
 /** Built-in profile covers served from /covers/<name>.svg, usable without uploading an image. */
 export const PRESET_COVERS = ['xmas'];
-const isTimezone = (tz: string) => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; } };
 export async function updateProfile(me: Me, i: Partial<Pick<Me, 'name' | 'bio' | 'country' | 'occupation' | 'university' | 'locale' | 'interests' | 'show_presence' | 'read_receipts' | 'private' | 'followers_public' | 'following_public' | 'timezone' | 'frame'>> & { avatar_id?: string | null; cover_id?: string | null }) {
   if (i.avatar_id && !(await one(`SELECT 1 FROM media WHERE id=$1 AND owner_id=$2 AND kind='image' AND received=parts`, [i.avatar_id, me.id]))) throw new AppError(400, 'bad_media');
   if (i.cover_id) {
@@ -134,3 +136,45 @@ export const suggestMentions = (me: Me, text: string) => q(
      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=$1))
    ORDER BY EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.user_id AND NOT f.pending) DESC, length(p.handle), p.handle
    LIMIT 6`, [me.id, text.replace(/[%_\\]/g, '\\$&') + '%', me.age < 18]);
+
+const DEBATE = DEBATE_TOPICS as string[];
+/**
+ * The "Académico" tab: the user's university and interests, the flashcard decks they have shared into
+ * public communities, a few of their most-engaged debate/news posts, and an "Aporte Intelectual" index.
+ * The index rewards real contribution — posts others save, decks others clone, comments others find
+ * useful, and debate participation — never empty likes. A private account hides the lists from non-followers.
+ */
+export async function academicProfile(viewer: string, handle: string) {
+  const u = await one<{ id: string; university: string; interests: string[]; private: boolean; mine: boolean; followed: boolean }>(
+    `SELECT p.user_id AS id, p.university, p.interests, p.private, p.user_id=$1 AS mine,
+       EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.user_id AND NOT f.pending) AS followed
+     FROM profiles p JOIN users u ON u.id=p.user_id
+     WHERE p.handle=$2 AND u.status<>'banned'
+       AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=p.user_id AND b.blocked_id=$1) OR (b.blocker_id=$1 AND b.blocked_id=p.user_id))`,
+    [viewer, handle.toLowerCase()]);
+  if (!u) throw new AppError(404, 'not_found');
+  const locked = u.private && !u.mine && !u.followed;
+
+  const decks = locked ? [] : await q(
+    `SELECT d.id, d.title, c.slug, c.name AS community, (SELECT count(*)::int FROM flashcards f WHERE f.deck_id=d.id) AS cards
+     FROM decks d JOIN communities c ON c.id=d.community_id
+     WHERE d.owner_id=$1 AND NOT c.is_private ORDER BY d.created_at DESC LIMIT 12`, [u.id]);
+
+  const rows = locked ? [] : await q<{ id: string }>(
+    `SELECT p.id FROM posts p
+     WHERE p.author_id=$2 AND p.topic = ANY($3) AND p.repost_of IS NULL AND (${VISIBLE})
+     ORDER BY (SELECT count(*) FROM reactions r WHERE r.post_id=p.id) + (SELECT count(*) FROM comments cm WHERE cm.post_id=p.id AND cm.hidden_at IS NULL) DESC, p.created_at DESC
+     LIMIT 3`, [viewer, u.id, DEBATE]);
+  const debates = rows.length ? await hydrate(viewer, rows.map((r) => r.id)) : [];
+
+  const [m] = await q<{ saves: number; clones: number; useful: number; debated: number }>(
+    `SELECT
+       (SELECT count(*)::int FROM bookmarks b JOIN posts p ON p.id=b.post_id WHERE p.author_id=$1 AND b.user_id<>$1) AS saves,
+       (SELECT count(*)::int FROM decks d WHERE d.owner_id<>$1 AND d.source_deck_id IN (SELECT id FROM decks WHERE owner_id=$1)) AS clones,
+       (SELECT count(*)::int FROM comments c WHERE c.author_id=$1 AND c.hidden_at IS NULL
+          AND EXISTS (SELECT 1 FROM comment_likes cl WHERE cl.comment_id=c.id AND cl.user_id<>$1)) AS useful,
+       (SELECT count(*)::int FROM posts p WHERE p.author_id=$1 AND p.topic = ANY($2) AND p.hidden_at IS NULL) AS debated`,
+    [u.id, DEBATE]);
+  const contribution = { saves: m.saves, clones: m.clones, useful: m.useful, debates: m.debated, index: m.saves * 2 + m.clones * 3 + m.useful * 2 + m.debated };
+  return { university: u.university, interests: u.interests, locked, decks, debates, contribution };
+}

@@ -11,6 +11,8 @@ import { Plan, send, type CoreEvent } from './protocol';
 export type RunInput = {
   userId: string; text: string; locale: string; age: number; context: Context;
   conversationId?: string; reference?: string; agents?: AgentId[]; signal?: AbortSignal;
+  /** false when the text may be someone else's: opening its links would tell that site it is being read. */
+  browse?: boolean;
 };
 export const planning = { ms: 6_000 };
 const LANG: Record<string, string> = { es: 'Spanish', en: 'English', fr: 'French' };
@@ -29,7 +31,7 @@ const wrapRef = (s?: string) => (s ? `\n\n<reference>\n${s.replace(/<(?=\s*\/?\s
 /** Decides who works. Clear requests are routed instantly; unclear ones are routed by a model; if that fails, by best guess. */
 export async function makePlan(i: RunInput, runId: string): Promise<Plan> {
   const off = await getSetting<AgentId[]>('ai.disabled_agents', []);
-  const enabled = availableAgents().filter((a) => !off.includes(a));
+  const enabled = availableAgents().filter((a) => !off.includes(a) && (a !== 'web' || i.browse !== false));
   if (!enabled.length) throw new AiUnavailable('not_configured');
   const direct = (agents: AgentId[]): Plan => ({ steps: agents.map((agent) => ({ agent, task: i.text.slice(0, 2000) })) });
   const asked = i.agents?.filter((a) => enabled.includes(a)).slice(0, 3);

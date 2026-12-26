@@ -9,6 +9,8 @@ import { reviewPublic } from '../safety/safety';
 import { notify } from './notifications';
 import { enqueue } from '@nexusfera/core/jobs/queue';
 import { validateSticker } from './stickers';
+import { spendAi } from '../ai/quota';
+import { NEXUSIA_ID, NEXUSIA_HANDLE, mentionsNexus } from '../ai/nexusia';
 
 export type Post = {
   id: string; body: string; lang: string; topic: string; tags: string[]; created_at: string; scheduled: string | null; edited: boolean; mine: boolean;
@@ -74,7 +76,7 @@ export async function recordViews(viewerId: string, ids: string[]) {
 }
 
 async function mentions(me: Me, text: string, target: string) {
-  const handles = [...new Set([...text.matchAll(/(?<![\w@])@([a-z0-9_]{3,24})/gi)].map((m) => m[1].toLowerCase()))].slice(0, 10);
+  const handles = [...new Set([...text.matchAll(/(?<![\w@])@([a-z0-9_]{3,24})/gi)].map((m) => m[1].toLowerCase()))].filter((h) => h !== NEXUSIA_HANDLE).slice(0, 10);
   for (const u of await q('SELECT user_id FROM profiles WHERE handle=ANY($1)', [handles])) await notify(u.user_id, me.id, 'mention', target);
 }
 export async function createPost(me: Me, i: { body: string; topic?: string; media: string[]; poll: string[]; communitySlug?: string; repostOf?: string; audience?: 'public' | 'close'; scheduledAt?: string }) {
@@ -174,7 +176,7 @@ export async function vote(me: Me, id: string, option: string) {
 }
 export async function listComments(viewer: string, postId: string) {
   await mustSee(viewer, postId);
-  return q(`SELECT c.id,c.parent_id,c.body,c.sticker,c.media_id,c.created_at,c.edited_at IS NOT NULL AS edited,c.author_id=$1 AS mine,p.handle,p.name,p.avatar_id,p.verified,
+  return q(`SELECT c.id,c.parent_id,c.body,c.sticker,c.media_id,c.created_at,c.edited_at IS NOT NULL AS edited,c.author_id=$1 AS mine,c.ai,p.handle,p.name,p.avatar_id,p.verified,
       (SELECT count(*)::int FROM comment_likes l WHERE l.comment_id=c.id) AS likes,
       EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id=c.id AND l.user_id=$1) AS liked
     FROM comments c JOIN profiles p ON p.user_id=c.author_id
@@ -196,6 +198,19 @@ export async function addComment(me: Me, postId: string, body: string, parentId?
   if (parent?.author_id !== p.author_id) await notify(p.author_id, me.id, 'comment', `/p/${postId}`);
   await mentions(me, body, `/p/${postId}`);
   if (body.trim()) await reviewPublic('comment', c.id, me.id, body);
+  // @NexusIA in a comment: the invoker spends their own 6h quota, then a job posts the answer in
+  // the thread. If they are out of quota (or the AI is busy), the comment still stands, with no reply.
+  if (me.id !== NEXUSIA_ID && body.trim() && mentionsNexus(body)) {
+    try { await spendAi(me); await enqueue('nexusia.reply', { kind: 'comment', postId, invokerId: me.id, parentCommentId: c.id, text: body }); } catch { /* over quota or busy: no AI reply */ }
+  }
+}
+/** Insert an answer from the NexusIA system account into a post's comments (server-only; used by the
+ *  @NexusIA job). Marked ai=true so it is labelled in the UI and never triggers another AI reply. */
+export async function addAiComment(postId: string, body: string, parentId: string | null): Promise<string | null> {
+  if (!body.trim()) return null;
+  if (!(await one(`SELECT 1 FROM posts WHERE id=$1`, [postId]))) return null; // post deleted meanwhile
+  const [c] = await q('INSERT INTO comments(post_id,author_id,body,parent_id,ai) VALUES ($1,$2,$3,$4,true) RETURNING id', [postId, NEXUSIA_ID, body.slice(0, 8000), parentId]);
+  return c.id as string;
 }
 export async function deleteComment(me: Me, id: string) {
   if (!(await q('DELETE FROM comments WHERE id=$1 AND author_id=$2 RETURNING id', [id, me.id])).length) throw new AppError(404, 'not_found');

@@ -56,11 +56,12 @@ export const vapidPublicKey = async (): Promise<string | null> => (await ensureV
 /** Whether push can be delivered (keys are available). */
 export const pushReady = async (): Promise<boolean> => Boolean(await ensureVapid());
 
-export type PushPrefs = { enabled: boolean; social: boolean; messages: boolean };
+export type PushPrefs = { enabled: boolean; social: boolean; messages: boolean; study: boolean };
 const readPrefs = (raw: Record<string, unknown> | null | undefined): PushPrefs => ({
   enabled: raw?.enabled !== false,
   social: raw?.social !== false,
   messages: raw?.messages !== false,
+  study: raw?.study !== false,
 });
 
 export async function getPrefs(userId: string): Promise<PushPrefs> {

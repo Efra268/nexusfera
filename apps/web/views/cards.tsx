@@ -14,7 +14,7 @@ export function Cards() {
   const q = useApi<{ decks: Deck[]; streak: { current: number; longest: number } }>('/learn/decks');
   const mats = useApi<{ id: string; title: string }[]>('/learn/materials');
   const [title, setTitle] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [making, setMaking] = useState('');
   const [study, setStudy] = useState<Deck | null>(null);
   const [share, setShare] = useState<Deck | null>(null);
 
@@ -25,9 +25,9 @@ export function Cards() {
     catch (e) { fail(e); } finally { setBusy(false); }
   };
   const generate = async (materialId: string, mtitle: string) => {
-    setBusy(true);
+    setBusy(true); setMaking(materialId);
     try { await api('POST', '/learn/decks/generate', { material_id: materialId, title: mtitle.slice(0, 120) }); await q.load(); }
-    catch (e) { fail(e); } finally { setBusy(false); }
+    catch (e) { fail(e); } finally { setBusy(false); setMaking(''); }
   };
   const del = async (id: string) => { try { await api('DELETE', `/learn/decks/${id}`); await q.load(); } catch (e) { fail(e); } };
 
@@ -36,11 +36,11 @@ export function Cards() {
     <div className="pad stack">
       <p className="mute">{t('cards_hint')}</p>
       <div className="row" style={{ gap: '.5rem' }}>
-        <input className="grow" placeholder={t('cards_new')} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
+        <input className="grow" placeholder={t('cards_new')} aria-label={t('cards_new')} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
         <button className="btn slim" disabled={busy || !title.trim()} onClick={create}><Plus size={16} />{t('cards_new')}</button>
       </div>
       {ai && mats.data?.length ? <details><summary>{t('cards_generate')}</summary>
-        <ul className="items">{mats.data.map((m) => <li key={m.id}><div className="row grow" style={{ gap: '.5rem', alignItems: 'center' }}><span className="grow">{m.title}</span><button className="btn slim" disabled={busy} aria-busy={busy} onClick={() => generate(m.id, m.title)}>{t('cards_generate')}</button></div></li>)}</ul>
+        <ul className="items">{mats.data.map((m) => <li key={m.id}><div className="row grow" style={{ gap: '.5rem', alignItems: 'center' }}><span className="grow">{m.title}</span><button className="btn slim" disabled={busy} aria-busy={making === m.id} onClick={() => generate(m.id, m.title)}>{t('cards_generate')}</button></div></li>)}</ul>
       </details> : null}
       {d.decks.length ? <ul className="items">{d.decks.map((dk) => <li key={dk.id}><div className="row grow" style={{ gap: '.5rem', alignItems: 'center' }}>
         <span className="grow">{dk.title}<br /><span className="small mute">{dk.cards} · {dk.due} {t('cards_due')}</span></span>

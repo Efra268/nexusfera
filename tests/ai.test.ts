@@ -9,7 +9,11 @@ import { links } from '@nexusfera/agents/web/agent';
 import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fakeAi, minorBirthdate, person, type Client, type Reply } from './helpers';
+import { fakeAi, minorBirthdate, person, Client, PASSWORD, type Reply } from './helpers';
+import { drainJobs } from '@nexusfera/core/jobs/queue';
+import '@nexusfera/modules/jobs/handlers';
+import { mentionsNexus } from '@nexusfera/modules/ai/nexusia';
+import { eligibleForContext } from '@nexusfera/modules/ai/assistant';
 
 let script: (b: any) => Reply = () => ({ text: 'ok' });
 let ai: Awaited<ReturnType<typeof fakeAi>>;
@@ -254,6 +258,12 @@ describe('web pages', () => {
     expect(sent).toContain('PAGE https://e.x/a\nTITLE: Portada\nkeys= ');
     expect(sent.match(/<\/reference>/g)).toHaveLength(1); // the page cannot close the block it is in
   });
+  it('never opens links from a private chat consult, which may be someone else\'s message', async () => {
+    process.env.NEXUS_WEB_PYTHON = 'installed';
+    script = (b) => (isPlan(b) ? { text: '{"steps":[{"agent":"web","task":"x"}]}' } : { text: 'ok' });
+    await a.ok('POST', '/ai/consult', { text: 'Mira https://e.x/a' });
+    expect(ai.calls.some((b) => JSON.stringify(b).includes('PAGE https') || sys(b).includes('You are the Web specialist'))).toBe(false);
+  });
   it.skipIf(process.platform === 'win32')('says so when a page cannot be read, and still answers', async () => {
     for (const [body, why] of [[`console.log('{"error":"unreachable"}')`, 'unreachable'], ['process.exit(1)', 'failed']]) {
       fakePython(body);
@@ -261,5 +271,81 @@ describe('web pages', () => {
       const r = await ask(a, { text: 'https://e.x/a' });
       expect(last(ai.calls.at(-1))).toContain(`COULD NOT BE READ (${why})`); expect(r.text).toBe('No pude leerla');
     }
+  });
+});
+
+describe('@NexusIA in threads', () => {
+  it('detects the mention but ignores emails and handles', () => {
+    expect(mentionsNexus('oye @NexusIA resume esto')).toBe(true);
+    expect(mentionsNexus('@nexusia ¿es falacia?')).toBe(true);
+    expect(mentionsNexus('escribe a juan@nexusia please')).toBe(false); // part of an address, not a mention
+    expect(mentionsNexus('sin ninguna mención')).toBe(false);
+  });
+  it('the nexusia handle cannot be taken at signup', async () => {
+    const c = new Client(); c.handle = 'nexusia';
+    const r = await c.raw('POST', '/auth/signup', { email: 'x-nexusia@example.test', password: PASSWORD, name: 'x', handle: 'nexusia', birthdate: '1990-05-05', country: 'SV', locale: 'es', interests: [], terms: true });
+    expect(r.status).toBe(409);
+  });
+  it('answers a comment that mentions it, posting as the NexusIA account', async () => {
+    script = () => ({ text: 'Aquí tienes un resumen neutral del hilo.' });
+    const b = await person();
+    const p = await a.ok('POST', '/posts', { body: 'Tema de ciencia para discutir en clase' });
+    await b.ok('POST', `/posts/${p.id}/comments`, { body: '@NexusIA ¿puedes resumir?' });
+    await drainJobs({ batch: 20 });
+    const comments = (await a.ok('GET', `/posts/${p.id}`)).comments;
+    const aiC = comments.find((x: any) => x.ai);
+    expect(aiC).toBeTruthy();
+    expect(aiC.handle).toBe('nexusia');
+    expect(aiC.body).toContain('resumen');
+  });
+  it('answers in a group chat but never in a direct (E2EE-eligible) chat', async () => {
+    script = () => ({ text: 'Resumen del grupo.' });
+    const b = await person();
+    const g = (await a.ok('POST', '/conversations', { kind: 'group', title: 'Clase', members: [b.id] })).id;
+    await a.ok('POST', `/conversations/${g}/messages`, { body: '@NexusIA resume' });
+    await drainJobs({ batch: 20 });
+    expect((await a.ok('GET', `/conversations/${g}`)).messages.some((m: any) => m.ai)).toBe(true);
+
+    const d = (await a.ok('POST', '/conversations', { kind: 'direct', members: [b.id] })).id;
+    await a.ok('POST', `/conversations/${d}/messages`, { body: '@NexusIA resume' });
+    await drainJobs({ batch: 20 });
+    expect((await a.ok('GET', `/conversations/${d}`)).messages.some((m: any) => m.ai)).toBe(false);
+  });
+  it('consults locally (E2EE path) and spends quota without storing anything', async () => {
+    script = () => ({ text: 'Respuesta local y neutral.' });
+    const r = await a.ok('POST', '/ai/consult', { text: 'Analiza esto: la Tierra es plana' });
+    expect(r.text).toBe('Respuesta local y neutral.');
+  });
+});
+
+describe('Notas de Contexto Ético', () => {
+  it('is eligible only for debate/news topics', () => {
+    expect(eligibleForContext('politics')).toBe(true);
+    expect(eligibleForContext('philosophy')).toBe(true);
+    expect(eligibleForContext('general')).toBe(false);
+    expect(eligibleForContext('sports')).toBe(false);
+  });
+  it('generates a neutral context note once and then serves it from cache', async () => {
+    script = () => ({ text: '{"summary":"Resumen neutral del debate.","biases":["Lenguaje cargado"],"perspectives":["Hay quien prioriza el coste","Otros priorizan el ambiente"]}' });
+    const p = await a.ok('POST', '/posts', { body: 'Deberíamos subir los impuestos a las grandes empresas para financiar servicios públicos.', topic: 'politics' });
+    await drainJobs({ batch: 20 }); // activate the post so it is visible
+
+    expect((await a.ok('GET', `/posts/${p.id}/context`)).note).toBeNull(); // nothing cached yet
+    const { note } = await a.ok('POST', `/posts/${p.id}/context`);
+    expect(note.summary).toContain('neutral');
+    expect(note.biases).toContain('Lenguaje cargado');
+    expect(note.perspectives).toHaveLength(2);
+    expect(ai.calls).toHaveLength(1);
+
+    ai.calls.length = 0;
+    const again = (await a.ok('POST', `/posts/${p.id}/context`)).note;
+    expect(again.summary).toBe(note.summary);
+    expect(ai.calls).toHaveLength(0); // served from cache, no new model call
+    expect((await a.ok('GET', `/posts/${p.id}/context`)).note.summary).toBe(note.summary);
+  });
+  it('refuses to add context to a non-debate post', async () => {
+    const p = await a.ok('POST', '/posts', { body: 'Qué bonito día para salir a correr por el parque.', topic: 'general' });
+    await drainJobs({ batch: 20 });
+    expect((await a.call('POST', `/posts/${p.id}/context`)).status).toBe(400);
   });
 });

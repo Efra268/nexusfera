@@ -1,9 +1,9 @@
 'use client';
-import { Bell, BookOpen, Bookmark, Clapperboard, House, LogOut, Mail, Newspaper, Plus, Search, Settings, Shield, Sparkles, SlidersHorizontal, UserRound, UsersRound } from 'lucide-react';
+import { Bell, BookOpen, Bookmark, Clapperboard, House, ListTodo, LogOut, Mail, Newspaper, Plus, Search, Settings, Shield, Sparkles, SlidersHorizontal, UserRound, UsersRound, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { latestUpdate } from '@/lib/changelog';
+import { isUnseen } from '@/lib/changelog';
 import { api, useApi, useApp } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { AccountSwitcher } from './AccountSwitcher';
@@ -22,11 +22,11 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname(), nexus = useNexus();
   const [more, setMore] = useState(false);
   const [freshNews, setFreshNews] = useState(false);
-  useEffect(() => { const check = () => { try { setFreshNews(localStorage.getItem('nx-seen-news') !== latestUpdate); } catch { /* private mode */ } }; check(); window.addEventListener('nx-news-seen', check); return () => window.removeEventListener('nx-news-seen', check); }, []);
+  useEffect(() => { const check = () => { try { setFreshNews(isUnseen(localStorage.getItem('nx-seen-news'))); } catch { /* private mode */ } }; check(); window.addEventListener('nx-news-seen', check); return () => window.removeEventListener('nx-news-seen', check); }, []);
   useEffect(() => { if (path === '/novedades') setFreshNews(false); }, [path]);
   const wide = /^\/(nexus|messages|admin|moderation)/.test(path);
   const at = (h: string) => (path === h || path.startsWith(`${h}/`) ? 'page' as const : undefined);
-  const items: [string, Key, any, number?][] = [['/home', 'home', House], ['/nexus', 'nexus', NexusIcon], ['/learn', 'learn', BookOpen], ['/videos', 'videos', Clapperboard], ['/messages', 'messages', Mail, badges.messages], ['/communities', 'communities', UsersRound], ['/news', 'news', Newspaper], ['/search', 'search', Search], ['/notifications', 'notifications', Bell, badges.notifications], ['/saved', 'saved', Bookmark], ['/novedades', 'whats_new', Sparkles, freshNews ? 1 : 0], [`/u/${me.handle}`, 'profile', UserRound], ['/settings', 'settings', Settings]];
+  const items: [string, Key, any, number?][] = [['/home', 'home', House], ['/nexus', 'nexus', NexusIcon], ['/learn', 'learn', BookOpen], ['/study', 'study', ListTodo], ['/tools', 'tools', Wrench], ['/videos', 'videos', Clapperboard], ['/messages', 'messages', Mail, badges.messages], ['/communities', 'communities', UsersRound], ['/news', 'news', Newspaper], ['/search', 'search', Search], ['/notifications', 'notifications', Bell, badges.notifications], ['/saved', 'saved', Bookmark], ['/novedades', 'whats_new', Sparkles, freshNews ? 1 : 0], [`/u/${me.handle}`, 'profile', UserRound], ['/settings', 'settings', Settings]];
   if (me.role !== 'user') items.push(['/moderation', 'moderation', Shield]);
   if (me.role === 'admin') items.push(['/admin', 'admin', SlidersHorizontal]);
   const nav = items.map(([h, k, I, n]) => <Link key={h} href={h} aria-current={at(h)} onClick={() => setMore(false)}><I size={21} aria-hidden />{t(k)}{!!n && <span className="badge">{n}</span>}</Link>);

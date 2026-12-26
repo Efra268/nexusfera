@@ -29,21 +29,26 @@ export async function createDeck(me: Me, i: { title: string; materialId?: string
 }
 
 /** Build a deck from an uploaded material with NexusIA. */
-export async function generateDeck(me: Me, i: { materialId: string; title?: string }) {
-  const mat = await materialText(me, i.materialId); // throws 404 if not the owner's material
+/** Build a deck from arbitrary study text (an uploaded material or a Productividad note). Spends the Learn AI pool. */
+export async function deckFromText(me: Me, i: { title: string; text: string; materialId?: string }) {
+  if (!i.text.trim()) throw new AppError(422, 'empty_material');
   await spendAi(me, 'learn');
   const { text: out } = await askAi({
     tier: 'deep', purpose: 'guide', userId: me.id, system: PROMPT,
-    messages: [{ role: 'user', content: mat.text.slice(0, 12_000) }],
+    messages: [{ role: 'user', content: i.text.slice(0, 12_000) }],
   });
   let parsed;
   try { parsed = Cards.parse(extractJson(out)); } catch { throw new AppError(502, 'bad_quiz'); }
   const deckId = await tx(async (t) => {
-    const [d] = await t(`INSERT INTO decks (owner_id, title, material_id) VALUES ($1, $2, $3) RETURNING id`, [me.id, i.title || mat.title || 'Mazo', i.materialId]);
+    const [d] = await t(`INSERT INTO decks (owner_id, title, material_id) VALUES ($1, $2, $3) RETURNING id`, [me.id, i.title || 'Mazo', i.materialId ?? null]);
     for (const c of parsed.cards) await t(`INSERT INTO flashcards (deck_id, front, back) VALUES ($1, $2, $3)`, [d.id, c.front, c.back]);
     return d.id as string;
   });
   return getDeck(me, deckId);
+}
+export async function generateDeck(me: Me, i: { materialId: string; title?: string }) {
+  const mat = await materialText(me, i.materialId); // throws 404 if not the owner's material
+  return deckFromText(me, { title: i.title || mat.title || 'Mazo', text: mat.text, materialId: i.materialId });
 }
 
 export const listDecks = (me: Me) => q(
@@ -101,19 +106,21 @@ export async function reviewCard(me: Me, cardId: string, grade: number) {
     ease = Math.max(1.3, ease + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02)));
   }
   await q(`UPDATE flashcards SET ease = $2, interval_days = $3, reps = $4, due = now() + make_interval(days => $3) WHERE id = $1`, [cardId, ease, interval, reps]);
-  const streak = await bumpStreak(me.id);
+  const streak = await bumpStreak(me);
   return { interval_days: interval, reps, streak };
 }
 
-/** Bump the daily study streak in O(1): +1 if yesterday, reset to 1 if there was a gap, unchanged if already today. */
-async function bumpStreak(userId: string) {
+/** Bump the daily study streak in O(1): +1 if yesterday, reset to 1 if there was a gap, unchanged if already today.
+ *  Days are the user's own (profile time zone). Shared by flashcard reviews and Productividad focus sessions. */
+export async function bumpStreak({ id: userId, timezone }: Pick<Me, 'id' | 'timezone'>) {
   const [{ today, yest }] = await q<{ today: string; yest: string }>(
-    `SELECT (now() AT TIME ZONE 'UTC')::date::text AS today, ((now() AT TIME ZONE 'UTC')::date - 1)::text AS yest`);
+    `SELECT (now() AT TIME ZONE $1::text)::date::text AS today, ((now() AT TIME ZONE $1::text)::date - 1)::text AS yest`, [timezone]);
   const s = await one<{ current: number; longest: number; last_day: string | null }>(`SELECT current, longest, last_day::text AS last_day FROM study_streaks WHERE user_id = $1`, [userId]);
   let current = 1;
   let longest = 1;
   if (s) {
-    if (s.last_day === today) { current = s.current; longest = s.longest; }
+    // A later last_day comes from a more eastern zone (or the old UTC day): already counted, never a gap.
+    if (s.last_day && s.last_day >= today) { current = s.current; longest = s.longest; }
     else if (s.last_day === yest) { current = s.current + 1; longest = Math.max(s.longest, current); }
     else { current = 1; longest = Math.max(s.longest, 1); }
   }
@@ -159,7 +166,7 @@ export async function cloneDeck(me: Me, deckId: string) {
        OR (d.community_id IS NOT NULL AND EXISTS (SELECT 1 FROM community_members m WHERE m.community_id = d.community_id AND m.user_id = $2 AND m.role <> 'pending')))`, [deckId, me.id]);
   if (!d) throw new AppError(404, 'not_found');
   const newId = await tx(async (t) => {
-    const [nd] = await t(`INSERT INTO decks (owner_id, title) VALUES ($1, $2) RETURNING id`, [me.id, d.title]);
+    const [nd] = await t(`INSERT INTO decks (owner_id, title, source_deck_id) VALUES ($1, $2, $3) RETURNING id`, [me.id, d.title, deckId]);
     await t(`INSERT INTO flashcards (deck_id, front, back) SELECT $1, front, back FROM flashcards WHERE deck_id = $2`, [nd.id, deckId]);
     return nd.id as string;
   });

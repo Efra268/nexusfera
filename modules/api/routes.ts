@@ -18,6 +18,7 @@ import * as com from '../communities/communities';
 import * as edu from '../education/education';
 import * as materials from '../education/materials';
 import * as flash from '../education/flashcards';
+import * as study from '../education/productivity';
 import { embed } from '@nexusfera/integrations/embeddings';
 import * as plus from '../plus/plus';
 import * as msg from '../messaging/messaging';
@@ -73,7 +74,7 @@ const withCookie = (token: string) => authJson(token, [token]);
 const ua = (r: Request) => r.headers.get('user-agent') ?? '';
 
 // Accounts
-route('POST /auth/signup', 'public', 'Create an account and sign in', z.object({ email: z.email().max(200), password, name: line(60, 1), handle, birthdate: z.iso.date(), country: z.string().refine(isCountry, 'bad_country'), locale, interests: z.array(topic).max(15), terms: z.literal(true) }), async (c) => withCookie(await auth.signup(c.body, ua(c.req), c.ip)));
+route('POST /auth/signup', 'public', 'Create an account and sign in', z.object({ email: z.email().max(200), password, name: line(60, 1), handle, birthdate: z.iso.date(), country: z.string().refine(isCountry, 'bad_country'), locale, interests: z.array(topic).max(15), timezone: z.string().max(60).optional(), terms: z.literal(true) }), async (c) => withCookie(await auth.signup(c.body, ua(c.req), c.ip)));
 route('POST /auth/login', 'public', 'Sign in', z.object({ email: z.string().max(200), password: z.string().max(200) }), async (c) => withCookie(await auth.login(c.body.email, c.body.password, ua(c.req), c.ip)));
 route('POST /auth/forgot', 'public', 'Email a one-time password-reset code. email, locale', z.object({ email: z.email().max(200), locale: locale.optional() }), (c) => auth.requestReset(c.body.email, c.ip, c.body.locale ?? 'es'));
 route('POST /auth/reset', 'public', 'Set a new password with the emailed code. email, code, password', z.object({ email: z.email().max(200), code: z.string().length(6), password }), async (c) => withCookie(await auth.resetPassword(c.body.email, c.body.code, c.body.password, ua(c.req), c.ip)));
@@ -109,7 +110,7 @@ route('POST /auth/accounts/remove', 'user', 'Remove an account from this device 
   if (target.token !== c.token) return authJson(c.token, rest.map((a) => a.token));
   return rest.length ? authJson(rest[0].token, rest.map((a) => a.token), { ok: true, switched: rest[0].id }) : clearAuth({ ok: true, switched: null });
 });
-route('GET /me', 'restricted', 'Own profile, unread counts and AI availability', null, async (c) => { background.run(maintainSometimes()); background.run(drainJobs({ budget: 5 }).then(() => {})); return { me: c.me, badges: await badges(c.me.id), ai: await aiAvailable() }; });
+route('GET /me', 'restricted', 'Own profile, unread counts and AI availability', null, async (c) => { background.run(maintainSometimes()); background.run(drainJobs({ budget: 5 }).catch((e) => console.error('[jobs]', e.message))); return { me: c.me, badges: await badges(c.me.id), ai: await aiAvailable() }; });
 route('PATCH /me', 'user', 'Edit own profile and privacy', z.object({ name: line(60, 1), bio: line(300), country: z.string().refine((c) => c === '' || isCountry(c), 'bad_country'), occupation: line(80), university: line(120), locale, interests: z.array(topic).max(15), show_presence: z.boolean(), read_receipts: z.boolean(), private: z.boolean(), followers_public: z.boolean(), following_public: z.boolean(), timezone: z.string().max(60), frame: z.string().max(20), avatar_id: id.nullable(), cover_id: z.union([id, z.string().regex(/^preset:[a-z]{1,40}$/)]).nullable() }).partial(), (c) => people.updateProfile(c.me, c.body));
 route('GET /season/greeting', 'user', 'A personalised season greeting (a gift; no AI quota spent)', null, (c) => season.greeting(c.me));
 route('POST /season/claim', 'user', 'Claim a season gift: a commemorative badge plus the festive frame and cover', z.object({ season: z.string().max(20) }), (c) => season.claim(c.me, c.body.season));
@@ -131,10 +132,10 @@ route('GET /notifications', 'user', 'Notifications; marks them as read', null, (
 route('GET /me/push', 'user', 'Web Push status: VAPID public key, whether this account has a subscription, and alert prefs', null, async (c) => ({ vapidKey: await push.vapidPublicKey(), subscribed: await push.hasSubscription(c.me.id), prefs: await push.getPrefs(c.me.id) }));
 route('PUT /me/push', 'user', 'Subscribe this device to Web Push', z.object({ endpoint: z.string().max(2000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(200) }) }), async (c) => { await push.subscribe(c.me.id, c.body, c.req.headers.get('user-agent')?.slice(0, 200) ?? null); return { ok: true }; });
 route('DELETE /me/push', 'user', 'Unsubscribe this device from Web Push', z.object({ endpoint: z.string().max(2000) }), async (c) => { await push.unsubscribe(c.me.id, c.body.endpoint); return { ok: true }; });
-route('PUT /me/push/prefs', 'user', 'Update Web Push alert preferences', z.object({ enabled: z.boolean().optional(), social: z.boolean().optional(), messages: z.boolean().optional() }), (c) => push.setPrefs(c.me.id, c.body));
+route('PUT /me/push/prefs', 'user', 'Update Web Push alert preferences', z.object({ enabled: z.boolean().optional(), social: z.boolean().optional(), messages: z.boolean().optional(), study: z.boolean().optional() }), (c) => push.setPrefs(c.me.id, c.body));
 
 // Feed and posts
-route('GET /feed', 'user', 'Feed. mode=for-you|following|latest|discover, topic (only with latest), kind=video|text, cursor', null, (c) => feed.feed(c.me, z.enum(['for-you', 'following', 'latest', 'discover']).catch('for-you').parse(c.query.get('mode')), c.query.get('cursor') ?? undefined, topic.optional().catch(undefined).parse(c.query.get('topic') ?? undefined), z.enum(['video', 'text']).optional().catch(undefined).parse(c.query.get('kind') ?? undefined)));
+route('GET /feed', 'user', 'Feed. mode=for-you|following|latest|discover, topic (only with latest), kind=video|text, focus=all|learn|debate (home selector), cursor', null, (c) => feed.feed(c.me, z.enum(['for-you', 'following', 'latest', 'discover']).catch('for-you').parse(c.query.get('mode')), c.query.get('cursor') ?? undefined, topic.optional().catch(undefined).parse(c.query.get('topic') ?? undefined), z.enum(['video', 'text']).optional().catch(undefined).parse(c.query.get('kind') ?? undefined), z.enum(['all', 'learn', 'debate']).catch('all').parse(c.query.get('focus'))));
 route('GET /feed/preferences', 'user', 'Recommendation settings', null, (c) => feed.getPrefs(c.me.id));
 route('PUT /feed/preferences', 'user', 'Change recommendation settings', z.object({ personalized: z.boolean(), diversity: pct, freshness: pct, learning: pct, muted_topics: z.array(topic).max(15) }), (c) => feed.setPrefs(c.me.id, c.body));
 route('POST /feed/signals', 'user', 'Reading activity used to rank the feed', z.object({ items: z.array(z.object({ id, ms: z.number().int().min(0).max(3_600_000) })).max(100) }), (c) => feed.recordSignals(c.me.id, c.body.items));
@@ -145,6 +146,8 @@ route('GET /saved', 'user', 'Saved posts', null, (c) => feed.savedPosts(c.me.id)
 route('GET /videos', 'user', 'Ranked video feed. mode, cursor', null, (c) => feed.feed(c.me, z.enum(['for-you', 'following', 'latest', 'discover']).catch('for-you').parse(c.query.get('mode')), c.query.get('cursor') ?? undefined, undefined, 'video'));
 route('POST /posts', 'user', 'Publish, quote or repost', z.object({ body: line(5000).default(''), topic: topic.optional(), media: z.array(id).max(4).default([]), poll: z.array(line(80, 1)).max(6).refine((p) => p.length !== 1, 'at least two options').default([]), communitySlug: line(40).optional(), repostOf: id.optional(), audience: z.enum(['public', 'close']).optional(), scheduledAt: z.iso.datetime({ offset: true }).optional() }), (c) => posts.createPost(c.me, c.body));
 route('GET /posts/:id', 'user', 'One post with comments', null, async (c) => ({ post: await posts.getPost(c.me.id, c.p.id), comments: await posts.listComments(c.me.id, c.p.id) }));
+route('GET /posts/:id/context', 'user', 'Cached ethical-context note for a debate/news post, or null', null, async (c) => ({ note: await ai.getContextNote(c.me, c.p.id) }));
+route('POST /posts/:id/context', 'user', 'Generate (if missing) and return the ethical-context note; spends AI quota on a cache miss', null, async (c) => ({ note: await ai.makeContextNote(c.me, c.p.id) }));
 route('PATCH /posts/:id', 'user', 'Edit the text of own post', z.object({ body: line(5000).default('') }), (c) => posts.editPost(c.me, c.p.id, c.body.body));
 route('DELETE /posts/:id', 'user', 'Delete own post (or as community staff)', null, (c) => posts.deletePost(c.me, c.p.id));
 route('PUT /posts/:id/reaction', 'user', 'React; null removes the reaction', z.object({ kind: z.enum(['like', 'insight', 'love', 'laugh', 'disagree']).nullable() }), (c) => posts.react(c.me, c.p.id, c.body.kind));
@@ -176,6 +179,7 @@ route('GET /media/:id', 'user', 'Image or video, with the permissions of where i
 // People
 route('GET /people/mention', 'user', 'Suggest people to @-mention. q', null, async (c) => { const t = (c.query.get('q') ?? '').trim().slice(0, 24); return t.length < 1 ? [] : people.suggestMentions(c.me, t); });
 route('GET /users/:handle', 'user', 'Profile and posts', null, async (c) => { const profile = await people.profile(c.me.id, c.p.handle); return { profile, posts: await feed.postsByAuthor(c.me.id, profile.id) }; });
+route('GET /users/:handle/academic', 'user', 'Academic tab: shared decks, featured debates and the Aporte Intelectual index', null, (c) => people.academicProfile(c.me.id, c.p.handle));
 route('GET /users/:handle/followers', 'user', 'People who follow this user', null, (c) => people.followList(c.me, c.p.handle, 'followers'));
 route('GET /users/:handle/following', 'user', 'People this user follows', null, (c) => people.followList(c.me, c.p.handle, 'following'));
 route('GET /people', 'user', 'Find people by name, username, bio or role. q, kind (badge), topic', null, (c) => people.findPeople(c.me, { text: (c.query.get('q') ?? '').slice(0, 100), kind: z.enum(ver.KINDS).optional().catch(undefined).parse(c.query.get('kind') ?? undefined), topic: topic.optional().catch(undefined).parse(c.query.get('topic') ?? undefined) }));
@@ -227,6 +231,7 @@ route('GET /ai/chats', 'user', 'My conversations with Nexus', null, (c) => ai.li
 route('GET /ai/chats/:id', 'user', 'One conversation', null, (c) => ai.openChat(c.me, c.p.id));
 route('DELETE /ai/chats/:id', 'user', 'Delete one conversation with Nexus', null, (c) => ai.deleteChat(c.me, c.p.id));
 route('POST /ai/rewrite', 'user', 'Improve, shorten, tag or translate a text', z.object({ text: line(5000, 1), mode: z.enum(['improve', 'shorten', 'hashtags', 'es', 'en', 'fr']) }), async (c) => ({ text: await ai.rewrite(c.me, c.body.text, c.body.mode) }));
+route('POST /ai/consult', 'user', 'Ask NexusIA about a piece of text you send (used by the local modal in E2EE chats). Nothing is stored and no server-side reference is read. Spends your NexusIA quota.', z.object({ text: line(8000, 1) }), (c) => ai.nexusConsult(c.me, c.body.text));
 route('POST /posts/:id/translate', 'user', 'Translate a post', z.object({ to: locale }), async (c) => ({ text: await ai.translatePost(c.me, c.p.id, c.body.to) }));
 route('GET /learn', 'user', 'Learning progress', null, (c) => edu.progress(c.me));
 route('POST /learn/quizzes', 'user', 'Generate exercises. material_id: study from an uploaded material', z.object({ subject: line(60, 2), topic: line(200, 2), level: z.enum(['basic', 'intermediate', 'advanced']), material_id: id.optional() }), (c) => edu.createQuiz(c.me, { subject: c.body.subject, topic: c.body.topic, level: c.body.level, materialId: c.body.material_id }));
@@ -250,6 +255,25 @@ route('POST /learn/cards/:id/review', 'user', 'Grade a card (0–5) to schedule 
 route('POST /learn/decks/:id/share', 'user', 'Share a deck into a community', z.object({ slug: line(40, 1) }), (c) => flash.shareToCommunity(c.me, c.p.id, c.body.slug));
 route('POST /learn/decks/:id/clone', 'user', 'Copy a deck (own or shared in a community) with fresh progress', null, (c) => flash.cloneDeck(c.me, c.p.id));
 route('GET /communities/:slug/decks', 'user', 'Flashcard decks shared in a community', null, (c) => flash.listCommunityDecks(c.me, c.p.slug));
+
+// Productividad Estudiantil — private notebook and to-do list (Fase A).
+route('GET /study/notes', 'user', 'My study notes', null, (c) => study.listNotes(c.me));
+route('POST /study/notes', 'user', 'Create a Markdown note, optionally linked to a material', z.object({ title: line(200), body: line(20000), materialId: id.optional() }), (c) => study.createNote(c.me, c.body));
+route('PATCH /study/notes/:id', 'user', 'Edit a note', z.object({ title: line(200).optional(), body: line(20000).optional(), materialId: id.nullable().optional() }), (c) => study.updateNote(c.me, c.p.id, c.body));
+route('DELETE /study/notes/:id', 'user', 'Delete a note', null, (c) => study.deleteNote(c.me, c.p.id));
+route('POST /study/notes/:id/flashcards', 'user', 'Turn a note into a flashcard deck with NexusIA', null, (c) => study.noteToFlashcards(c.me, c.p.id));
+route('POST /study/notes/:id/summary', 'user', 'Summarise a note with NexusIA', null, (c) => study.noteToSummary(c.me, c.p.id));
+route('GET /study/tasks', 'user', 'My tasks, exams and deadlines', null, (c) => study.listTasks(c.me));
+route('POST /study/tasks', 'user', 'Add a task or exam with priority, subject and due date', z.object({ title: line(300, 1), subject: topic.optional(), priority: z.enum(['low', 'med', 'high']).optional(), kind: z.enum(['task', 'exam']).optional(), dueAt: z.iso.datetime({ offset: true }).nullable().optional(), remind: z.boolean().optional() }), (c) => study.createTask(c.me, c.body));
+route('PATCH /study/tasks/:id', 'user', 'Edit or complete a task', z.object({ title: line(300, 1).optional(), subject: topic.optional(), priority: z.enum(['low', 'med', 'high']).optional(), kind: z.enum(['task', 'exam']).optional(), dueAt: z.iso.datetime({ offset: true }).nullable().optional(), done: z.boolean().optional(), remind: z.boolean().optional() }), (c) => study.updateTask(c.me, c.p.id, c.body));
+route('DELETE /study/tasks/:id', 'user', 'Delete a task', null, (c) => study.deleteTask(c.me, c.p.id));
+route('GET /study/schedule', 'user', 'Weekly classes plus upcoming exams and deliverables', null, (c) => study.scheduleView(c.me));
+route('GET /study/classes', 'user', 'My weekly class slots', null, (c) => study.listClasses(c.me));
+route('POST /study/classes', 'user', 'Add a weekly class', z.object({ subject: topic.optional(), title: line(120).optional(), weekday: z.number().int().min(0).max(6), startMin: z.number().int().min(0).max(1439), endMin: z.number().int().min(0).max(1440), location: line(120).optional() }), (c) => study.createClass(c.me, c.body));
+route('PATCH /study/classes/:id', 'user', 'Edit a weekly class', z.object({ subject: topic.optional(), title: line(120).optional(), weekday: z.number().int().min(0).max(6).optional(), startMin: z.number().int().min(0).max(1439).optional(), endMin: z.number().int().min(0).max(1440).optional(), location: line(120).optional() }), (c) => study.updateClass(c.me, c.p.id, c.body));
+route('DELETE /study/classes/:id', 'user', 'Delete a weekly class', null, (c) => study.deleteClass(c.me, c.p.id));
+route('GET /study/focus', 'user', 'Pomodoro focus stats and study streak', null, (c) => study.focusStats(c.me));
+route('POST /study/focus', 'user', 'Log a completed Pomodoro focus block (adds to the study streak)', z.object({ minutes: z.number().int().min(1).max(240) }), (c) => study.recordFocus(c.me, c.body.minutes));
 route('GET /news', 'user', 'Headlines and when they were last updated. lang, category, national, region', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category')), c.query.get('national') ? (c.me.country || '') : null, isRegion(c.query.get('region') ?? '') ? c.query.get('region')! : null));
 // Public liveness probe for uptime monitors: a real DB round-trip, no secrets, cache disabled.
 route('GET /health', 'public', 'Liveness: ok plus the database engine in use', null, async () => { await one('SELECT 1 AS ok'); return { ok: true, db: (await engine()).kind, time: new Date().toISOString() }; });

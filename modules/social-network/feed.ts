@@ -1,5 +1,5 @@
 import { one, q, toVector } from '@nexusfera/database/client';
-import { LEARNING_TOPICS } from '@nexusfera/core/lexicon';
+import { LEARNING_TOPICS, DEBATE_TOPICS, ACADEMIC_TOPICS } from '@nexusfera/core/lexicon';
 import { hydrate, VISIBLE, type Post } from './posts';
 
 export type Prefs = { personalized: boolean; diversity: number; freshness: number; learning: number; muted_topics: string[] };
@@ -30,9 +30,19 @@ export async function tasteVector(userId: string): Promise<{ model: string; vect
 export type Candidate = { id: string; author_id: string; topic: string; similarity: number; age_h: number; engagement: number; followed: boolean; interest: boolean; seen: number; mine: boolean; staff: boolean; has_video: boolean };
 type Scored = Candidate & { score: number; reason: Post['reason'] };
 
+/** The home "Para ti" focus: 'all' is the normal blend, the rest lift one kind of content
+ *  without hiding anything else, so the feed leans the way the person asked. */
+export type FeedFocus = 'all' | 'learn' | 'debate';
+/** Extra weight a focus gives a candidate by its topic. Additive, so 'all' changes nothing. */
+function focusBoost(c: Candidate, focus: FeedFocus): number {
+  if (focus === 'learn') return (LEARNING_TOPICS as string[]).includes(c.topic) || (ACADEMIC_TOPICS as string[]).includes(c.topic) ? 0.9 : 0;
+  if (focus === 'debate') return (DEBATE_TOPICS as string[]).includes(c.topic) ? 0.9 : 0;
+  return 0;
+}
 /** Pure scoring, so the weights can be read and tested. Engagement blends reactions, comments, bookmarks and,
- * lightly, unique views (20 views ~= 1 point), and is log-capped: popularity alone never wins. */
-export function scoreCandidate(c: Candidate, p: Prefs, mode: 'for-you' | 'discover'): Scored {
+ * lightly, unique views (20 views ~= 1 point), and is log-capped: popularity alone never wins.
+ * `focus` is the home selector (Todo / Aprender / Debates); it only adds weight, never removes candidates. */
+export function scoreCandidate(c: Candidate, p: Prefs, mode: 'for-you' | 'discover', focus: FeedFocus = 'all'): Scored {
   const quality = Math.min(1, Math.log1p(c.engagement) / Math.log(40));
   const fresh = Math.exp(-c.age_h / (120 - p.freshness));
   const learn = (LEARNING_TOPICS as string[]).includes(c.topic) ? p.learning / 100 : 0;
@@ -42,7 +52,7 @@ export function scoreCandidate(c: Candidate, p: Prefs, mode: 'for-you' | 'discov
   const parts: [string, number][] = mode === 'discover'
     ? [['staff', c.staff ? 0.5 : 0], ['discover', c.interest ? 0 : 0.8], ['popular', popular], ['fresh', fresh * 0.5], ['learning', learn * 0.4]]
     : [['yours', c.mine ? 0.6 + fresh : 0], ['staff', c.staff && !c.mine ? 0.6 : 0], ['following', c.followed ? 0.7 : 0], ['interest', c.interest ? 0.6 : 0], ['similar', Math.max(0, c.similarity) * 1.4], ['learning', learn * 0.5], ['popular', popular], ['fresh', fresh * (0.4 + p.freshness / 125)]];
-  const score = parts.reduce((s, [, v]) => s + v, 0) - Math.min(0.9, c.seen * 0.3);
+  const score = parts.reduce((s, [, v]) => s + v, 0) - Math.min(0.9, c.seen * 0.3) + focusBoost(c, focus);
   // Freshness helps every new post, so it is the explanation only when nothing more specific applies.
   const best = parts.filter(([k, v]) => k !== 'fresh' && v > 0.15).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'fresh';
   return { ...c, score, reason: { code: best, topic: c.topic } };
@@ -86,7 +96,7 @@ const withWelcome = (posts: Post[], welcome: Post[]): Post[] =>
   welcome.length ? [...welcome, ...posts.filter((p) => p.id !== welcome[0].id)] : posts;
 
 /** `latest` is the General tab: every topic, or only `topic`. `cursor` is a timestamp in chronological modes and an offset in ranked modes. */
-export async function feed(me: { id: string; interests: string[] }, mode: FeedMode, cursor?: string, topic?: string, kind?: FeedKind): Promise<{ posts: Post[]; next: string | null }> {
+export async function feed(me: { id: string; interests: string[] }, mode: FeedMode, cursor?: string, topic?: string, kind?: FeedKind, focus: FeedFocus = 'all'): Promise<{ posts: Post[]; next: string | null }> {
   const prefs = await getPrefs(me.id);
   const welcome = !cursor ? await welcomePost(me) : [];
   const kindSql = kind === 'video' ? `AND ${HAS_VIDEO}` : kind === 'text' ? `AND NOT ${HAS_VIDEO}` : '';
@@ -115,7 +125,7 @@ export async function feed(me: { id: string; interests: string[] }, mode: FeedMo
        AND NOT EXISTS (SELECT 1 FROM post_signals s WHERE s.user_id=$1 AND s.post_id=p.id AND s.not_interested)
        ${mode === 'discover' ? 'AND p.author_id<>$1 AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id)' : ''}
      ORDER BY p.created_at DESC LIMIT 500`, [me.id, me.interests, prefs.muted_topics, ...(taste ? [taste.model, toVector(taste.vector)] : [])]);
-  const ranked = diversify(rows.map((c) => scoreCandidate(c, prefs, mode as any)), prefs.diversity, offset + PAGE).slice(offset);
+  const ranked = diversify(rows.map((c) => scoreCandidate(c, prefs, mode as any, focus)), prefs.diversity, offset + PAGE).slice(offset);
   const why = new Map(ranked.map((r) => [r.id, r.reason]));
   const posts = (await hydrate(me.id, ranked.map((r) => r.id))).map((p) => ({ ...p, reason: why.get(p.id) }));
   return { posts: withWelcome(posts, welcome), next: offset + PAGE < rows.length ? String(offset + PAGE) : null };

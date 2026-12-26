@@ -1,0 +1,143 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { closeDb, one, q } from '@nexusfera/database/client';
+import { setSetting } from '@nexusfera/core/model-router/config';
+import { tuning } from '@nexusfera/core/model-router/router';
+import { drainJobs, enqueue } from '@nexusfera/core/jobs/queue';
+import '@nexusfera/modules/jobs/handlers';
+import { fakeAi, person, type Reply } from './helpers';
+
+// Productividad Estudiantil (Fase A): private notes + tasks, and NexusIA conversion.
+let script: (b: any) => Reply = () => ({ text: 'ok' });
+let ai: Awaited<ReturnType<typeof fakeAi>>;
+const sys = (b: any) => b.messages[0].content as string;
+
+beforeAll(async () => {
+  ai = await fakeAi((b) => script(b));
+  process.env.OPEN_MODELS_BASE_URL = ai.url;
+  const r = [{ provider: 'open', model: 'm1' }];
+  await setSetting('ai.routes', { fast: r, deep: r });
+  Object.assign(tuning, { firstTokenMs: 300, idleMs: 300, backoffMs: 5 });
+});
+afterAll(async () => { ai.close(); await closeDb(); });
+
+describe('study notes', () => {
+  it('creates, edits, lists and deletes private notes', async () => {
+    const a = await person();
+    const n = await a.ok('POST', '/study/notes', { title: 'Mitosis', body: '# Fases\n- Profase' });
+    expect(n.title).toBe('Mitosis');
+    const list = await a.ok('GET', '/study/notes');
+    expect(list.map((x: any) => x.id)).toContain(n.id);
+
+    await a.ok('PATCH', `/study/notes/${n.id}`, { body: '# Fases\n- Profase\n- Metafase' });
+    const after = (await a.ok('GET', '/study/notes')).find((x: any) => x.id === n.id);
+    expect(after.body).toContain('Metafase');
+
+    // another user cannot see or touch it
+    const b = await person();
+    expect((await b.ok('GET', '/study/notes')).some((x: any) => x.id === n.id)).toBe(false);
+    expect((await b.call('PATCH', `/study/notes/${n.id}`, { title: 'x' })).status).toBe(404);
+    expect((await b.call('DELETE', `/study/notes/${n.id}`)).status).toBe(404);
+
+    await a.ok('DELETE', `/study/notes/${n.id}`);
+    expect((await a.ok('GET', '/study/notes')).some((x: any) => x.id === n.id)).toBe(false);
+  });
+
+  it('turns a note into flashcards and a summary with NexusIA', async () => {
+    const a = await person();
+    const n = await a.ok('POST', '/study/notes', { title: 'Álgebra', body: 'Una ecuación lineal es ax+b=0.' });
+    script = (b) => sys(b).includes('flashcards')
+      ? { text: '{"cards":[{"front":"¿Qué es una ecuación lineal?","back":"ax+b=0"},{"front":"a","back":"coef"},{"front":"b","back":"término"}]}' }
+      : { text: '{"points":[{"point":"Una ecuación lineal tiene la forma ax+b=0."}]}' };
+    const deck = await a.ok('POST', `/study/notes/${n.id}/flashcards`);
+    expect(deck.cards.length).toBeGreaterThanOrEqual(3);
+    const sum = await a.ok('POST', `/study/notes/${n.id}/summary`);
+    expect(sum.points[0].point).toContain('ax+b=0');
+  });
+});
+
+describe('study tasks', () => {
+  it('adds, completes, edits and deletes tasks scoped to the owner', async () => {
+    const a = await person();
+    const t = await a.ok('POST', '/study/tasks', { title: 'Entregar informe', subject: 'science', priority: 'high', kind: 'task' });
+    expect(t.priority).toBe('high');
+    expect(t.done).toBe(false);
+
+    const done = await a.ok('PATCH', `/study/tasks/${t.id}`, { done: true });
+    expect(done.done).toBe(true);
+
+    const exam = await a.ok('POST', '/study/tasks', { title: 'Examen final', kind: 'exam', dueAt: '2027-01-15T09:00:00.000Z', remind: true });
+    expect(exam.kind).toBe('exam');
+    expect(exam.remind).toBe(true);
+
+    const list = await a.ok('GET', '/study/tasks');
+    expect(list.map((x: any) => x.id).sort()).toEqual([t.id, exam.id].sort());
+
+    const b = await person();
+    expect((await b.call('PATCH', `/study/tasks/${t.id}`, { done: false })).status).toBe(404);
+    await a.ok('DELETE', `/study/tasks/${t.id}`);
+    expect((await a.ok('GET', '/study/tasks')).some((x: any) => x.id === t.id)).toBe(false);
+  });
+});
+
+describe('study schedule', () => {
+  it('manages weekly classes and shows upcoming deadlines, scoped to the owner', async () => {
+    const a = await person();
+    const c = await a.ok('POST', '/study/classes', { subject: 'math', title: 'Cálculo', weekday: 1, startMin: 480, endMin: 540, location: 'Aula 3' });
+    expect(c.weekday).toBe(1);
+    expect(c.start_min).toBe(480);
+
+    // an upcoming exam also appears in the schedule view
+    const soon = new Date(Date.now() + 2 * 24 * 3600_000).toISOString();
+    await a.ok('POST', '/study/tasks', { title: 'Parcial', kind: 'exam', dueAt: soon, remind: true });
+    const view = await a.ok('GET', '/study/schedule');
+    expect(view.classes.map((x: any) => x.id)).toContain(c.id);
+    expect(view.upcoming.some((x: any) => x.title === 'Parcial')).toBe(true);
+
+    const b = await person();
+    expect((await b.call('DELETE', `/study/classes/${c.id}`)).status).toBe(404);
+    expect((await b.ok('GET', '/study/schedule')).classes.length).toBe(0);
+    await a.ok('DELETE', `/study/classes/${c.id}`);
+    expect((await a.ok('GET', '/study/schedule')).classes.length).toBe(0);
+  });
+
+  it('counts the study day in the reader\'s own time zone, not UTC', async () => {
+    const a = await person();
+    const id = a.id;
+    // A zone whose calendar day differs from UTC right now, whatever the hour.
+    const tz = new Date().getUTCHours() >= 10 ? 'Pacific/Kiritimati' : 'Pacific/Pago_Pago';
+    await q('UPDATE profiles SET timezone=$2 WHERE user_id=$1', [id, tz]);
+    const midnight = `(date_trunc('day', now() AT TIME ZONE $2::text) AT TIME ZONE $2::text)`;
+    await q(`INSERT INTO focus_sessions(user_id,minutes,created_at) VALUES ($1,7,${midnight}),($1,100,${midnight} - interval '1 second')`, [id, tz]);
+    expect((await a.ok('GET', '/study/focus')).today).toBe(7);
+    // A streak already saved under the later UTC day is kept, not reset.
+    await q(`INSERT INTO study_streaks(user_id,current,longest,last_day) VALUES ($1,4,4,(now() AT TIME ZONE $2::text)::date + 1)`, [id, tz]);
+    expect((await a.ok('POST', '/study/focus', { minutes: 5 })).streak.current).toBe(4);
+    const [r] = await q(`SELECT last_day = (now() AT TIME ZONE $2::text)::date AS local FROM study_streaks WHERE user_id=$1`, [id, tz]);
+    expect(r.local).toBe(true);
+  });
+  it('logs Pomodoro focus and bumps the study streak', async () => {
+    const a = await person();
+    expect((await a.ok('GET', '/study/focus')).streak.current).toBe(0);
+    const s1 = await a.ok('POST', '/study/focus', { minutes: 25 });
+    expect(s1.today).toBe(25);
+    expect(s1.streak.current).toBe(1);
+    const s2 = await a.ok('POST', '/study/focus', { minutes: 5 });
+    expect(s2.today).toBe(30); // accumulates within the day
+    expect(s2.streak.current).toBe(1); // same day keeps the streak at 1
+  });
+
+  it('marks a due task reminded when the reminder scan runs', async () => {
+    const a = await person();
+    // a task due in 1h is inside the 3h task window
+    const due = new Date(Date.now() + 60 * 60_000).toISOString();
+    const t = await a.ok('POST', '/study/tasks', { title: 'Entregar laboratorio', kind: 'task', dueAt: due, remind: true });
+    expect((await one<{ reminded: boolean }>('SELECT reminded FROM study_tasks WHERE id=$1', [t.id]))!.reminded).toBe(false);
+    await enqueue('study.reminders', {});
+    await drainJobs({ batch: 50 });
+    expect((await one<{ reminded: boolean }>('SELECT reminded FROM study_tasks WHERE id=$1', [t.id]))!.reminded).toBe(true);
+    // a task far in the future is left for later
+    const far = await a.ok('POST', '/study/tasks', { title: 'Lejano', kind: 'task', dueAt: new Date(Date.now() + 10 * 24 * 3600_000).toISOString(), remind: true });
+    expect((await one<{ reminded: boolean }>('SELECT reminded FROM study_tasks WHERE id=$1', [far.id]))!.reminded).toBe(false);
+    await q('DELETE FROM study_tasks WHERE user_id=$1', [a.id]);
+  });
+});
