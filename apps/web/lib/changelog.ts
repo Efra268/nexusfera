@@ -7,6 +7,13 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-26T02:39:20Z',
+    title: ['Utilidades de estudio (sin conexión)', 'Study tools (offline)', 'Outils d’étude (hors ligne)'],
+    items: [
+      ['Nueva sección “Utilidades” en el menú con herramientas que funcionan sin conexión: calculadora de promedio ponderado, conversor de unidades y tabla periódica interactiva.', 'New “Tools” section in the menu with utilities that work offline: a weighted-average calculator, a unit converter and an interactive periodic table.', 'Nouvelle section « Outils » dans le menu avec des utilitaires qui fonctionnent hors ligne : calculatrice de moyenne pondérée, convertisseur d’unités et tableau périodique interactif.'],
+    ],
+  },
+  {
     at: '2026-12-26T02:26:16Z',
     title: ['Temporizador Pomodoro', 'Pomodoro timer', 'Minuteur Pomodoro'],
     items: [
