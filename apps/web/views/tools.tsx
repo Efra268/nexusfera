@@ -315,16 +315,36 @@ function Fx() {
   const swap = () => { setFrom(to); setTo(from); };
   const opts = (codes.length ? codes : [from, to]);
   const nf = (n: number, d = 4) => n.toLocaleString(locale, { maximumFractionDigits: d });
+  // Localized currency and country names straight from the platform — no bundled table to keep up to date.
+  const ccy = useMemo(() => { try { return new Intl.DisplayNames([locale], { type: 'currency' }); } catch { return null; } }, [locale]);
+  const region = useMemo(() => { try { return new Intl.DisplayNames([locale], { type: 'region' }); } catch { return null; } }, [locale]);
+  const cname = (c: string) => ccy?.of(c) ?? c;
+  const flag = (c: string) => {
+    if (c === 'EUR') return '🇪🇺';
+    const p = c.slice(0, 2).toUpperCase();
+    const rn = region?.of(p);
+    if (!/^[A-Z]{2}$/.test(p) || !rn || rn.toUpperCase() === p) return '';
+    return String.fromCodePoint(...[...p].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65));
+  };
+  const country = (c: string) => {
+    if (c === 'EUR') return region?.of('EU') ?? '';
+    const p = c.slice(0, 2).toUpperCase();
+    const rn = region?.of(p);
+    return rn && rn.toUpperCase() !== p ? rn : '';
+  };
+  const label = (c: string) => `${flag(c)} ${c} — ${cname(c)}`.trim();
+  const nameLine = (c: string) => { const co = country(c); return `${flag(c)} ${cname(c)}${co ? ` · ${co}` : ''}`.trim(); };
   return <div className="stack" style={{ gap: '.8rem' }}>
     <div className="row wrap" style={{ gap: '.5rem', alignItems: 'flex-end' }}>
       <label className="small mute" style={{ flex: '1 1 100%' }}>{t('fx_amount')}<br /><input className="grow" style={{ width: '100%' }} type="number" inputMode="decimal" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-      <select style={{ flex: '1 1 6rem', width: 'auto' }} value={from} aria-label={t('fx_from')} onChange={(e) => setFrom(e.target.value)}>{opts.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+      <select style={{ flex: '1 1 6rem', width: 'auto' }} value={from} aria-label={t('fx_from')} onChange={(e) => setFrom(e.target.value)}>{opts.map((c) => <option key={c} value={c}>{label(c)}</option>)}</select>
       <button className="icon" aria-label={t('fx_swap')} onClick={swap}><ArrowRightLeft size={16} /></button>
-      <select style={{ flex: '1 1 6rem', width: 'auto' }} value={to} aria-label={t('fx_to')} onChange={(e) => setTo(e.target.value)}>{opts.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+      <select style={{ flex: '1 1 6rem', width: 'auto' }} value={to} aria-label={t('fx_to')} onChange={(e) => setTo(e.target.value)}>{opts.map((c) => <option key={c} value={c}>{label(c)}</option>)}</select>
     </div>
     {err ? <p className="note small bad">{t('e_fx_unreachable' as Key)}</p> : conv && <>
       <div className="inner stack" style={{ gap: '.3rem' }}>
         <strong style={{ fontSize: '1.5rem' }}>{nf(conv.value, 2)} {conv.to}</strong>
+        <span className="small mute">{nameLine(conv.from)} {RTL.includes(locale) ? '←' : '→'} {nameLine(conv.to)}</span>
         <span className="small mute">{nf(conv.amount, 2)} {conv.from} · 1 {conv.from} = {nf(conv.rate)} {conv.to} · 1 {conv.to} = {nf(conv.inverse)} {conv.from}</span>
         <span className="small mute">{t('fx_updated')}: {new Date(conv.date).toLocaleDateString(locale, { dateStyle: 'medium' })}</span>
       </div>

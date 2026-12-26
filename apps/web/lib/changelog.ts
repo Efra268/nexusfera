@@ -7,6 +7,13 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-26T16:20:00Z',
+    title: ['Divisas: nombre y país de cada moneda', 'Currencies: name and country of each', 'Devises : nom et pays de chaque monnaie'],
+    items: [
+      ['El conversor de divisas ahora muestra el nombre de cada moneda, su país y su bandera (por ejemplo “🇺🇸 USD — dólar estadounidense · Estados Unidos”), en tu idioma, tanto al elegir como en el resultado.', 'The currency converter now shows each currency’s name, country and flag (e.g. “🇺🇸 USD — US Dollar · United States”), in your language, both when choosing and in the result.', 'Le convertisseur de devises affiche désormais le nom de chaque monnaie, son pays et son drapeau (par ex. « 🇺🇸 USD — dollar des États-Unis · États-Unis »), dans ta langue, au choix comme dans le résultat.'],
+    ],
+  },
+  {
     at: '2026-12-26T16:08:00Z',
     title: ['Conversor de divisas', 'Currency converter', 'Convertisseur de devises'],
     items: [
