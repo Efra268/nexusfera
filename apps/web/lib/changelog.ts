@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-26',
+    title: ['Contexto, no censura', 'Context, not censorship', 'Du contexte, pas de censure'],
+    items: [
+      ['En publicaciones de debate o actualidad aparece una tarjeta “Contexto IA” que puedes abrir: un resumen neutral, posibles sesgos y otras perspectivas. Nunca borra ni esconde la publicación original.', 'On debate or news posts you can open a “AI context” card: a neutral summary, possible biases and other perspectives. It never deletes or hides the original post.', 'Sur les publications de débat ou d’actualité, une carte « Contexte IA » que tu peux ouvrir : un résumé neutre, des biais possibles et d’autres perspectives. Elle ne supprime ni ne masque jamais la publication d’origine.'],
+      ['El contexto se genera una vez y queda guardado para todos; es orientativo y puede contener errores.', 'The context is generated once and cached for everyone; it’s a guide and may contain errors.', 'Le contexte est généré une fois puis mis en cache pour tout le monde ; il est indicatif et peut contenir des erreurs.'],
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: ['Pregúntale a @NexusIA en los hilos', 'Ask @NexusIA right in the thread', 'Demande à @NexusIA dans le fil'],
     items: [
       ['Menciona @NexusIA en los comentarios de una publicación o en grupos y canales para pedir un resumen, detectar falacias o aclarar una duda. Responde según el tema y respeta tu cupo de IA.', 'Mention @NexusIA in a post’s comments or in groups and channels to ask for a summary, spot fallacies or clear something up. It answers per topic and respects your AI quota.', 'Mentionne @NexusIA dans les commentaires d’une publication ou dans les groupes et canaux pour un résumé, repérer des sophismes ou clarifier un point. Il répond selon le sujet et respecte ton quota d’IA.'],

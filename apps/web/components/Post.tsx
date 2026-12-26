@@ -1,5 +1,5 @@
 'use client';
-import { Bookmark, CalendarClock, Ellipsis, Eye, Heart, Languages, MessageCircle, Repeat2 } from 'lucide-react';
+import { Bookmark, CalendarClock, ChevronDown, Ellipsis, Eye, Heart, Languages, MessageCircle, Repeat2, Scale } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { Post } from '@nexusfera/modules/social-network/posts';
@@ -13,6 +13,39 @@ import { ReportDialog } from './Report';
 import { Avatar, Dialog, Mark, Menu, PlusBadge, RichText, TopicOrb } from './ui';
 
 export const REACTIONS: [string, string, Key][] = [['like', '❤️', 'like'], ['insight', '💡', 'insight'], ['love', '🤩', 'love'], ['laugh', '😄', 'laugh'], ['disagree', '🤔', 'disagree']];
+// Topics that get an ethical-context card (mirrors DEBATE_TOPICS on the server; kept here so the client bundle stays server-free).
+const CONTEXT_TOPICS = new Set(['philosophy', 'politics', 'economics', 'religion', 'history']);
+type Note = { summary: string; biases: string[]; perspectives: string[] } | null;
+/**
+ * Collapsible "Contexto IA" card for debate/news posts. It adds neutral context (summary, possible
+ * biases, other perspectives) beside the post — it never hides or changes the original. Nothing is
+ * fetched until the reader opens it; the first reader to generate it spends a little AI quota, then
+ * the note is cached and shown to everyone for free.
+ */
+function ContextCard({ id }: { id: string }) {
+  const { t, fail } = useApp();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState<Note | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const toggle = async () => {
+    const next = !open; setOpen(next);
+    if (next && note === undefined) { try { setNote((await api('GET', `/posts/${id}/context`)).note); } catch { setNote(null); } }
+  };
+  const generate = async () => { if (busy) return; setBusy(true); try { setNote((await api('POST', `/posts/${id}/context`)).note); } catch (e) { fail(e); } finally { setBusy(false); } };
+  return <div className="context">
+    <button type="button" className="context-head" aria-expanded={open} onClick={toggle}><Scale size={15} aria-hidden /><span className="grow">{t('context_ai')}</span><ChevronDown size={16} aria-hidden style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} /></button>
+    {open && <div className="context-body">
+      {note === undefined ? <p className="mute small">{t('context_loading')}…</p>
+        : note === null ? <div className="stack" style={{ gap: '.5rem' }}><p className="mute small">{t('context_none')}</p><button type="button" className="btn slim main" disabled={busy} aria-busy={busy} onClick={generate}><Scale size={15} /> {t('context_generate')}</button></div>
+        : <>
+          <p>{note.summary}</p>
+          {note.biases.length > 0 && <><h4>{t('context_biases')}</h4><ul>{note.biases.map((b, i) => <li key={i}>{b}</li>)}</ul></>}
+          {note.perspectives.length > 0 && <><h4>{t('context_perspectives')}</h4><ul>{note.perspectives.map((b, i) => <li key={i}>{b}</li>)}</ul></>}
+          <p className="mute small context-note">{t('context_note')}</p>
+        </>}
+    </div>}
+  </div>;
+}
 const Media = ({ items }: { items: Post['media'] }) => items.length ? <div className={`pics n${items.length}`}>{items.map((m) => m.kind === 'image' ? <a key={m.id} href={`/api/media/${m.id}`} target="_blank" rel="noreferrer"><img src={`/api/media/${m.id}`} alt="" loading="lazy" /></a> : m.kind === 'audio' ? <AudioNote key={m.id} id={m.id} transcript={m.transcript} /> : <video key={m.id} src={`/api/media/${m.id}`} controls playsInline preload="metadata" />)}</div> : null;
 
 export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?: boolean; onChange(p: Post): void; onRemove(): void }) {
@@ -52,6 +85,7 @@ export function PostView({ post, lead, onChange, onRemove }: { post: Post; lead?
       <Media items={p.media} />
       {p.poll && <div className="poll">{p.poll.map((o) => p.my_vote ? <div key={o.id} className={o.id === p.my_vote ? 'mine' : ''}><i style={{ width: `${votes ? (100 * o.votes) / votes : 0}%` }} /><span>{o.label}</span><span>{votes ? Math.round((100 * o.votes) / votes) : 0}%</span></div> : <button key={o.id} onClick={() => act(async () => put(await api('POST', `/posts/${p.id}/vote`, { option: o.id })))}>{o.label}</button>)}<span className="small mute">{votes} {t('votes')}</span></div>}
       {!plain && p.repost && <Link href={`/p/${p.repost.id}`} className="inner"><strong>{p.repost.author.name}<Seal v={p.repost.author.verified} /></strong> <span className="mute small">@{p.repost.author.handle}</span><p style={{ whiteSpace: 'pre-wrap' }}>{p.repost.body.slice(0, 400)}</p></Link>}
+      {ai && !plain && p.body && CONTEXT_TOPICS.has(p.topic) && <ContextCard id={p.id} />}
       <div className="acts">
         <Link className="act" href={`/p/${p.id}`} aria-label={`${t('comments')}: ${p.comments}`}><MessageCircle size={19} />{p.comments || ''}</Link>
         <Menu side="left" className={`act${p.reposted ? ' on' : ''}`} label={`${t('repost')}: ${p.reposts}`} icon={<><Repeat2 size={20} />{p.reposts || ''}</>}>

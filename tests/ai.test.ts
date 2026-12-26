@@ -9,6 +9,7 @@ import { fakeAi, minorBirthdate, person, Client, PASSWORD, type Reply } from './
 import { drainJobs } from '@nexusfera/core/jobs/queue';
 import '@nexusfera/modules/jobs/handlers';
 import { mentionsNexus } from '@nexusfera/modules/ai/nexusia';
+import { eligibleForContext } from '@nexusfera/modules/ai/assistant';
 
 let script: (b: any) => Reply = () => ({ text: 'ok' });
 let ai: Awaited<ReturnType<typeof fakeAi>>;
@@ -265,5 +266,37 @@ describe('@NexusIA in threads', () => {
     script = () => ({ text: 'Respuesta local y neutral.' });
     const r = await a.ok('POST', '/ai/consult', { text: 'Analiza esto: la Tierra es plana' });
     expect(r.text).toBe('Respuesta local y neutral.');
+  });
+});
+
+describe('Notas de Contexto Ético', () => {
+  it('is eligible only for debate/news topics', () => {
+    expect(eligibleForContext('politics')).toBe(true);
+    expect(eligibleForContext('philosophy')).toBe(true);
+    expect(eligibleForContext('general')).toBe(false);
+    expect(eligibleForContext('sports')).toBe(false);
+  });
+  it('generates a neutral context note once and then serves it from cache', async () => {
+    script = () => ({ text: '{"summary":"Resumen neutral del debate.","biases":["Lenguaje cargado"],"perspectives":["Hay quien prioriza el coste","Otros priorizan el ambiente"]}' });
+    const p = await a.ok('POST', '/posts', { body: 'Deberíamos subir los impuestos a las grandes empresas para financiar servicios públicos.', topic: 'politics' });
+    await drainJobs({ batch: 20 }); // activate the post so it is visible
+
+    expect((await a.ok('GET', `/posts/${p.id}/context`)).note).toBeNull(); // nothing cached yet
+    const { note } = await a.ok('POST', `/posts/${p.id}/context`);
+    expect(note.summary).toContain('neutral');
+    expect(note.biases).toContain('Lenguaje cargado');
+    expect(note.perspectives).toHaveLength(2);
+    expect(ai.calls).toHaveLength(1);
+
+    ai.calls.length = 0;
+    const again = (await a.ok('POST', `/posts/${p.id}/context`)).note;
+    expect(again.summary).toBe(note.summary);
+    expect(ai.calls).toHaveLength(0); // served from cache, no new model call
+    expect((await a.ok('GET', `/posts/${p.id}/context`)).note.summary).toBe(note.summary);
+  });
+  it('refuses to add context to a non-debate post', async () => {
+    const p = await a.ok('POST', '/posts', { body: 'Qué bonito día para salir a correr por el parque.', topic: 'general' });
+    await drainJobs({ batch: 20 });
+    expect((await a.call('POST', `/posts/${p.id}/context`)).status).toBe(400);
   });
 });
