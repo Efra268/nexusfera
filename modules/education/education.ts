@@ -42,6 +42,11 @@ export const Summary = z.object({ points: z.array(z.object({
 /** Pulls the key points out of an uploaded material: just the points ('points'), or each point with an explanation ('detailed'). */
 export async function summarize(me: Me, i: { materialId: string; mode: 'points' | 'detailed' }) {
   const mat = await materialText(me, i.materialId); // validates ownership before spending AI
+  return summarizeText(me, { title: mat.title, subject: mat.subject, text: mat.text, mode: i.mode });
+}
+/** Summarise arbitrary study text (an uploaded material or a Productividad note) into key points. */
+export async function summarizeText(me: Me, i: { title: string; subject: string; text: string; mode: 'points' | 'detailed' }) {
+  const mat = { title: i.title, subject: i.subject, text: i.text };
   if (!mat.text.trim()) throw new AppError(422, 'empty_material');
   await spendAi(me, 'learn');
   const detailed = i.mode === 'detailed';

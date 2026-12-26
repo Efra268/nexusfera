@@ -29,21 +29,26 @@ export async function createDeck(me: Me, i: { title: string; materialId?: string
 }
 
 /** Build a deck from an uploaded material with NexusIA. */
-export async function generateDeck(me: Me, i: { materialId: string; title?: string }) {
-  const mat = await materialText(me, i.materialId); // throws 404 if not the owner's material
+/** Build a deck from arbitrary study text (an uploaded material or a Productividad note). Spends the Learn AI pool. */
+export async function deckFromText(me: Me, i: { title: string; text: string; materialId?: string }) {
+  if (!i.text.trim()) throw new AppError(422, 'empty_material');
   await spendAi(me, 'learn');
   const { text: out } = await askAi({
     tier: 'deep', purpose: 'guide', userId: me.id, system: PROMPT,
-    messages: [{ role: 'user', content: mat.text.slice(0, 12_000) }],
+    messages: [{ role: 'user', content: i.text.slice(0, 12_000) }],
   });
   let parsed;
   try { parsed = Cards.parse(extractJson(out)); } catch { throw new AppError(502, 'bad_quiz'); }
   const deckId = await tx(async (t) => {
-    const [d] = await t(`INSERT INTO decks (owner_id, title, material_id) VALUES ($1, $2, $3) RETURNING id`, [me.id, i.title || mat.title || 'Mazo', i.materialId]);
+    const [d] = await t(`INSERT INTO decks (owner_id, title, material_id) VALUES ($1, $2, $3) RETURNING id`, [me.id, i.title || 'Mazo', i.materialId ?? null]);
     for (const c of parsed.cards) await t(`INSERT INTO flashcards (deck_id, front, back) VALUES ($1, $2, $3)`, [d.id, c.front, c.back]);
     return d.id as string;
   });
   return getDeck(me, deckId);
+}
+export async function generateDeck(me: Me, i: { materialId: string; title?: string }) {
+  const mat = await materialText(me, i.materialId); // throws 404 if not the owner's material
+  return deckFromText(me, { title: i.title || mat.title || 'Mazo', text: mat.text, materialId: i.materialId });
 }
 
 export const listDecks = (me: Me) => q(

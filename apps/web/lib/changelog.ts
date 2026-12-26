@@ -7,6 +7,14 @@ export type Update = { date: string; title: [string, string, string]; items: [st
 export const CHANGELOG: Update[] = [
   {
     date: '2026-12-26',
+    title: ['Cuaderno de notas y tareas', 'Notes and tasks notebook', 'Carnet de notes et de tâches'],
+    items: [
+      ['Nueva sección “Productividad” en el menú: toma notas en Markdown y lleva tu lista de tareas con prioridad, materia y fecha de entrega.', 'New “Productivity” section in the menu: take Markdown notes and keep your to-do list with priority, subject and due date.', 'Nouvelle section « Productivité » dans le menu : prends des notes en Markdown et gère ta liste de tâches avec priorité, matière et échéance.'],
+      ['Vincula una nota a un material de Aprender y, con un toque, conviértela en flashcards o en un resumen con NexusIA. Tus notas son privadas.', 'Link a note to a Learn material and, with one tap, turn it into flashcards or a summary with NexusIA. Your notes are private.', 'Associe une note à un support d’Apprendre et, d’un geste, transforme-la en cartes ou en résumé avec NexusIA. Tes notes sont privées.'],
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: ['Tu perfil académico y tu aporte', 'Your academic profile and contribution', 'Ton profil académique et ton apport'],
     items: [
       ['Cada perfil tiene ahora una pestaña “Académico” con la universidad e intereses, las guías y barajas compartidas, y tus debates destacados.', 'Every profile now has an “Academic” tab with university and interests, shared guides and decks, and your featured debates.', 'Chaque profil a désormais un onglet « Académique » : université et centres d’intérêt, guides et jeux partagés, et tes débats en vedette.'],

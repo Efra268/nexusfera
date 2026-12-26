@@ -18,6 +18,7 @@ import * as com from '../communities/communities';
 import * as edu from '../education/education';
 import * as materials from '../education/materials';
 import * as flash from '../education/flashcards';
+import * as study from '../education/productivity';
 import { embed } from '@nexusfera/integrations/embeddings';
 import * as plus from '../plus/plus';
 import * as msg from '../messaging/messaging';
@@ -254,6 +255,18 @@ route('POST /learn/cards/:id/review', 'user', 'Grade a card (0–5) to schedule 
 route('POST /learn/decks/:id/share', 'user', 'Share a deck into a community', z.object({ slug: line(40, 1) }), (c) => flash.shareToCommunity(c.me, c.p.id, c.body.slug));
 route('POST /learn/decks/:id/clone', 'user', 'Copy a deck (own or shared in a community) with fresh progress', null, (c) => flash.cloneDeck(c.me, c.p.id));
 route('GET /communities/:slug/decks', 'user', 'Flashcard decks shared in a community', null, (c) => flash.listCommunityDecks(c.me, c.p.slug));
+
+// Productividad Estudiantil — private notebook and to-do list (Fase A).
+route('GET /study/notes', 'user', 'My study notes', null, (c) => study.listNotes(c.me));
+route('POST /study/notes', 'user', 'Create a Markdown note, optionally linked to a material', z.object({ title: line(200), body: line(20000), materialId: id.optional() }), (c) => study.createNote(c.me, c.body));
+route('PATCH /study/notes/:id', 'user', 'Edit a note', z.object({ title: line(200).optional(), body: line(20000).optional(), materialId: id.nullable().optional() }), (c) => study.updateNote(c.me, c.p.id, c.body));
+route('DELETE /study/notes/:id', 'user', 'Delete a note', null, (c) => study.deleteNote(c.me, c.p.id));
+route('POST /study/notes/:id/flashcards', 'user', 'Turn a note into a flashcard deck with NexusIA', null, (c) => study.noteToFlashcards(c.me, c.p.id));
+route('POST /study/notes/:id/summary', 'user', 'Summarise a note with NexusIA', null, (c) => study.noteToSummary(c.me, c.p.id));
+route('GET /study/tasks', 'user', 'My tasks, exams and deadlines', null, (c) => study.listTasks(c.me));
+route('POST /study/tasks', 'user', 'Add a task or exam with priority, subject and due date', z.object({ title: line(300, 1), subject: topic.optional(), priority: z.enum(['low', 'med', 'high']).optional(), kind: z.enum(['task', 'exam']).optional(), dueAt: z.iso.datetime({ offset: true }).nullable().optional(), remind: z.boolean().optional() }), (c) => study.createTask(c.me, c.body));
+route('PATCH /study/tasks/:id', 'user', 'Edit or complete a task', z.object({ title: line(300, 1).optional(), subject: topic.optional(), priority: z.enum(['low', 'med', 'high']).optional(), kind: z.enum(['task', 'exam']).optional(), dueAt: z.iso.datetime({ offset: true }).nullable().optional(), done: z.boolean().optional(), remind: z.boolean().optional() }), (c) => study.updateTask(c.me, c.p.id, c.body));
+route('DELETE /study/tasks/:id', 'user', 'Delete a task', null, (c) => study.deleteTask(c.me, c.p.id));
 route('GET /news', 'user', 'Headlines and when they were last updated. lang, category, national, region', null, (c) => news.listNews(locale.nullable().catch(null).parse(c.query.get('lang')), z.enum(news.CATEGORIES).nullable().catch(null).parse(c.query.get('category')), c.query.get('national') ? (c.me.country || '') : null, isRegion(c.query.get('region') ?? '') ? c.query.get('region')! : null));
 // Public liveness probe for uptime monitors: a real DB round-trip, no secrets, cache disabled.
 route('GET /health', 'public', 'Liveness: ok plus the database engine in use', null, async () => { await one('SELECT 1 AS ok'); return { ok: true, db: (await engine()).kind, time: new Date().toISOString() }; });

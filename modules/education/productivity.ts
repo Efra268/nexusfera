@@ -1,0 +1,112 @@
+import { one, q } from '@nexusfera/database/client';
+import { AppError } from '@nexusfera/security/guard';
+import type { Me } from '../auth/auth';
+import { deckFromText } from './flashcards';
+import { summarizeText } from './education';
+
+/**
+ * Productividad Estudiantil (Fase A): a private study notebook and to-do list.
+ * Notes are Markdown, may link to an uploaded material, and can be turned into flashcards or a
+ * summary by NexusIA (which spends the Learn AI pool). Tasks carry a priority, subject and due date.
+ * Everything here belongs to one user and is never exposed to anyone else.
+ */
+
+// ── Notes ────────────────────────────────────────────────────────────────────
+export const listNotes = (me: Me) =>
+  q(`SELECT id, title, body, material_id, created_at, updated_at FROM notes WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 300`, [me.id]);
+
+/** Confirm a material belongs to this user, so a note can only link to the owner's own material. */
+async function ownMaterial(me: Me, materialId: string | null | undefined): Promise<string | null> {
+  if (!materialId) return null;
+  const m = await one('SELECT 1 FROM materials WHERE id=$1 AND user_id=$2', [materialId, me.id]);
+  if (!m) throw new AppError(404, 'not_found');
+  return materialId;
+}
+
+export async function createNote(me: Me, i: { title: string; body: string; materialId?: string }) {
+  const material = await ownMaterial(me, i.materialId);
+  const [n] = await q('INSERT INTO notes(user_id,title,body,material_id) VALUES ($1,$2,$3,$4) RETURNING id, title, body, material_id, created_at, updated_at',
+    [me.id, i.title.slice(0, 200), i.body.slice(0, 20000), material]);
+  return n;
+}
+
+export async function updateNote(me: Me, id: string, i: { title?: string; body?: string; materialId?: string | null }) {
+  const material = i.materialId === undefined ? undefined : await ownMaterial(me, i.materialId);
+  const [n] = await q(
+    `UPDATE notes SET
+       title = COALESCE($3, title),
+       body = COALESCE($4, body),
+       material_id = CASE WHEN $5 THEN $6 ELSE material_id END,
+       updated_at = now()
+     WHERE id=$1 AND user_id=$2
+     RETURNING id, title, body, material_id, created_at, updated_at`,
+    [id, me.id, i.title?.slice(0, 200) ?? null, i.body?.slice(0, 20000) ?? null, i.materialId !== undefined, material]);
+  if (!n) throw new AppError(404, 'not_found');
+  return n;
+}
+
+export async function deleteNote(me: Me, id: string) {
+  const [n] = await q('DELETE FROM notes WHERE id=$1 AND user_id=$2 RETURNING id', [id, me.id]);
+  if (!n) throw new AppError(404, 'not_found');
+  return { ok: true };
+}
+
+async function noteOf(me: Me, id: string): Promise<{ title: string; body: string }> {
+  const n = await one<{ title: string; body: string }>('SELECT title, body FROM notes WHERE id=$1 AND user_id=$2', [id, me.id]);
+  if (!n) throw new AppError(404, 'not_found');
+  if (!n.body.trim()) throw new AppError(422, 'empty_material');
+  return n;
+}
+/** Turn a note into a flashcard deck with NexusIA (spends the Learn pool). */
+export async function noteToFlashcards(me: Me, id: string) {
+  const n = await noteOf(me, id);
+  return deckFromText(me, { title: (n.title || 'Notas').slice(0, 120), text: `${n.title}\n\n${n.body}` });
+}
+/** Turn a note into a key-points summary with NexusIA (spends the Learn pool). */
+export async function noteToSummary(me: Me, id: string) {
+  const n = await noteOf(me, id);
+  return summarizeText(me, { title: n.title || 'Nota', subject: 'general', text: n.body, mode: 'points' });
+}
+
+// ── Tasks ────────────────────────────────────────────────────────────────────
+const PRIORITY = new Set(['low', 'med', 'high']);
+const KIND = new Set(['task', 'exam']);
+export const listTasks = (me: Me) =>
+  q(`SELECT id, title, subject, priority, kind, due_at, done, remind FROM study_tasks
+     WHERE user_id=$1 ORDER BY done, due_at NULLS LAST, created_at DESC LIMIT 400`, [me.id]);
+
+export async function createTask(me: Me, i: { title: string; subject?: string; priority?: string; kind?: string; dueAt?: string | null; remind?: boolean }) {
+  const priority = PRIORITY.has(i.priority ?? '') ? i.priority! : 'med';
+  const kind = KIND.has(i.kind ?? '') ? i.kind! : 'task';
+  const [t] = await q(
+    `INSERT INTO study_tasks(user_id,title,subject,priority,kind,due_at,remind)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, title, subject, priority, kind, due_at, done, remind`,
+    [me.id, i.title.slice(0, 300), (i.subject ?? 'general').slice(0, 40), priority, kind, i.dueAt ?? null, !!i.remind && !!i.dueAt]);
+  return t;
+}
+
+export async function updateTask(me: Me, id: string, i: { title?: string; subject?: string; priority?: string; kind?: string; dueAt?: string | null; done?: boolean; remind?: boolean }) {
+  const priority = i.priority !== undefined && PRIORITY.has(i.priority) ? i.priority : null;
+  const kind = i.kind !== undefined && KIND.has(i.kind) ? i.kind : null;
+  const [t] = await q(
+    `UPDATE study_tasks SET
+       title = COALESCE($3, title),
+       subject = COALESCE($4, subject),
+       priority = COALESCE($5, priority),
+       kind = COALESCE($6, kind),
+       due_at = CASE WHEN $7 THEN $8 ELSE due_at END,
+       done = COALESCE($9, done),
+       remind = COALESCE($10, remind)
+     WHERE id=$1 AND user_id=$2
+     RETURNING id, title, subject, priority, kind, due_at, done, remind`,
+    [id, me.id, i.title?.slice(0, 300) ?? null, i.subject?.slice(0, 40) ?? null, priority, kind,
+      i.dueAt !== undefined, i.dueAt ?? null, i.done ?? null, i.remind ?? null]);
+  if (!t) throw new AppError(404, 'not_found');
+  return t;
+}
+
+export async function deleteTask(me: Me, id: string) {
+  const [t] = await q('DELETE FROM study_tasks WHERE id=$1 AND user_id=$2 RETURNING id', [id, me.id]);
+  if (!t) throw new AppError(404, 'not_found');
+  return { ok: true };
+}
