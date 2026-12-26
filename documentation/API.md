@@ -152,8 +152,11 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | GET | `/study/focus` | user | Pomodoro focus stats and study streak |  |
 | POST | `/study/focus` | user | Log a completed Pomodoro focus block (adds to the study streak) | `minutes`: integer |
 | POST | `/study/cite` | user | Build an APA 7 / MLA citation from a DOI, link or manual data | `style`: "apa" \| "mla"<br>`doi`?: string<br>`url`?: string<br>`authors`?: (string)[]<br>`title`?: string<br>`year`?: string<br>`container`?: string<br>`publisher`?: string |
+| POST | `/study/cite/lookup` | user | Fetch raw metadata for a DOI to prefill an APA 7 citation | `doi`: string |
+| POST | `/study/cite/detect` | user | Find the passage to quote and its source details in a pasted text (AI, Learn pool) | `text`: string |
 | POST | `/study/proofread` | user | Proofread text for spelling, clarity and formal academic tone | `text`: string |
 | POST | `/study/translate` | user | Translate text into one of the eight supported languages | `text`: string<br>`to`: "es" \| "en" \| "fr" \| "pt" \| "it" \| "de" \| "ru" \| "ar" |
+| POST | `/study/humanize` | user | Rewrite a draft so it reads naturally, keeping meaning and APA citations intact | `text`: string<br>`tone`: "formal" \| "essay" \| "synthesis" |
 | GET | `/news` | user | Headlines and when they were last updated. lang, category, national, region |  |
 | GET | `/health` | public | Liveness: ok plus the database engine in use |  |
 | GET | `/cron/refresh` | public | Refresh news, drain the job queue and run daily upkeep; for an external scheduler |  |

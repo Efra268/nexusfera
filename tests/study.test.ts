@@ -130,6 +130,18 @@ describe('study schedule', () => {
     expect((await a.ok('GET', '/study/schedule')).classes.length).toBe(0);
   });
 
+  it('finds the passage and its source in a pasted text, and drops what the text does not say', async () => {
+    const a = await person();
+    const text = '“La memoria se construye\ncada día”, escribe María José García en El tiempo interior (Planeta, 2019), página 42.';
+    script = () => ({ text: JSON.stringify({ quote: 'La memoria se construye cada día', page: '42', type: 'book', authors: ['García, María José', 'Inventado, Pedro'], year: '2019', date: '', title: 'El tiempo interior', publisher: 'Planeta', edition: '3.ª ed.', container: '', volume: 7 }) });
+    const d = await a.ok('POST', '/study/cite/detect', { text });
+    expect(d).toMatchObject({ found: true, quote: 'La memoria se construye cada día', page: '42', type: 'book', authors: ['García, María José'], year: '2019', title: 'El tiempo interior', publisher: 'Planeta', edition: '', volume: '' });
+    // A bare passage: no source is invented, and the whole text is what gets quoted.
+    script = () => ({ text: JSON.stringify({ quote: '', authors: ['Borges, Jorge Luis'], year: '1941', title: 'Ficciones' }) });
+    expect(await a.ok('POST', '/study/cite/detect', { text: 'El universo que otros llaman la Biblioteca.' })).toMatchObject({ found: false, quote: 'El universo que otros llaman la Biblioteca.', authors: [], year: '', title: '' });
+    script = () => ({ text: 'No puedo ayudarte.' });
+    expect((await (await a.raw('POST', '/study/cite/detect', { text })).json()).error).toBe('ai_bad_output');
+  });
   it('counts the study day in the reader\'s own time zone, not UTC', async () => {
     const a = await person();
     const id = a.id;

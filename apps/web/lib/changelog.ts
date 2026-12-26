@@ -7,6 +7,15 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-26T05:55:44Z',
+    title: ['Convierte un texto en cita', 'Turn a text into a citation', 'Convertis un texte en citation'],
+    items: [
+      ['En Utilidades → Citas, pega un texto y NexusIA encuentra la cita y los datos de su fuente. Solo usa lo que dice tu texto: no inventa autores ni fechas.', 'In Tools → Citations, paste a text and NexusIA finds the passage and its source details. It only uses what your text says: it makes up no authors or dates.', 'Dans Outils → Citations, colle un texte et NexusIA trouve le passage et les données de sa source. Elle n’utilise que ce que dit ton texte : aucun auteur ni date inventés.'],
+      ['Elige APA 7, MLA 9, Chicago o Harvard. La cita corta o en bloque se decide según su longitud, con las cursivas, las comillas y la sangría de cada norma.', 'Choose APA 7, MLA 9, Chicago or Harvard. Short or block quotation is decided by its length, with each style’s italics, quotation marks and indents.', 'Choisis APA 7, MLA 9, Chicago ou Harvard. La citation courte ou en bloc dépend de sa longueur, avec les italiques, les guillemets et les retraits de chaque norme.'],
+      ['Al copiar, el formato se conserva en Word o Google Docs.', 'When you copy, the formatting is kept in Word or Google Docs.', 'En copiant, la mise en forme est conservée dans Word ou Google Docs.'],
+    ],
+  },
+  {
     at: '2026-12-26T05:31:00Z',
     title: ['Humanizador de textos', 'Text humanizer', 'Humaniseur de textes'],
     items: [

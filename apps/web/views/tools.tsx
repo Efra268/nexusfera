@@ -1,12 +1,12 @@
 'use client';
-import { Calculator, Copy, Languages, Quote, Ruler, SpellCheck, Table2, Plus, Trash2, Wand2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Calculator, Copy, Languages, ScanText, Quote, Ruler, SpellCheck, Table2, Plus, Trash2, Wand2 } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { Dialog } from '@/components/ui';
 import { api, useApp } from '@/lib/client';
 import { ELEMENT_NAMES } from '@/lib/element-names';
-import { LOCALES, RTL, type Key, type Locale } from '@/lib/i18n';
+import { dirOf, LOCALES, RTL, type Key, type Locale } from '@/lib/i18n';
 import { ELEMENTS, type Element, type ElementCat } from '@/lib/elements';
-import { blankFields, buildApa, SOURCE_TYPES, type ApaFields, type ApaInText, type SourceType } from '@/lib/apa';
+import { BLOCK_WORDS, blankFields, buildCitation, countWords, plain, segments, SOURCE_TYPES, STYLES, toHtml, type CiteFields, type CiteStyle, type InText, type QuoteMode, type SourceType } from '@/lib/citations';
 
 type Tab = 'grades' | 'convert' | 'periodic' | 'cite' | 'proofread' | 'humanize' | 'translate';
 const TABS: [Tab, Key, any][] = [['grades', 'tab_grades', Calculator], ['convert', 'tab_convert', Ruler], ['periodic', 'tab_periodic', Table2], ['cite', 'tab_cite', Quote], ['proofread', 'tab_proofread', SpellCheck], ['humanize', 'tab_humanize', Wand2], ['translate', 'tab_translate', Languages]];
@@ -23,20 +23,30 @@ export function Tools() {
   </>;
 }
 
-/** A read-only result box with a copy button, an optional label and optional hanging indent. */
-function ResultBox({ text, label, hang }: { text: string; label?: string; hang?: boolean }) {
+type Indent = 'none' | 'hanging' | 'block';
+/** A read-only result with a copy button. Paragraphs may carry italics and an indent, which are kept when pasted into a word processor. */
+function ResultBox({ text, label, indent = 'none', lang }: { text: string | string[]; label?: string; indent?: Indent; lang?: Locale }) {
   const { t, toast } = useApp();
+  const ps = typeof text === 'string' ? [text] : text, flat = ps.map(plain).join('\n');
+  const copy = async () => {
+    try {
+      if (lang && typeof ClipboardItem !== 'undefined') await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([flat], { type: 'text/plain' }), 'text/html': new Blob([toHtml(ps, indent)], { type: 'text/html' }) })]);
+      else await navigator.clipboard.writeText(flat);
+      toast(t('copied_text'));
+    } catch { /* the browser did not allow it: the text can still be selected */ }
+  };
   return <div className="inner stack" style={{ gap: '.3rem' }}>
     {label && <span className="small mute">{label}</span>}
-    <p style={{ whiteSpace: 'pre-wrap', margin: 0, ...(hang ? { paddingInlineStart: '2em', textIndent: '-2em' } : {}) }}>{text}</p>
-    <button className="btn slim" style={{ alignSelf: 'flex-start' }} onClick={() => { navigator.clipboard?.writeText(text).then(() => toast(t('copied'))).catch(() => {}); }}><Copy size={14} /> {t('copy')}</button>
+    <div className={`cite-${indent}`} lang={lang} dir={lang && dirOf(lang)}>{ps.map((p, i) => <p key={i} style={{ whiteSpace: 'pre-wrap', margin: 0, overflowWrap: 'anywhere' }}>{segments(p).map((x, n) => (x.italic ? <em key={n}>{x.text}</em> : x.text))}</p>)}</div>
+    <button className="btn slim" style={{ justifySelf: 'start' }} onClick={copy}><Copy size={14} /> {t('copy')}</button>
   </div>;
 }
 
-const SRC_LABEL: Record<SourceType, Key> = { book: 'src_book', journal: 'src_journal', web: 'src_web', thesis: 'src_thesis', video: 'src_video', law: 'src_law', report: 'src_report', news: 'src_news' };
+const SRC_LABEL: Record<SourceType, Key> = { book: 'src_book', chapter: 'src_chapter', journal: 'src_journal', web: 'src_web', thesis: 'src_thesis', video: 'src_video', law: 'src_law', report: 'src_report', news: 'src_news' };
 /** Which fields each source type shows (authors, title and year are always shown). */
-const SRC_FIELDS: Record<SourceType, [keyof ApaFields, Key][]> = {
-  book: [['edition', 'apa_edition'], ['publisher', 'apa_publisher'], ['url', 'cite_url']],
+const SRC_FIELDS: Record<SourceType, [keyof CiteFields, Key][]> = {
+  chapter: [['container', 'cite_book'], ['editors', 'cite_editors'], ['edition', 'apa_edition'], ['pages', 'apa_pages'], ['publisher', 'apa_publisher'], ['doi', 'apa_doi'], ['url', 'cite_url']],
+  book: [['edition', 'apa_edition'], ['publisher', 'apa_publisher'], ['doi', 'apa_doi'], ['url', 'cite_url']],
   journal: [['container', 'apa_journal'], ['volume', 'apa_volume'], ['issue', 'apa_issue'], ['pages', 'apa_pages'], ['doi', 'apa_doi'], ['url', 'cite_url']],
   web: [['container', 'apa_site'], ['url', 'cite_url']],
   thesis: [['thesisKind', 'apa_thesis_kind'], ['institution', 'apa_institution'], ['url', 'cite_url']],
@@ -46,57 +56,103 @@ const SRC_FIELDS: Record<SourceType, [keyof ApaFields, Key][]> = {
   news: [['container', 'apa_newspaper'], ['url', 'cite_url']],
 };
 
-/** APA 7 citation generator: deterministic in the client, with an optional DOI lookup to prefill. */
-function Cite() {
-  const { t, locale, fail } = useApp();
-  const [type, setType] = useState<SourceType>('journal');
-  const [base, setBase] = useState<ApaFields>(blankFields('journal'));
-  const [authors, setAuthors] = useState('');
-  const [it, setIt] = useState<ApaInText>({ page: '', quote: '', citedInAuthor: '', citedInYear: '' });
-  const [doi, setDoi] = useState(''), [busy, setBusy] = useState(false);
+const STYLE_NOTE: Record<CiteStyle, Key> = { apa: 'cite_note_apa', mla: 'cite_note_mla', chicago: 'cite_note_chicago', harvard: 'cite_note_harvard' };
+const NO_TEXT: InText = { page: '', quote: '', citedInAuthor: '', citedInYear: '' };
+const names = (s: string) => s.split(/[;\n]/).map((x) => x.trim()).filter(Boolean);
 
-  const f: ApaFields = { ...base, type, authors: authors.split(/[;\n]/).map((s) => s.trim()).filter(Boolean) };
-  const out = useMemo(() => buildApa(f, it, locale), [base, authors, it, locale, type]);
-  const set = (k: keyof ApaFields, v: string) => setBase((p) => ({ ...p, [k]: v }));
-  const lookup = async () => {
-    if (!doi.trim()) return; setBusy(true);
-    try {
-      const m = await api<any>('POST', '/study/cite/lookup', { doi });
-      setAuthors((m.authors ?? []).join('; '));
-      setBase((p) => ({ ...p, year: m.year || p.year, title: m.title || p.title, container: m.container || p.container, publisher: m.publisher || p.publisher, doi: m.doi || '', url: m.url || p.url }));
-    } catch (e) { fail(e); } finally { setBusy(false); }
+/**
+ * Citation generator. The AI, or a DOI lookup, only fills in the form; the person reviews it and the
+ * citation is written on the device by the rules of each style, so it also works without a connection.
+ */
+function Cite() {
+  const { t, ai, locale, fail } = useApp();
+  const [base, setBase] = useState<CiteFields>(blankFields('journal'));
+  const [authors, setAuthors] = useState(''), [editors, setEditors] = useState('');
+  const [it, setIt] = useState<InText>(NO_TEXT);
+  const [style, setStyle] = useState<CiteStyle>('apa'), [lang, setLang] = useState<Locale>(locale), [mode, setMode] = useState<QuoteMode>('auto');
+  const [raw, setRaw] = useState(''), [doi, setDoi] = useState(''), [busy, setBusy] = useState<'text' | 'doi' | null>(null), [found, setFound] = useState<boolean | null>(null);
+
+  const results = useRef<HTMLDivElement>(null);
+
+  const type = base.type;
+  const out = useMemo(() => buildCitation(style, { ...base, authors: names(authors), editors: names(editors) }, it, lang, { mode }), [base, authors, editors, it, style, lang, mode]);
+  const set = (k: keyof CiteFields, v: string) => setBase((p) => ({ ...p, [k]: v }));
+  const fill = (m: any) => {
+    const { authors: a = [], editors: e = [], ...rest } = m;
+    setAuthors(a.join('; ')); setEditors(e.join('; '));
+    setBase({ ...blankFields(m.type || type), ...Object.fromEntries(Object.entries(rest).filter(([k, v]) => k in base && k !== 'type' && typeof v === 'string')) });
   };
-  const ready = f.authors.length > 0 || f.title.trim() !== '';
+  const detect = async () => {
+    if (!raw.trim() || busy) return; setBusy('text');
+    try {
+      const m = await api<any>('POST', '/study/cite/detect', { text: raw });
+      // A passage pasted on its own keeps the source already in the form.
+      if (m.found) fill(m);
+      setIt({ quote: m.quote, page: m.page, citedInAuthor: m.citedInAuthor, citedInYear: m.citedInYear }); setMode('auto'); setFound(m.found);
+      if (m.found) requestAnimationFrame(() => results.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    } catch (e) { fail(e); } finally { setBusy(null); }
+  };
+  const lookup = async () => {
+    if (!doi.trim() || busy) return; setBusy('doi');
+    try { fill(await api<any>('POST', '/study/cite/lookup', { doi })); setFound(null); } catch (e) { fail(e); } finally { setBusy(null); }
+  };
+  const ready = authors.trim() !== '' || base.title.trim() !== '';
+  const words = countWords(it.quote);
 
   return <div className="pad stack" style={{ gap: '.7rem' }}>
-    <label className="small mute">{t('apa_type')} <select value={type} onChange={(e) => setType(e.target.value as SourceType)}>{SOURCE_TYPES.map((s) => <option key={s} value={s}>{t(SRC_LABEL[s])}</option>)}</select></label>
+    <section className="note stack" style={{ gap: '.5rem' }}>
+      <h2 style={{ fontSize: '1.05rem', margin: 0 }}>{t('cite_from_text')}</h2>
+      <textarea rows={5} value={raw} maxLength={6000} placeholder={t('cite_text_ph')} aria-label={t('cite_from_text')} style={{ width: '100%', fontSize: '1rem' }} onChange={(e) => setRaw(e.target.value)} />
+      {!ai && <p className="small mute" style={{ margin: 0 }}>{t('ai_tool_offline')}</p>}
+      <button className="btn main" style={{ justifySelf: 'start' }} disabled={!ai || !!busy || !raw.trim()} aria-busy={busy === 'text'} onClick={detect}><ScanText size={15} /> {t('cite_detect')}</button>
+      {found === false && <p className="small" role="status" style={{ margin: 0 }}>{t('cite_not_found')}</p>}
+    </section>
+
+    <label className="small mute">{t('apa_type')}<select value={type} onChange={(e) => set('type', e.target.value)}>{SOURCE_TYPES.map((s) => <option key={s} value={s}>{t(SRC_LABEL[s])}</option>)}</select></label>
     <div className="row" style={{ gap: '.4rem' }}>
       <input className="grow" value={doi} maxLength={200} placeholder="DOI: 10.1000/xyz" aria-label="DOI" onChange={(e) => setDoi(e.target.value)} />
-      <button className="btn slim" disabled={busy || !doi.trim()} aria-busy={busy} onClick={lookup}>{t('apa_lookup')}</button>
+      <button className="btn slim" disabled={!!busy || !doi.trim()} aria-busy={busy === 'doi'} onClick={lookup}>{t('apa_lookup')}</button>
     </div>
-    <textarea rows={2} value={authors} maxLength={1000} placeholder={t('apa_authors_ph')} aria-label={t('cite_authors')} style={{ width: '100%', fontSize: '1rem' }} onChange={(e) => setAuthors(e.target.value)} />
+    <div className="stack" style={{ gap: '.2rem' }}>
+      <textarea rows={2} value={authors} maxLength={3000} placeholder={t('apa_authors_ph')} aria-label={t('cite_authors')} style={{ width: '100%', fontSize: '1rem' }} onChange={(e) => setAuthors(e.target.value)} />
+      <small className="mute">{t('cite_author_hint')}</small>
+    </div>
     <input value={base.title} maxLength={400} placeholder={t('cite_title')} aria-label={t('cite_title')} onChange={(e) => set('title', e.target.value)} />
     <input value={base.year} maxLength={40} placeholder={t('apa_year')} aria-label={t('apa_year')} onChange={(e) => set('year', e.target.value)} />
-    {SRC_FIELDS[type].map(([k, lab]) => <input key={k} value={base[k] as string} maxLength={400} placeholder={t(lab)} aria-label={t(lab)} onChange={(e) => set(k, e.target.value)} />)}
+    {SRC_FIELDS[type].map(([k, lab]) => <input key={k} value={k === 'editors' ? editors : (base[k] as string)} maxLength={500} placeholder={t(lab)} aria-label={t(lab)} onChange={(e) => (k === 'editors' ? setEditors(e.target.value) : set(k, e.target.value))} />)}
 
-    <details><summary className="small mute">{t('apa_intext')}</summary><div className="stack" style={{ gap: '.4rem', marginTop: '.4rem' }}>
-      <input value={it.page} maxLength={20} placeholder={t('apa_page')} aria-label={t('apa_page')} onChange={(e) => setIt({ ...it, page: e.target.value })} />
-      <textarea rows={2} value={it.quote} maxLength={2000} placeholder={t('apa_quote_ph')} aria-label={t('apa_quote_ph')} style={{ width: '100%', fontSize: '1rem' }} onChange={(e) => setIt({ ...it, quote: e.target.value })} />
-      <div className="row" style={{ gap: '.4rem' }}>
-        <input className="grow" value={it.citedInAuthor} maxLength={200} placeholder={t('apa_citedin_author')} aria-label={t('apa_citedin_author')} onChange={(e) => setIt({ ...it, citedInAuthor: e.target.value })} />
-        <input style={{ width: 110 }} value={it.citedInYear} maxLength={40} placeholder={t('apa_citedin_year')} aria-label={t('apa_citedin_year')} onChange={(e) => setIt({ ...it, citedInYear: e.target.value })} />
-      </div>
+    <h2 style={{ fontSize: '1.05rem', margin: '.4rem 0 0' }}>{t('apa_intext')}</h2>
+    <textarea rows={3} value={it.quote} maxLength={6000} placeholder={t('apa_quote_ph')} aria-label={t('apa_quote_ph')} style={{ width: '100%', fontSize: '1rem' }} onChange={(e) => setIt({ ...it, quote: e.target.value })} />
+    <div className="row wrap" style={{ gap: '.5rem', alignItems: 'flex-end' }}>
+      <label className="small mute" style={{ flex: '1 1 9rem' }}>{t('apa_page')}<input value={it.page} maxLength={40} onChange={(e) => setIt({ ...it, page: e.target.value })} /></label>
+      <label className="small mute" style={{ flex: '1 1 9rem' }}>{t('cite_mode')}<select value={mode} onChange={(e) => setMode(e.target.value as QuoteMode)}><option value="auto">{t('cite_mode_auto', { n: BLOCK_WORDS[style] })}</option><option value="short">{t('apa_short')}</option><option value="block">{t('apa_block')}</option></select></label>
+    </div>
+    {it.quote.trim() !== '' && <p className="small mute" style={{ margin: 0 }}>{t('cite_words', { n: words })}{!it.page.trim() && ` · ${t('cite_need_page')}`}</p>}
+    <details open={!!it.citedInAuthor || undefined}><summary className="small mute">{t('apa_citedin')}</summary><div className="row" style={{ gap: '.4rem', marginTop: '.4rem' }}>
+      <input className="grow" value={it.citedInAuthor} maxLength={200} placeholder={t('apa_citedin_author')} aria-label={t('apa_citedin_author')} onChange={(e) => setIt({ ...it, citedInAuthor: e.target.value })} />
+      <input style={{ width: 110 }} value={it.citedInYear} maxLength={40} placeholder={t('apa_citedin_year')} aria-label={t('apa_citedin_year')} onChange={(e) => setIt({ ...it, citedInYear: e.target.value })} />
     </div></details>
 
-    {ready && <div className="stack" style={{ gap: '.5rem' }}>
-      <ResultBox label={t('apa_ref')} text={out.reference} hang />
-      <ResultBox label={t('apa_narrative')} text={out.narrative} />
-      <ResultBox label={t('apa_parenthetical')} text={out.parenthetical} />
-      <ResultBox label={t('apa_paraphrase')} text={out.paraphrase} />
-      {out.shortQuote && <ResultBox label={t('apa_short')} text={out.shortQuote} />}
-      {out.blockQuote && <ResultBox label={t('apa_block')} text={`${out.blockQuote.text}\n${out.blockQuote.citation}`} />}
-      {out.citedIn && <ResultBox label={t('apa_citedin')} text={out.citedIn} />}
-    </div>}
+    <div ref={results} className="row wrap" style={{ gap: '.5rem', alignItems: 'flex-end', scrollMarginTop: '5rem', marginTop: '.4rem' }}>
+      <div className="row wrap" role="group" aria-label={t('cite_style')} style={{ gap: '.4rem', flex: '1 1 18rem' }}>{STYLES.map(([k, l]) => <button key={k} className="btn slim" aria-pressed={style === k} onClick={() => setStyle(k)}>{l}</button>)}</div>
+      <label className="small mute" style={{ flex: '1 1 9rem' }}>{t('cite_doc_lang')}<select value={lang} onChange={(e) => setLang(e.target.value as Locale)}>{(Object.keys(LOCALES) as Locale[]).map((l) => <option key={l} value={l}>{LOCALES[l]}</option>)}</select></label>
+    </div>
+    {ready ? <div className="stack" style={{ gap: '.5rem' }}>
+      {found && <p className="small" role="status" style={{ margin: 0 }}>{t('cite_found')}</p>}
+      <p className="note small" style={{ margin: 0 }}>{t(STYLE_NOTE[style])}</p>
+      <ResultBox lang={lang} label={t('apa_ref')} text={out.reference} indent={out.hanging ? 'hanging' : 'none'} />
+      {out.shortQuote && <>
+        <ResultBox lang={lang} label={`${t('apa_short')} · ${t('apa_parenthetical')}`} text={out.shortQuote.parenthetical} />
+        <ResultBox lang={lang} label={`${t('apa_short')} · ${t('apa_narrative')}`} text={out.shortQuote.narrative} />
+      </>}
+      {out.blockQuote && <>
+        <ResultBox lang={lang} label={`${t('apa_block')} · ${t('apa_parenthetical')}`} text={out.blockQuote.parenthetical} indent="block" />
+        <ResultBox lang={lang} label={`${t('apa_block')} · ${t('apa_narrative')}: ${plain(out.blockQuote.lead)}`} text={out.blockQuote.narrative} indent="block" />
+      </>}
+      <ResultBox lang={lang} label={`${t('apa_paraphrase')} · ${t('apa_parenthetical')}`} text={out.parenthetical} />
+      <ResultBox lang={lang} label={`${t('apa_paraphrase')} · ${t('apa_narrative')}`} text={out.narrative} />
+      {out.citedIn && <ResultBox lang={lang} label={t('apa_citedin')} text={out.citedIn} />}
+    </div> : <p className="note small">{t('cite_need_source')}</p>}
   </div>;
 }
 

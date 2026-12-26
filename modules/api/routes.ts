@@ -21,6 +21,7 @@ import * as materials from '../education/materials';
 import * as flash from '../education/flashcards';
 import * as study from '../education/productivity';
 import * as studyTools from '../education/tools';
+import * as citeDetect from '../education/cite-detect';
 import { embed } from '@nexusfera/integrations/embeddings';
 import * as plus from '../plus/plus';
 import * as msg from '../messaging/messaging';
@@ -281,6 +282,7 @@ route('POST /study/focus', 'user', 'Log a completed Pomodoro focus block (adds t
 // Quick AI study tools: citations (no AI), academic proofreader and translator (AI, Learn pool).
 route('POST /study/cite', 'user', 'Build an APA 7 / MLA citation from a DOI, link or manual data', z.object({ style: z.enum(['apa', 'mla']), doi: line(200).optional(), url: line(500).optional(), authors: z.array(line(120)).max(25).optional(), title: line(400).optional(), year: line(12).optional(), container: line(200).optional(), publisher: line(200).optional() }), (c) => studyTools.cite(c.me, c.body));
 route('POST /study/cite/lookup', 'user', 'Fetch raw metadata for a DOI to prefill an APA 7 citation', z.object({ doi: line(200, 1) }), (c) => studyTools.citeLookup(c.me, c.body));
+route('POST /study/cite/detect', 'user', 'Find the passage to quote and its source details in a pasted text (AI, Learn pool)', z.object({ text: line(6000, 1) }), (c) => citeDetect.detectSource(c.me, c.body));
 route('POST /study/proofread', 'user', 'Proofread text for spelling, clarity and formal academic tone', z.object({ text: line(8000, 1) }), (c) => studyTools.proofread(c.me, c.body));
 route('POST /study/translate', 'user', 'Translate text into one of the eight supported languages', z.object({ text: line(8000, 1), to: locale }), (c) => studyTools.translate(c.me, c.body));
 route('POST /study/humanize', 'user', 'Rewrite a draft so it reads naturally, keeping meaning and APA citations intact', z.object({ text: line(8000, 1), tone: z.enum(['formal', 'essay', 'synthesis']) }), (c) => studyTools.humanize(c.me, c.body));

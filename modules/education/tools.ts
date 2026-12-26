@@ -16,7 +16,7 @@ type Meta = { authors: string[]; title: string; year: string; container: string;
 const empty: Meta = { authors: [], title: '', year: '', container: '', publisher: '', url: '', doi: '' };
 
 /** Resolve a DOI's metadata from Crossref. Only this fixed host is ever fetched. */
-async function crossref(doi: string): Promise<Meta> {
+export async function crossref(doi: string): Promise<Meta & { people: string[]; type: string; volume: string; issue: string; pages: string }> {
   const clean = doi.replace(/^\s*(https?:\/\/)?(dx\.)?doi\.org\//i, '').trim();
   if (!/^10\.\d{4,9}\/\S+$/.test(clean)) throw new AppError(422, 'bad_doi');
   let r: Response;
@@ -26,7 +26,11 @@ async function crossref(doi: string): Promise<Meta> {
   if (!r.ok) throw new AppError(502, 'doi_unreachable');
   const m = (await r.json())?.message ?? {};
   const authors: string[] = (m.author ?? []).map((a: any) => a.family ? `${a.family}, ${a.given ? a.given.split(/\s+/).map((g: string) => g[0] + '.').join(' ') : ''}`.trim() : a.name).filter(Boolean);
+  const full: string[] = (m.author ?? []).map((a: any) => (a.family ? [a.family, a.given].filter(Boolean).join(', ') : a.name)).filter(Boolean);
   return {
+    people: full, // "Family, Given" in full: MLA and Chicago do not abbreviate first names
+    type: ({ 'journal-article': 'journal', 'book-chapter': 'chapter', book: 'book', monograph: 'book', 'edited-book': 'book', dissertation: 'thesis', report: 'report' } as Record<string, string>)[m.type] ?? '',
+    volume: m.volume ?? '', issue: m.issue ?? '', pages: m.page ?? '',
     authors,
     title: Array.isArray(m.title) ? (m.title[0] ?? '') : (m.title ?? ''),
     year: String(m.issued?.['date-parts']?.[0]?.[0] ?? ''),
@@ -81,10 +85,10 @@ export async function cite(me: Me, i: { style: 'apa' | 'mla'; doi?: string; url?
   return { style: i.style, citation: i.style === 'apa' ? formatApa(meta) : formatMla(meta) };
 }
 
-/** Raw metadata for a DOI (via Crossref), so the client can build every APA 7 mode itself. No AI, no quota. */
+/** Raw metadata for a DOI (via Crossref), so the client can build the citation itself. No AI, no quota. */
 export async function citeLookup(_me: Me, i: { doi: string }) {
   const m = await crossref(i.doi);
-  return { authors: m.authors, year: m.year, title: m.title, container: m.container, publisher: m.publisher, doi: m.doi, url: m.url };
+  return { type: m.type, authors: m.people, year: m.year, title: m.title, container: m.container, publisher: m.publisher, volume: m.volume, issue: m.issue, pages: m.pages, doi: m.doi, url: m.url };
 }
 
 // ── Proofreader + translator (AI, Learn pool) ──────────────────────────────────

@@ -27,6 +27,7 @@ const ai = await fakeAi((b) => {
   const s = JSON.stringify(b.messages);
   if (s.includes('multiple-choice')) return { text: quiz };
   if (s.includes('Provoca un fallo')) return { status: 500 };
+  if (s.includes('You find citation data')) return { text: JSON.stringify({ quote: 'La memoria se construye cada día', page: '42', type: 'book', authors: ['García, María José'], year: '2019', title: 'El tiempo interior', publisher: 'Planeta' }) };
   if (/ranslat/.test(b.messages[0].content) && s.includes('Sunlight')) return { text: 'La luz del Sol tarda ocho minutos.' };
   return { text: 'Respuesta de prueba con **negrita** y la fórmula \\(x^2\\).' };
 });
@@ -143,6 +144,17 @@ try {
     await btn(sam, 'Marcar como solución').click(); await sam.locator('.thread .solved').getByText('Solución verificada').waitFor(); await sam.locator('article.post').getByText('Resuelta').waitFor(); await sam.screenshot({ path: `${shots}/solution.png` });
     await sam.goto(`${U}/c/${slug}`); await sam.getByRole('tab', { name: 'Preguntas' }).click(); await btn(sam, 'Sin resolver').click(); await see(sam, 'No hay preguntas con este filtro.'); await btn(sam, 'Resuelta').click(); await post(sam, '¿Por qué titilan').waitFor();
     await ada.goto(`${U}/notifications`); await see(ada, /marcó tu respuesta como solución verificada/); await ada.goto(`${U}/u/${H.ada}`); await ada.getByRole('tab', { name: 'Académico' }).click(); await ada.locator('.aporte-break li', { hasText: 'verificadas como solución' }).getByText('1', { exact: true }).waitFor(); await ada.screenshot({ path: `${shots}/academic.png` });
+  });
+  await step('a pasted text becomes a citation, and pastes with its format', async () => {
+    await ada.goto(`${U}/tools`); await ada.getByRole('tab', { name: 'Citas' }).click();
+    await ada.getByLabel('Convertir un texto en cita').fill('“La memoria se construye cada día”, escribe María José García en El tiempo interior (Planeta, 2019), página 42.'); await btn(ada, 'Convertir en cita').click();
+    await see(ada, '“La memoria se construye cada día” (García, 2019, p. 42).'); await see(ada, 'Según García (2019), “La memoria se construye cada día” (p. 42).');
+    const ref = ada.locator('.cite-hanging').first(); assert.equal(await ref.innerText(), 'García, M. J. (2019). El tiempo interior. Planeta.'); assert.equal(await ref.locator('em').innerText(), 'El tiempo interior');
+    await ref.locator('xpath=..').getByRole('button', { name: 'Copiar' }).click(); await see(ada, 'Copiado');
+    const html = await ada.evaluate(async () => (await (await navigator.clipboard.read())[0].getType('text/html')).text()); assert.match(html, /<(i|em)[^>]*>El tiempo interior/); assert.match(html, /text-indent: ?-36pt/);
+    await btn(ada, 'MLA 9').click(); await see(ada, '“La memoria se construye cada día” (García 42).'); await btn(ada, 'APA 7').click();
+    await ada.getByLabel('Formato de la cita textual').selectOption('block'); await ada.locator('.cite-block').first().getByText('La memoria se construye cada día. (García, 2019, p. 42)').waitFor();
+    await ada.screenshot({ path: `${shots}/citation.png`, fullPage: true });
   });
   await step('a paused Pomodoro keeps its time', async () => { await sam.goto(`${U}/study`); await sam.getByRole('tab', { name: 'Enfoque' }).click(); await btn(sam, 'Empezar').click(); await see(sam, '24:58'); await btn(sam, 'Pausar').click(); await sam.waitForTimeout(300); assert.equal(await sam.getByText('25:00').count(), 0); await sam.getByText(/^24:5\d$/).waitFor(); });
   await step('offline copies belong to one account, and a change made offline survives', async () => {
