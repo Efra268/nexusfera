@@ -81,6 +81,12 @@ export async function cite(me: Me, i: { style: 'apa' | 'mla'; doi?: string; url?
   return { style: i.style, citation: i.style === 'apa' ? formatApa(meta) : formatMla(meta) };
 }
 
+/** Raw metadata for a DOI (via Crossref), so the client can build every APA 7 mode itself. No AI, no quota. */
+export async function citeLookup(_me: Me, i: { doi: string }) {
+  const m = await crossref(i.doi);
+  return { authors: m.authors, year: m.year, title: m.title, container: m.container, publisher: m.publisher, doi: m.doi, url: m.url };
+}
+
 // ── Proofreader + translator (AI, Learn pool) ──────────────────────────────────
 const minorNote = (me: Me) => me.age < 18 ? ' The user is a minor: keep content age-appropriate.' : '';
 

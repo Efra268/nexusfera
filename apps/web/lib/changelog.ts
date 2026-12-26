@@ -7,6 +7,14 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-26T05:24:00Z',
+    title: ['Generador de citas APA 7 completo', 'Full APA 7 citation generator', 'Générateur de citations APA 7 complet'],
+    items: [
+      ['En Utilidades, la pestaña Citas ahora cubre 8 tipos de fuente (libro, revista, web, tesis, video, ley, informe y periódico) y arma todos los modos: narrativa, parentética, textual corta y larga, paráfrasis, “como se citó en” y la entrada de referencias con sangría francesa.', 'In Tools, the Citations tab now covers 8 source types (book, journal, web, thesis, video, law, report and newspaper) and builds every mode: narrative, parenthetical, short and block quotes, paraphrase, “as cited in” and the reference-list entry with a hanging indent.', 'Dans Outils, l’onglet Citations couvre désormais 8 types de sources (livre, revue, web, thèse, vidéo, loi, rapport et journal) et génère tous les modes : narratif, parenthétique, citations courte et longue, paraphrase, « cité dans » et l’entrée de références avec retrait.'],
+      ['Todo se arma al instante en tu dispositivo (sin gastar cupo de IA), con autocompletado opcional por DOI y botón de copiar en cada cita.', 'Everything is built instantly on your device (without using your AI quota), with optional DOI autofill and a copy button on each citation.', 'Tout est généré instantanément sur ton appareil (sans consommer ton quota d’IA), avec remplissage automatique par DOI et un bouton copier sur chaque citation.'],
+    ],
+  },
+  {
     at: '2026-12-26T03:15:02Z',
     title: ['Preguntas y respuestas en comunidades', 'Questions and answers in communities', 'Questions et réponses dans les communautés'],
     items: [
