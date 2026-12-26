@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { closeDb } from '@nexusfera/database/client';
-import { clearMemoryCache } from '@nexusfera/core/cache/cache';
+import { cacheDel, clearMemoryCache } from '@nexusfera/core/cache/cache';
 import { fxConvert, fxHistory } from '@nexusfera/modules/education/fx';
 import { person } from './helpers';
 
@@ -58,5 +58,22 @@ describe('currency converter (Divisas)', () => {
     expect([...list.codes]).toEqual([...list.codes].sort());
     const conv = await c.ok('GET', '/study/fx/convert?from=USD&to=JPY&amount=2');
     expect(conv.value).toBeCloseTo(300, 6);
+  });
+
+  it('serves the last-known-good rates (flagged stale) when the provider is down after the fresh TTL', async () => {
+    stub(() => ({ body: RATES }));
+    const good = await fxConvert({ from: 'EUR', to: 'MXN', amount: 10 });
+    expect(good.stale).toBe(false);
+    cacheDel('fx.rates.v2'); // the fresh copy expires; the 30-day last-good copy remains
+    stub(() => ({ status: 503, body: { message: 'down' } }));
+    const stale = await fxConvert({ from: 'EUR', to: 'MXN', amount: 10 });
+    expect(stale.stale).toBe(true);
+    expect(stale.value).toBeCloseTo(good.value, 6); // same rates, served from cache
+  });
+
+  it('raises fx_unreachable only on a cold start with nothing cached', async () => {
+    clearMemoryCache();
+    stub(() => ({ status: 503, body: {} }));
+    await expect(fxConvert({ from: 'USD', to: 'EUR' })).rejects.toMatchObject({ status: 502 });
   });
 });

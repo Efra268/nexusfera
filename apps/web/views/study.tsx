@@ -1,5 +1,5 @@
 'use client';
-import { AlertTriangle, BellRing, BookText, CalendarClock, CalendarDays, Check, Copy, Download, Flame, GraduationCap, ListTodo, MapPin, Pause, Pencil, Play, Plus, RotateCcw, Sparkles, Timer, Trash2, Video } from 'lucide-react';
+import { AlertTriangle, BellRing, BookText, CalendarClock, CalendarDays, Check, Copy, Download, FileDown, Flame, GraduationCap, ListTodo, MapPin, Pause, Pencil, Play, Plus, RotateCcw, Search, Sparkles, Timer, Trash2, Video } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, Empty, Load } from '@/components/ui';
@@ -7,6 +7,7 @@ import { api, useApi, useApp } from '@/lib/client';
 import { removeOffline, saveOffline, sendOrQueue, useSaved } from '@/lib/offline';
 import type { Key } from '@/lib/i18n';
 import { TOPICS, topicColor } from '@/lib/topics';
+import { download, noteMarkdown, scheduleCsv, scheduleIcs } from '@/lib/export';
 
 type Note = { id: string; title: string; body: string; material_id: string | null; updated_at: string };
 type Task = { id: string; title: string; subject: string; priority: 'low' | 'med' | 'high'; kind: 'task' | 'exam'; due_at: string | null; done: boolean; remind: boolean };
@@ -28,9 +29,55 @@ export function Study() {
   const [tab, setTab] = useState<Tab>('notes');
   return <>
     <div className="pad" style={{ paddingBottom: '.4rem' }}><h1>{t('study_title')}</h1></div>
+    <StudySearch go={setTab} />
     <div className="tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{t(l)}</button>)}</div>
     {tab === 'notes' ? <Notes /> : tab === 'tasks' ? <Tasks /> : tab === 'schedule' ? <Schedule /> : <Pomodoro />}
   </>;
+}
+
+type SearchHits = {
+  notes: { id: string; title: string }[]; classes: { id: string; title: string; subject: string }[];
+  exams: { id: string; title: string }[]; tasks: { id: string; title: string }[];
+  decks: { id: string; title: string }[]; cards: { id: string; deck_id: string; front: string }[];
+  materials: { id: string; title: string }[];
+};
+/** One search box over the whole personal space (notes, schedule, exams, tasks, decks, cards, materials).
+ *  A hit jumps to the tab or page where it lives. Debounced; only queries for 2+ characters. */
+function StudySearch({ go }: { go: (t: Tab) => void }) {
+  const { t } = useApp();
+  const router = useRouter();
+  const [qy, setQy] = useState('');
+  const [res, setRes] = useState<SearchHits | null>(null);
+  useEffect(() => {
+    const term = qy.trim();
+    if (term.length < 2) { setRes(null); return; }
+    let live = true; const id = setTimeout(async () => {
+      try { const r = await api<SearchHits>('GET', `/study/search?q=${encodeURIComponent(term)}`); if (live) setRes(r); } catch { if (live) setRes(null); }
+    }, 250);
+    return () => { live = false; clearTimeout(id); };
+  }, [qy]);
+  const all: [Key, { id: string; label: string }[], () => void][] = res ? [
+    ['tab_notes', res.notes.map((n) => ({ id: n.id, label: n.title || t('note_untitled') })), () => go('notes')],
+    ['tab_schedule', res.classes.map((c) => ({ id: c.id, label: c.title || t(('t_' + c.subject) as Key) })), () => go('schedule')],
+    ['exams_upcoming', res.exams.map((e) => ({ id: e.id, label: e.title })), () => go('schedule')],
+    ['tab_tasks', res.tasks.map((x) => ({ id: x.id, label: x.title })), () => go('tasks')],
+    ['decks_label', res.decks.map((d) => ({ id: d.id, label: d.title })), () => router.push('/cards')],
+    ['cards_label', res.cards.map((c) => ({ id: c.id, label: c.front.slice(0, 60) })), () => router.push('/cards')],
+    ['materials_label', res.materials.map((m) => ({ id: m.id, label: m.title })), () => router.push('/cards')],
+  ] : [];
+  const groups = all.filter(([, items]) => items.length);
+  return <div className="pad" style={{ paddingTop: 0, paddingBottom: '.4rem' }}>
+    <label className="row" style={{ gap: '.4rem', alignItems: 'center' }}>
+      <Search size={16} className="mute" />
+      <input className="grow" style={{ width: '100%' }} value={qy} placeholder={t('study_search_ph')} aria-label={t('study_search_ph')} onChange={(e) => setQy(e.target.value)} />
+    </label>
+    {qy.trim().length >= 2 && <div className="inner stack" style={{ gap: '.4rem', marginTop: '.4rem' }}>
+      {groups.length ? groups.map(([label, items, open]) => <div key={label as string} className="stack" style={{ gap: '.2rem' }}>
+        <span className="small mute">{t(label)}</span>
+        <div className="row wrap" style={{ gap: '.3rem' }}>{items.map((it) => <button key={it.id} className="chip small" onClick={open}>{it.label}</button>)}</div>
+      </div>) : <p className="note small mute">{t('search_empty')}</p>}
+    </div>}
+  </div>;
 }
 
 type Focus = { today: number; total: number; streak: { current: number; longest: number } };
@@ -159,6 +206,10 @@ function Schedule() {
       <button className="btn main" onClick={openNew}><Plus size={16} /> {t('class_new')}</button>
       <button className="btn" onClick={() => setExam(blankExam())}><GraduationCap size={16} /> {t('exam_new')}</button>
       <button className="btn slim" aria-pressed={fullWeek} onClick={() => setFullWeek((v) => !v)}>{t(fullWeek ? 'week_mon_sun' : 'week_mon_fri')}</button>
+      {q.data && (q.data.classes.length > 0 || q.data.exams.length > 0) && <>
+        <button className="btn slim" onClick={() => download('horario.csv', scheduleCsv(q.data!.classes, t('sched_csv_head').split(','), (wd) => t(DAYS[wd])), 'text/csv;charset=utf-8')}><FileDown size={14} /> CSV</button>
+        <button className="btn slim" onClick={() => download('horario.ics', scheduleIcs(q.data!.classes, q.data!.exams), 'text/calendar;charset=utf-8')}><CalendarDays size={14} /> ICS</button>
+      </>}
     </div>
     <Load q={q}>{(d) => {
       const days = fullWeek ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4];
@@ -240,6 +291,13 @@ function Schedule() {
       <fieldset className="stack" style={{ gap: '.25rem', border: 0, padding: 0, opacity: exam.remind ? 1 : 0.5 }}><legend className="small mute">{t('remind_before')}</legend>
         <div className="row" style={{ gap: '.4rem', flexWrap: 'wrap' }}>{OFFSETS.map(([v, l]) => <label key={v} className="row slim" style={{ gap: '.25rem', alignItems: 'center' }}><input type="checkbox" disabled={!exam.remind} checked={exam.offsets.includes(v)} onChange={(e) => setExam({ ...exam, offsets: e.target.checked ? [...exam.offsets, v] : exam.offsets.filter((o) => o !== v) })} />{t(l)}</label>)}</div>
       </fieldset>
+      {(() => {
+        if (!q.data || !exam.date || !exam.time) return null;
+        const wd = jsToWeekday(`${exam.date}T${exam.time}`), m = toMin(exam.time);
+        const clash = q.data.classes.some((c) => c.weekday === wd && c.start_min <= m && c.end_min > m && (!c.start_date || ymd(c.start_date) <= exam.date) && (!c.end_date || ymd(c.end_date) >= exam.date));
+        const dup = q.data.exams.some((e) => e.id !== exam.id && ymd(e.at) === exam.date && Math.abs((new Date(e.at).getHours() * 60 + new Date(e.at).getMinutes()) - m) < 120);
+        return (clash || dup) ? <p className="note small" style={{ color: 'var(--warn, #c9821f)' }}><AlertTriangle size={13} /> {t(clash ? 'exam_clash_class' : 'exam_clash_exam')}</p> : null;
+      })()}
       <div className="row end"><button className="btn" onClick={() => setExam(null)}>{t('cancel')}</button><button className="btn main" disabled={examBusy || !exam.title.trim()} aria-busy={examBusy} onClick={saveExam}>{t('save_changes')}</button></div>
     </div></Dialog>}
   </div>;
@@ -282,7 +340,7 @@ function Notes() {
   return <div className="pad stack" style={{ gap: '1rem' }}>
     <button className="btn main" onClick={() => setEdit({})}><Plus size={16} /> {t('note_new')}</button>
     <Load q={q}>{(notes) => notes.length ? <ul className="items" style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '.7rem' }}>{notes.map((n) => <li key={n.id} className="inner" style={{ marginTop: 0 }}>
-      <div className="row"><strong className="grow">{n.title || t('note_untitled')}</strong><button className={`icon${saved.has('note', n.id) ? ' on' : ''}`} aria-pressed={saved.has('note', n.id)} aria-label={t('save_offline')} title={t('save_offline')} onClick={() => keepOffline(n)}>{saved.has('note', n.id) ? <Check size={16} /> : <Download size={16} />}</button><button className="icon" aria-label={t('edit')} title={t('edit')} onClick={() => setEdit(n)}><BookText size={16} /></button><button className="icon bad" aria-label={t('delete')} title={t('delete')} onClick={async () => { try { await api('DELETE', `/study/notes/${n.id}`); await q.load(); } catch (e) { fail(e); } }}><Trash2 size={16} /></button></div>
+      <div className="row"><strong className="grow">{n.title || t('note_untitled')}</strong><button className={`icon${saved.has('note', n.id) ? ' on' : ''}`} aria-pressed={saved.has('note', n.id)} aria-label={t('save_offline')} title={t('save_offline')} onClick={() => keepOffline(n)}>{saved.has('note', n.id) ? <Check size={16} /> : <Download size={16} />}</button><button className="icon" aria-label={t('note_export')} title={t('note_export')} onClick={() => download(`${(n.title || t('note_untitled')).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'nota'}.md`, noteMarkdown(n.title, n.body), 'text/markdown;charset=utf-8')}><FileDown size={16} /></button><button className="icon" aria-label={t('edit')} title={t('edit')} onClick={() => setEdit(n)}><BookText size={16} /></button><button className="icon bad" aria-label={t('delete')} title={t('delete')} onClick={async () => { try { await api('DELETE', `/study/notes/${n.id}`); await q.load(); } catch (e) { fail(e); } }}><Trash2 size={16} /></button></div>
       {n.body && <p className="small mute" style={{ whiteSpace: 'pre-wrap', margin: '.3rem 0 0' }}>{n.body.slice(0, 240)}{n.body.length > 240 ? '…' : ''}</p>}
       {ai && <div className="row" style={{ gap: '.4rem', marginTop: '.4rem' }}><button className="btn slim" disabled={busy} onClick={() => convert(n.id, 'flashcards')}><Sparkles size={14} /> {t('to_flashcards')}</button><button className="btn slim" disabled={busy} onClick={() => convert(n.id, 'summary')}><Sparkles size={14} /> {t('to_summary')}</button></div>}
     </li>)}</ul> : <Empty><BookText size={32} />{t('no_notes')}</Empty>}</Load>

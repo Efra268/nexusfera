@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blankFields, buildCitation, plain, segments, toHtml, type CiteFields, type CiteStyle, type InText, type QuoteMode, type SourceType } from '../apps/web/lib/citations';
+import { blankFields, buildCitation, missingFields, plain, segments, toHtml, type CiteFields, type CiteStyle, type InText, type QuoteMode, type SourceType } from '../apps/web/lib/citations';
 import type { Locale } from '../apps/web/lib/i18n';
 
 const none: InText = { page: '', quote: '', citedInAuthor: '', citedInYear: '' };
@@ -84,6 +84,19 @@ describe('other styles', () => {
       for (const f of [src(type, { title: 'T' }), src(type, { authors: ['A, B.'], title: 'T' }), src(type, { ...article, type, editors: ['E, F.'], publisher: 'P', institution: 'I', jurisdiction: 'J' })]) {
         const r = ref(s, f, l); expect(r, `${s} ${type} ${l}`).not.toMatch(/undefined|\.\.(?! \.)(?!$)| {2}|\( ?\)| [.,;]|,,|\(,|‘’|“”/);
       }
+  });
+});
+
+describe('APA 7 — incomplete-field warning', () => {
+  it('flags recommended fields that are empty, per source type', () => {
+    expect(missingFields(blankFields('journal'))).toEqual(expect.arrayContaining(['authors', 'year', 'title', 'container']));
+    expect(missingFields(blankFields('book'))).toEqual(expect.arrayContaining(['publisher']));
+    expect(missingFields(blankFields('web'))).toEqual(expect.arrayContaining(['url']));
+  });
+  it('reports nothing once the recommended fields are present', () => {
+    expect(missingFields(article)).toEqual([]);
+    expect(missingFields(book)).toEqual([]);
+    expect(missingFields(src('web', { authors: ['A, B.'], year: '2020', title: 'T', container: 'NASA', url: 'https://nasa.gov' }))).toEqual([]);
   });
 });
 

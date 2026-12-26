@@ -91,11 +91,21 @@ export async function deleteDeck(me: Me, id: string) {
   if (!gone.length) throw new AppError(404, 'not_found');
 }
 
-/** Apply one SM-2 review. grade 0–2 = forgot (reset), 3–5 = recalled (schedule further out). */
-export async function reviewCard(me: Me, cardId: string, grade: number) {
-  const card = await one<{ ease: number; interval_days: number; reps: number }>(
-    `SELECT f.ease, f.interval_days, f.reps FROM flashcards f JOIN decks d ON d.id = f.deck_id WHERE f.id = $1 AND d.owner_id = $2`, [cardId, me.id]);
+/**
+ * Apply one SM-2 review. grade 0–2 = forgot (reset), 3–5 = recalled (schedule further out).
+ * `at` is when the review happened on the device; for a review replayed from the offline queue it is
+ * the original time. If the card has already been reviewed at or after that moment (another device got
+ * there first), the replay is skipped so SM-2 is never applied twice — the offline conflict policy.
+ */
+export async function reviewCard(me: Me, cardId: string, grade: number, at?: string) {
+  const card = await one<{ ease: number; interval_days: number; reps: number; reviewed_at: string | null }>(
+    `SELECT f.ease, f.interval_days, f.reps, f.reviewed_at FROM flashcards f JOIN decks d ON d.id = f.deck_id WHERE f.id = $1 AND d.owner_id = $2`, [cardId, me.id]);
   if (!card) throw new AppError(404, 'not_found');
+  const when = at ? new Date(at) : new Date();
+  if (at && card.reviewed_at && new Date(card.reviewed_at) >= when) {
+    const streak = await studyStreak(me); // nothing to apply; report current state
+    return { interval_days: card.interval_days, reps: card.reps, streak, skipped: true };
+  }
   let { ease, interval_days: interval, reps } = card;
   if (grade < 3) {
     reps = 0;
@@ -105,7 +115,8 @@ export async function reviewCard(me: Me, cardId: string, grade: number) {
     interval = reps === 1 ? 1 : reps === 2 ? 6 : Math.round(interval * ease);
     ease = Math.max(1.3, ease + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02)));
   }
-  await q(`UPDATE flashcards SET ease = $2, interval_days = $3, reps = $4, due = now() + make_interval(days => $3) WHERE id = $1`, [cardId, ease, interval, reps]);
+  await q(`UPDATE flashcards SET ease = $2, interval_days = $3, reps = $4, due = now() + make_interval(days => $3), reviewed_at = $5 WHERE id = $1`,
+    [cardId, ease, interval, reps, when.toISOString()]);
   const streak = await bumpStreak(me);
   return { interval_days: interval, reps, streak };
 }

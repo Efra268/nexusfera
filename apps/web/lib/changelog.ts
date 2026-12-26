@@ -7,6 +7,17 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-26T17:38:00Z',
+    title: ['Buscador, exportación y avisos en tu espacio', 'Search, export and warnings in your space', 'Recherche, export et alertes dans ton espace'],
+    items: [
+      ['Nuevo buscador en Productividad: escribe y encuentra al instante tus notas, clases, exámenes, tareas, mazos, tarjetas y materiales, todo en un solo lugar.', 'New search box in Productivity: type and instantly find your notes, classes, exams, tasks, decks, cards and materials, all in one place.', 'Nouvelle recherche dans Productivité : saisis et retrouve aussitôt tes notes, cours, examens, tâches, paquets, cartes et supports, au même endroit.'],
+      ['Exporta tu horario semanal a calendario (.ics, con las clases como eventos que se repiten y los exámenes) o a hoja de cálculo (.csv), y guarda cualquier nota como Markdown (.md).', 'Export your weekly schedule to a calendar (.ics, with classes as repeating events and exams) or a spreadsheet (.csv), and save any note as Markdown (.md).', 'Exporte ton emploi du temps vers un calendrier (.ics, les cours en événements récurrents et les examens) ou un tableur (.csv), et enregistre n’importe quelle note en Markdown (.md).'],
+      ['En Citas puedes ir juntando tus referencias y exportar toda la bibliografía a un archivo; además te avisa si a una cita APA 7 le faltan datos recomendados (autor, año, editorial…).', 'In Citations you can collect your references and export the whole bibliography to a file; it also warns you when an APA 7 citation is missing recommended details (author, year, publisher…).', 'Dans Citations, rassemble tes références et exporte toute la bibliographie dans un fichier ; une alerte signale aussi les données recommandées manquantes d’une citation APA 7 (auteur, année, éditeur…).'],
+      ['Al poner un examen, el Horario te avisa si choca con una clase o con otro examen a esa hora.', 'When you set an exam, the Schedule warns you if it clashes with a class or another exam at that time.', 'Au moment de placer un examen, l’emploi du temps t’avertit s’il entre en conflit avec un cours ou un autre examen à cette heure.'],
+      ['Las Divisas ahora indican cuándo se actualizaron las tasas y, si no hay conexión o la fuente no responde, siguen funcionando con las últimas tasas conocidas marcándolas como desactualizadas.', 'Currencies now show when the rates were updated and, if you are offline or the source is down, keep working with the last known rates, flagged as outdated.', 'Les devises indiquent désormais quand les taux ont été mis à jour et, hors ligne ou si la source ne répond pas, continuent avec les derniers taux connus, signalés comme obsolètes.'],
+    ],
+  },
+  {
     at: '2026-12-26T16:20:00Z',
     title: ['Divisas: nombre y país de cada moneda', 'Currencies: name and country of each', 'Devises : nom et pays de chaque monnaie'],
     items: [

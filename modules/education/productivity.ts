@@ -272,6 +272,26 @@ export async function markExamReminded(id: string, offsets: number[]) {
   if (offsets.length) await q('UPDATE exams SET reminded = reminded || $2::int[] WHERE id = $1', [id, offsets]);
 }
 
+// ── Unified personal search ────────────────────────────────────────────────────
+/** Case-insensitive text search across EVERYTHING the user owns — notes, classes, exams, tasks,
+ *  flashcard decks/cards and uploaded materials — scoped to their own rows only. Plain ILIKE (no AI,
+ *  no embeddings, no quota); each group is capped so the response stays small. */
+export async function searchPersonal(me: Me, raw: string) {
+  const term = raw.trim().slice(0, 100);
+  if (term.length < 2) return { notes: [], classes: [], exams: [], tasks: [], decks: [], cards: [], materials: [] };
+  const like = `%${term.replace(/[%_\\]/g, (m) => '\\' + m)}%`;
+  const [notes, classes, exams, tasks, decks, cards, materials] = await Promise.all([
+    q(`SELECT id, title, updated_at FROM notes WHERE user_id=$1 AND (title ILIKE $2 OR body ILIKE $2) ORDER BY updated_at DESC LIMIT 10`, [me.id, like]),
+    q(`SELECT id, subject, title, weekday, start_min, end_min FROM class_slots WHERE user_id=$1 AND (title ILIKE $2 OR subject ILIKE $2 OR teacher ILIKE $2 OR location ILIKE $2) ORDER BY weekday, start_min LIMIT 10`, [me.id, like]),
+    q(`SELECT id, title, subject, at FROM exams WHERE user_id=$1 AND (title ILIKE $2 OR subject ILIKE $2 OR location ILIKE $2 OR note ILIKE $2) ORDER BY at LIMIT 10`, [me.id, like]),
+    q(`SELECT id, title, subject, kind, due_at, done FROM study_tasks WHERE user_id=$1 AND (title ILIKE $2 OR subject ILIKE $2) ORDER BY done, due_at NULLS LAST LIMIT 10`, [me.id, like]),
+    q(`SELECT id, title FROM decks WHERE owner_id=$1 AND title ILIKE $2 ORDER BY created_at DESC LIMIT 10`, [me.id, like]),
+    q(`SELECT f.id, f.deck_id, f.front FROM flashcards f JOIN decks d ON d.id=f.deck_id WHERE d.owner_id=$1 AND (f.front ILIKE $2 OR f.back ILIKE $2) LIMIT 10`, [me.id, like]),
+    q(`SELECT id, title, subject FROM materials WHERE user_id=$1 AND (title ILIKE $2 OR subject ILIKE $2) ORDER BY created_at DESC LIMIT 10`, [me.id, like]),
+  ]);
+  return { notes, classes, exams, tasks, decks, cards, materials };
+}
+
 // ── Pomodoro / focus log ──────────────────────────────────────────────────────
 /** Today's focus minutes (the user's local day), all-time total and the daily study streak (shared with Aprender). */
 export async function focusStats(me: Me) {

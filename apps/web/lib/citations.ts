@@ -49,6 +49,24 @@ export const SOURCE_TYPES: SourceType[] = ['book', 'chapter', 'journal', 'web', 
 export const BLOCK_WORDS: Record<CiteStyle, number> = { apa: 40, mla: 50, chicago: 100, harvard: 40 };
 export const blankFields = (type: SourceType = 'book'): CiteFields => ({ type, authors: [], year: '', title: '', container: '', editors: [], publisher: '', edition: '', volume: '', issue: '', pages: '', doi: '', url: '', institution: '', thesisKind: '', channel: '', jurisdiction: '' });
 
+/** Recommended fields that are still empty for this source type, so the UI can warn (it never blocks:
+ *  a citation can be built from partial data, but a reference missing the author, year or title is weak). */
+export function missingFields(f: CiteFields): (keyof CiteFields)[] {
+  const has = (k: keyof CiteFields) => { const v = f[k]; return Array.isArray(v) ? v.length > 0 : !!String(v ?? '').trim(); };
+  const req: Record<SourceType, (keyof CiteFields)[]> = {
+    book: ['authors', 'year', 'title', 'publisher'],
+    chapter: ['authors', 'year', 'title', 'container', 'publisher'],
+    journal: ['authors', 'year', 'title', 'container'],
+    web: ['authors', 'year', 'title', 'url'],
+    thesis: ['authors', 'year', 'title', 'institution'],
+    video: ['authors', 'year', 'title', 'url'],
+    law: ['title', 'year', 'jurisdiction'],
+    report: ['authors', 'year', 'title', 'institution'],
+    news: ['authors', 'year', 'title', 'container'],
+  };
+  return (req[f.type] ?? ['authors', 'year', 'title']).filter((k) => !has(k));
+}
+
 type Words = { and: string; amp: string; asCited: string; nd: string; in: string; p: string; pp: string; ed: string; eds: string; vol: string; no: string; editedBy: string; uploadedBy: string; at: string; accessed: string; video: string; thesis: string; per: string };
 const WORDS: Record<Locale, Words> = {
   es: { and: 'y', amp: 'y', asCited: 'como se citó en', nd: 's. f.', in: 'En', p: 'p.', pp: 'pp.', ed: 'Ed.', eds: 'Eds.', vol: 'vol.', no: 'n.º', editedBy: 'editado por', uploadedBy: 'subido por', at: 'Disponible en', accessed: 'Consultado', video: 'Video', thesis: 'Tesis', per: 'Según' },

@@ -1,12 +1,14 @@
 'use client';
-import { ArrowRightLeft, Calculator, Coins, Copy, Languages, ScanText, Quote, Ruler, SpellCheck, Table2, Plus, TrendingUp, Trash2, Wand2 } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Calculator, Coins, Copy, FileDown, Languages, ScanText, Quote, Ruler, SpellCheck, Table2, Plus, TrendingUp, Trash2, Wand2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from '@/components/ui';
 import { api, useApp } from '@/lib/client';
 import { ELEMENT_NAMES } from '@/lib/element-names';
 import { dirOf, LOCALES, RTL, type Key, type Locale } from '@/lib/i18n';
 import { ELEMENTS, type Element, type ElementCat } from '@/lib/elements';
-import { BLOCK_WORDS, blankFields, buildCitation, countWords, plain, segments, SOURCE_TYPES, STYLES, toHtml, type CiteFields, type CiteStyle, type InText, type QuoteMode, type SourceType } from '@/lib/citations';
+import { BLOCK_WORDS, blankFields, buildCitation, countWords, missingFields, plain, segments, SOURCE_TYPES, STYLES, toHtml, type CiteFields, type CiteStyle, type InText, type QuoteMode, type SourceType } from '@/lib/citations';
+import { bibliographyText, download } from '@/lib/export';
+import { useOnline } from '@/lib/offline';
 
 type Tab = 'grades' | 'convert' | 'periodic' | 'cite' | 'proofread' | 'humanize' | 'translate';
 const TABS: [Tab, Key, any][] = [['grades', 'tab_grades', Calculator], ['convert', 'tab_convert', Ruler], ['periodic', 'tab_periodic', Table2], ['cite', 'tab_cite', Quote], ['proofread', 'tab_proofread', SpellCheck], ['humanize', 'tab_humanize', Wand2], ['translate', 'tab_translate', Languages]];
@@ -98,6 +100,9 @@ function Cite() {
   };
   const ready = authors.trim() !== '' || base.title.trim() !== '';
   const words = countWords(it.quote);
+  const [bib, setBib] = useState<string[]>([]);
+  const missing = useMemo(() => missingFields({ ...base, authors: names(authors), editors: names(editors) }), [base, authors, editors]);
+  const labelOf = (k: keyof CiteFields): Key => k === 'authors' ? 'cite_authors' : k === 'title' ? 'cite_title' : k === 'year' ? 'apa_year' : (SRC_FIELDS[type].find(([kk]) => kk === k)?.[1] ?? 'apa_type');
 
   return <div className="pad stack" style={{ gap: '.7rem' }}>
     <section className="note stack" style={{ gap: '.5rem' }}>
@@ -139,8 +144,16 @@ function Cite() {
     </div>
     {ready ? <div className="stack" style={{ gap: '.5rem' }}>
       {found && <p className="small" role="status" style={{ margin: 0 }}>{t('cite_found')}</p>}
+      {missing.length > 0 && <p className="note small" role="status" style={{ margin: 0, color: 'var(--warn, #c9821f)' }}><AlertTriangle size={13} /> {t('apa_missing')}: {missing.map((k) => t(labelOf(k))).join(', ')}</p>}
       <p className="note small" style={{ margin: 0 }}>{t(STYLE_NOTE[style])}</p>
       <ResultBox lang={lang} label={t('apa_ref')} text={out.reference} indent={out.hanging ? 'hanging' : 'none'} />
+      <div className="row wrap" style={{ gap: '.4rem' }}>
+        <button className="btn slim" onClick={() => setBib((b) => [...b, plain(out.reference)])}><Plus size={14} /> {t('bib_add')}</button>
+        {bib.length > 0 && <>
+          <button className="btn slim" onClick={() => download('bibliografia.txt', bibliographyText(bib), 'text/plain;charset=utf-8')}><FileDown size={14} /> {t('bib_export', { n: bib.length })}</button>
+          <button className="btn slim" onClick={() => setBib([])}><Trash2 size={14} /> {t('bib_clear')}</button>
+        </>}
+      </div>
       {out.shortQuote && <>
         <ResultBox lang={lang} label={`${t('apa_short')} · ${t('apa_parenthetical')}`} text={out.shortQuote.parenthetical} />
         <ResultBox lang={lang} label={`${t('apa_short')} · ${t('apa_narrative')}`} text={out.shortQuote.narrative} />
@@ -275,7 +288,7 @@ function Convert() {
   </div>;
 }
 
-type FxConv = { from: string; to: string; rate: number; amount: number; value: number; inverse: number; date: string };
+type FxConv = { from: string; to: string; rate: number; amount: number; value: number; inverse: number; date: string; fetchedAt?: string; stale?: boolean };
 type FxHist = { from: string; to: string; supported: boolean; points: { d: string; v: number }[] };
 /** A tiny SVG line chart of the recent rate, with the overall change marked — like Google's currency widget. */
 function Spark({ points, locale }: { points: { d: string; v: number }[]; locale: Locale }) {
@@ -301,6 +314,7 @@ function Spark({ points, locale }: { points: { d: string; v: number }[]; locale:
 /** Currency converter (Divisas): live daily rates for every currency, a Google-style quote and a 30-day chart. */
 function Fx() {
   const { t, locale } = useApp();
+  const online = useOnline();
   const [codes, setCodes] = useState<string[]>([]);
   const [from, setFrom] = useState('USD'), [to, setTo] = useState('EUR'), [amount, setAmount] = useState('1');
   const [conv, setConv] = useState<FxConv | null>(null), [hist, setHist] = useState<FxHist | null>(null);
@@ -346,7 +360,8 @@ function Fx() {
         <strong style={{ fontSize: '1.5rem' }}>{nf(conv.value, 2)} {conv.to}</strong>
         <span className="small mute">{nameLine(conv.from)} {RTL.includes(locale) ? '←' : '→'} {nameLine(conv.to)}</span>
         <span className="small mute">{nf(conv.amount, 2)} {conv.from} · 1 {conv.from} = {nf(conv.rate)} {conv.to} · 1 {conv.to} = {nf(conv.inverse)} {conv.from}</span>
-        <span className="small mute">{t('fx_updated')}: {new Date(conv.date).toLocaleDateString(locale, { dateStyle: 'medium' })}</span>
+        <span className="small mute">{t('fx_updated')}: {new Date(conv.date).toLocaleDateString(locale, { dateStyle: 'medium' })}{conv.stale && ` · ${t('fx_stale')}`}</span>
+        {(!online || conv.stale) && <span className="small" style={{ color: 'var(--warn, #c9821f)' }}><AlertTriangle size={12} /> {t(online ? 'fx_stale_note' : 'fx_offline')}</span>}
       </div>
       <div className="stack" style={{ gap: '.3rem' }}>
         <span className="small mute" style={{ display: 'flex', alignItems: 'center', gap: '.3rem' }}><TrendingUp size={14} /> {t('fx_30d')}</span>

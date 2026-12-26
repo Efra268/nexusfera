@@ -8,6 +8,13 @@ import { ApiError } from './client';
  * (flashcard decks, personal notes and study guides), and `queue` holds changes made while offline
  * (SM-2 reviews and note edits) to replay, in order, when the connection returns.
  * Every account has its own database, so people sharing a device never see or send each other's things.
+ *
+ * Conflict policy (when the same thing changed on another device while this one was offline):
+ *  - Notes: last-write-wins. The replayed edit is the user's latest intent on THIS device and overwrites
+ *    the server copy (the server stamps updated_at = now() on apply). Edits never merge line by line.
+ *  - SM-2 reviews: each queued review carries the moment it was made (`at`). The server skips it if the
+ *    card was already reviewed at or after that moment (another device advanced it first), so a replayed
+ *    review never applies SM-2 twice. Reviews still replay in the order they were made.
  */
 export type SavedKind = 'deck' | 'note' | 'guide';
 export type SavedItem<T = any> = { key: string; kind: SavedKind; id: string; title: string; data: T; at: number };

@@ -257,7 +257,7 @@ route('DELETE /learn/decks/:id', 'user', 'Delete a deck', null, (c) => flash.del
 route('GET /learn/decks/:id/due', 'user', 'Cards due for review now', null, (c) => flash.dueCards(c.me, c.p.id));
 route('POST /learn/decks/:id/cards', 'user', 'Add a card to a deck', z.object({ front: line(500, 1), back: line(1500, 1) }), (c) => flash.addCard(c.me, c.p.id, c.body.front, c.body.back));
 route('DELETE /learn/cards/:id', 'user', 'Delete a card', null, (c) => flash.deleteCard(c.me, c.p.id));
-route('POST /learn/cards/:id/review', 'user', 'Grade a card (0–5) to schedule its next review (SM-2)', z.object({ grade: z.number().int().min(0).max(5) }), (c) => flash.reviewCard(c.me, c.p.id, c.body.grade));
+route('POST /learn/cards/:id/review', 'user', 'Grade a card (0–5) to schedule its next review (SM-2). at: when reviewed (for offline replay)', z.object({ grade: z.number().int().min(0).max(5), at: z.iso.datetime({ offset: true }).optional() }), (c) => flash.reviewCard(c.me, c.p.id, c.body.grade, c.body.at));
 route('POST /learn/decks/:id/share', 'user', 'Share a deck into a community', z.object({ slug: line(40, 1) }), (c) => flash.shareToCommunity(c.me, c.p.id, c.body.slug));
 route('POST /learn/decks/:id/clone', 'user', 'Copy a deck (own or shared in a community) with fresh progress', null, (c) => flash.cloneDeck(c.me, c.p.id));
 route('GET /communities/:slug/decks', 'user', 'Flashcard decks shared in a community', null, (c) => flash.listCommunityDecks(c.me, c.p.slug));
@@ -290,6 +290,7 @@ const cur = z.string().trim().toUpperCase().pipe(z.string().regex(/^[A-Z]{3}$/))
 route('GET /study/fx', 'user', 'List of convertible currency codes and the rate date', null, () => fx.fxList());
 route('GET /study/fx/convert', 'user', 'Convert an amount between two currencies. from, to, amount', null, (c) => fx.fxConvert({ from: cur.catch('USD').parse(c.query.get('from')), to: cur.catch('EUR').parse(c.query.get('to')), amount: z.coerce.number().finite().catch(1).parse(c.query.get('amount') ?? 1) }));
 route('GET /study/fx/history', 'user', 'Daily exchange-rate series (~30 days) for the fluctuation chart. from, to', null, (c) => fx.fxHistory({ from: cur.catch('USD').parse(c.query.get('from')), to: cur.catch('EUR').parse(c.query.get('to')) }));
+route('GET /study/search', 'user', 'Unified search across my own notes, classes, exams, tasks, decks, cards and materials. q', null, (c) => study.searchPersonal(c.me, c.query.get('q') ?? ''));
 route('GET /study/focus', 'user', 'Pomodoro focus stats and study streak', null, (c) => study.focusStats(c.me));
 route('POST /study/focus', 'user', 'Log a completed Pomodoro focus block (adds to the study streak)', z.object({ minutes: z.number().int().min(1).max(240) }), (c) => study.recordFocus(c.me, c.body.minutes));
 // Quick AI study tools: citations (no AI), academic proofreader and translator (AI, Learn pool).
@@ -333,6 +334,14 @@ route('PUT /admin/welcome', 'admin', 'Pin a post as the welcome for new users (p
 route('PUT /admin/ai', 'admin', 'Change model routing, limits and agents', admin.AiConfig, (c) => admin.saveAi(c.me, c.body));
 
 const compiled = ROUTES.map((r) => ({ ...r, parts: r.path.slice(1).split('/') }));
+// Routes that call an AI model: on top of the 6h quota pool, a tighter per-minute cap curbs bursts
+// that would hammer the provider or burn the pool unusually fast.
+const AI_PATHS = new Set([
+  'POST /ai/rewrite', 'POST /posts/:id/translate', 'POST /comments/:id/translate',
+  'POST /learn/quizzes', 'POST /learn/summary', 'POST /learn/guide', 'POST /learn/decks/generate',
+  'POST /study/notes/:id/flashcards', 'POST /study/notes/:id/summary',
+  'POST /study/cite/detect', 'POST /study/proofread', 'POST /study/humanize', 'POST /study/translate',
+]);
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data ?? { ok: true }), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 export const readToken = (cookies: string | null) => cookies?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`))?.[1] ?? '';
 /** TRUST_PROXY=1 reads X-Forwarded-For; a header name reads that header. Unset, the address is unknown and per-IP limits rest. */
@@ -369,7 +378,10 @@ export async function handleApi(req: Request): Promise<Response> {
       if (!me) throw new AppError(401, 'sign_in');
       if (me.status !== 'active' && r.access !== 'restricted') throw new AppError(403, me.status);
       if ((r.access === 'moderator' && me.role === 'user') || (r.access === 'admin' && me.role !== 'admin')) throw new AppError(403, 'forbidden');
-      if (req.method !== 'GET') await rateLimit(`write:${me.id}`, 240, 60);
+      if (req.method !== 'GET') {
+        await rateLimit(`write:${me.id}`, 240, 60);
+        if (AI_PATHS.has(`${r.method} ${r.path}`)) await rateLimit(`ai:${me.id}`, 20, 60);
+      }
     }
     let body: unknown;
     if (r.schema) {

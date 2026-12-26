@@ -74,7 +74,7 @@ export function Offline() {
 function OfflineStudy({ deck, onClose }: { deck: DeckData; onClose: () => void }) {
   const { t, fail } = useApp();
   const [i, setI] = useState(0), [show, setShow] = useState(false);
-  const grade = async (g: number, cardId: string) => { try { await sendOrQueue('POST', `/learn/cards/${cardId}/review`, { grade: g }); } catch (e) { fail(e); } setShow(false); setI(i + 1); };
+  const grade = async (g: number, cardId: string) => { try { await sendOrQueue('POST', `/learn/cards/${cardId}/review`, { grade: g, at: new Date().toISOString() }); } catch (e) { fail(e); } setShow(false); setI(i + 1); };
   const list = deck.cards ?? [];
   return <Dialog title={deck.title} onClose={onClose}>
     {!list.length || i >= list.length ? <p className="pad">{t('cards_done')}</p> : <div className="stack pad" style={{ gap: '1rem' }}>
