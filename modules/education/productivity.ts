@@ -114,32 +114,50 @@ export async function deleteTask(me: Me, id: string) {
 }
 
 // ── Weekly schedule (classes) ─────────────────────────────────────────────────
+const CLASS_COLS = 'id, subject, title, weekday, start_min, end_min, location, modality, teacher, start_date, end_date';
 export const listClasses = (me: Me) =>
-  q(`SELECT id, subject, title, weekday, start_min, end_min, location FROM class_slots
-     WHERE user_id=$1 ORDER BY weekday, start_min`, [me.id]);
+  q(`SELECT ${CLASS_COLS} FROM class_slots WHERE user_id=$1 ORDER BY weekday, start_min`, [me.id]);
 
-type ClassIn = { subject?: string; title?: string; weekday: number; startMin: number; endMin: number; location?: string };
+const MODALITY = new Set(['virtual', 'presential']);
+type ClassIn = {
+  subject?: string; title?: string; weekday: number; startMin: number; endMin: number;
+  location?: string; modality?: string; teacher?: string; startDate?: string | null; endDate?: string | null;
+};
+/** hora_fin > hora_inicio and, when both are set, fecha_fin >= fecha_inicio (mirrors the DB CHECKs). */
+function assertRange(startMin: number, endMin: number, startDate?: string | null, endDate?: string | null) {
+  if (endMin <= startMin) throw new AppError(422, 'bad_time_range');
+  if (startDate && endDate && endDate < startDate) throw new AppError(422, 'bad_date_range');
+}
+const mod = (m?: string) => (m && MODALITY.has(m) ? m : 'presential');
 export async function createClass(me: Me, i: ClassIn) {
+  assertRange(i.startMin, i.endMin, i.startDate, i.endDate);
   const [c] = await q(
-    `INSERT INTO class_slots(user_id,subject,title,weekday,start_min,end_min,location)
-     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, subject, title, weekday, start_min, end_min, location`,
-    [me.id, (i.subject ?? 'general').slice(0, 40), (i.title ?? '').slice(0, 120), i.weekday, i.startMin, Math.max(i.endMin, i.startMin), (i.location ?? '').slice(0, 120)]);
+    `INSERT INTO class_slots(user_id,subject,title,weekday,start_min,end_min,location,modality,teacher,start_date,end_date)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING ${CLASS_COLS}`,
+    [me.id, (i.subject ?? 'general').slice(0, 40), (i.title ?? '').slice(0, 120), i.weekday, i.startMin, i.endMin,
+      (i.location ?? '').slice(0, 120), mod(i.modality), (i.teacher ?? '').slice(0, 120), i.startDate ?? null, i.endDate ?? null]);
   return c;
 }
 export async function updateClass(me: Me, id: string, i: Partial<ClassIn>) {
+  const [cur] = await q<{ start_min: number; end_min: number; start_date: string | null; end_date: string | null }>(
+    'SELECT start_min, end_min, start_date, end_date FROM class_slots WHERE id=$1 AND user_id=$2', [id, me.id]);
+  if (!cur) throw new AppError(404, 'not_found');
+  assertRange(
+    i.startMin ?? cur.start_min, i.endMin ?? cur.end_min,
+    i.startDate === undefined ? cur.start_date : i.startDate,
+    i.endDate === undefined ? cur.end_date : i.endDate);
   const [c] = await q(
     `UPDATE class_slots SET
-       subject = COALESCE($3, subject),
-       title = COALESCE($4, title),
-       weekday = COALESCE($5, weekday),
-       start_min = COALESCE($6, start_min),
-       end_min = COALESCE($7, end_min),
-       location = COALESCE($8, location)
-     WHERE id=$1 AND user_id=$2
-     RETURNING id, subject, title, weekday, start_min, end_min, location`,
-    [id, me.id, i.subject?.slice(0, 40) ?? null, i.title?.slice(0, 120) ?? null,
-      i.weekday ?? null, i.startMin ?? null, i.endMin ?? null, i.location?.slice(0, 120) ?? null]);
-  if (!c) throw new AppError(404, 'not_found');
+       subject = COALESCE($3, subject), title = COALESCE($4, title), weekday = COALESCE($5, weekday),
+       start_min = COALESCE($6, start_min), end_min = COALESCE($7, end_min), location = COALESCE($8, location),
+       modality = COALESCE($9, modality), teacher = COALESCE($10, teacher),
+       start_date = CASE WHEN $11::boolean THEN $12::date ELSE start_date END,
+       end_date   = CASE WHEN $13::boolean THEN $14::date ELSE end_date END
+     WHERE id=$1 AND user_id=$2 RETURNING ${CLASS_COLS}`,
+    [id, me.id, i.subject?.slice(0, 40) ?? null, i.title?.slice(0, 120) ?? null, i.weekday ?? null,
+      i.startMin ?? null, i.endMin ?? null, i.location?.slice(0, 120) ?? null,
+      i.modality ? mod(i.modality) : null, i.teacher?.slice(0, 120) ?? null,
+      i.startDate !== undefined, i.startDate ?? null, i.endDate !== undefined, i.endDate ?? null]);
   return c;
 }
 export async function deleteClass(me: Me, id: string) {
@@ -147,15 +165,80 @@ export async function deleteClass(me: Me, id: string) {
   if (!c) throw new AppError(404, 'not_found');
   return { ok: true };
 }
+/** Classes on the same weekday whose time range AND validity window overlap the given one — to WARN,
+ *  never to block (two classes may legitimately share a slot across different cycles). */
+export async function classOverlaps(me: Me, i: { weekday: number; startMin: number; endMin: number; startDate?: string | null; endDate?: string | null; excludeId?: string }) {
+  const rows = await q(
+    `SELECT ${CLASS_COLS} FROM class_slots
+     WHERE user_id=$1 AND weekday=$2 AND ($3::uuid IS NULL OR id <> $3)
+       AND start_min < $5 AND end_min > $4
+       AND (start_date IS NULL OR $7::date IS NULL OR start_date <= $7)
+       AND (end_date   IS NULL OR $6::date IS NULL OR end_date   >= $6)
+     ORDER BY start_min`,
+    [me.id, i.weekday, i.excludeId ?? null, i.startMin, i.endMin, i.startDate ?? null, i.endDate ?? null]);
+  return { overlaps: rows };
+}
 
-/** The weekly grid of classes plus the next upcoming exams and deliverables (study_tasks with a due date). */
+// ── Exams (dates tied to a class, with early reminders) ─────────────────────────
+const EXAM_COLS = 'id, class_id, title, subject, at, location, note, remind, offsets, reminded';
+const OFFSETS_MAX = 6, OFFSET_MIN = 5, OFFSET_MAX = 60 * 24 * 60; // 5 min … 60 days ahead
+const cleanOffsets = (o?: number[]) => {
+  const set = [...new Set((o ?? [10080, 4320, 1440]).map((n) => Math.round(n)).filter((n) => n >= OFFSET_MIN && n <= OFFSET_MAX))];
+  return (set.length ? set : [1440]).sort((a, b) => b - a).slice(0, OFFSETS_MAX);
+};
+export const listExams = (me: Me) =>
+  q(`SELECT ${EXAM_COLS} FROM exams WHERE user_id=$1 ORDER BY at`, [me.id]);
+type ExamIn = { title: string; subject?: string; classId?: string | null; at: string; location?: string; note?: string; remind?: boolean; offsets?: number[] };
+export async function createExam(me: Me, i: ExamIn) {
+  // Keep class_id to one of the student's own classes, so an exam never links to a stranger's slot.
+  const classId = i.classId
+    ? ((await q('SELECT id FROM class_slots WHERE id=$1 AND user_id=$2', [i.classId, me.id]))[0]?.id ?? null)
+    : null;
+  const [e] = await q(
+    `INSERT INTO exams(user_id,class_id,title,subject,at,location,note,remind,offsets)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${EXAM_COLS}`,
+    [me.id, classId, i.title.slice(0, 200), (i.subject ?? 'general').slice(0, 40), i.at,
+      (i.location ?? '').slice(0, 120), (i.note ?? '').slice(0, 500), i.remind ?? true, cleanOffsets(i.offsets)]);
+  return e;
+}
+export async function updateExam(me: Me, id: string, i: Partial<ExamIn>) {
+  const classId = i.classId === undefined ? undefined
+    : (i.classId ? ((await q('SELECT id FROM class_slots WHERE id=$1 AND user_id=$2', [i.classId, me.id]))[0]?.id ?? null) : null);
+  // Editing the date or the offsets re-opens the reminder window: clear which offsets were already sent.
+  const resetReminded = i.at !== undefined || i.offsets !== undefined;
+  const [e] = await q(
+    `UPDATE exams SET
+       class_id = CASE WHEN $3::boolean THEN $4::uuid ELSE class_id END,
+       title = COALESCE($5, title), subject = COALESCE($6, subject), at = COALESCE($7, at),
+       location = COALESCE($8, location), note = COALESCE($9, note), remind = COALESCE($10, remind),
+       offsets = COALESCE($11, offsets),
+       reminded = CASE WHEN $12::boolean THEN '{}'::int[] ELSE reminded END
+     WHERE id=$1 AND user_id=$2 RETURNING ${EXAM_COLS}`,
+    [id, me.id, classId !== undefined, classId ?? null, i.title?.slice(0, 200) ?? null,
+      i.subject?.slice(0, 40) ?? null, i.at ?? null, i.location?.slice(0, 120) ?? null,
+      i.note?.slice(0, 500) ?? null, i.remind ?? null, i.offsets ? cleanOffsets(i.offsets) : null, resetReminded]);
+  if (!e) throw new AppError(404, 'not_found');
+  return e;
+}
+export async function deleteExam(me: Me, id: string) {
+  const [e] = await q('DELETE FROM exams WHERE id=$1 AND user_id=$2 RETURNING id', [id, me.id]);
+  if (!e) throw new AppError(404, 'not_found');
+  return { ok: true };
+}
+
+/** The weekly grid of classes, the next exams, and upcoming deadlines (study_tasks with a due date).
+ *  examsSoon are exams within the next 3 days, for the in-app banner. */
 export async function scheduleView(me: Me) {
   const classes = await listClasses(me);
+  const exams = await q(
+    `SELECT ${EXAM_COLS} FROM exams WHERE user_id=$1 AND at >= now() - interval '1 day' ORDER BY at LIMIT 100`, [me.id]);
+  const examsSoon = await q(
+    `SELECT id, title, at FROM exams WHERE user_id=$1 AND at >= now() AND at <= now() + interval '3 days' ORDER BY at`, [me.id]);
   const upcoming = await q(
     `SELECT id, title, subject, priority, kind, due_at, remind FROM study_tasks
      WHERE user_id=$1 AND NOT done AND due_at IS NOT NULL AND due_at >= now() - interval '1 day'
      ORDER BY due_at LIMIT 50`, [me.id]);
-  return { classes, upcoming };
+  return { classes, exams, examsSoon, upcoming };
 }
 
 // ── Reminders (Postgres queue → Web Push) ─────────────────────────────────────
@@ -172,6 +255,21 @@ export const pendingReminders = () =>
 /** Mark reminders as delivered so the scan never sends them twice. */
 export async function markReminded(ids: string[]) {
   if (ids.length) await q('UPDATE study_tasks SET reminded = true WHERE id = ANY($1)', [ids]);
+}
+
+/** Exams with a lead-time offset that has been reached but not yet delivered (7d/3d/24h by default).
+ *  Only future exams; the handler picks the most urgent pending offset per exam. */
+export const pendingExamReminders = () =>
+  q<{ id: string; user_id: string; title: string; at: string; offsets: number[]; reminded: number[]; locale: string }>(
+    `SELECT e.id, e.user_id, e.title, e.at, e.offsets, e.reminded, pr.locale
+     FROM exams e JOIN profiles pr ON pr.user_id = e.user_id
+     WHERE e.remind AND e.at >= now()
+       AND EXISTS (SELECT 1 FROM unnest(e.offsets) o
+                   WHERE o <> ALL(e.reminded) AND now() >= e.at - make_interval(mins => o))
+     LIMIT 200`);
+/** Record which lead-time offsets of an exam have now been delivered, so they never fire again. */
+export async function markExamReminded(id: string, offsets: number[]) {
+  if (offsets.length) await q('UPDATE exams SET reminded = reminded || $2::int[] WHERE id = $1', [id, offsets]);
 }
 
 // ── Pomodoro / focus log ──────────────────────────────────────────────────────
