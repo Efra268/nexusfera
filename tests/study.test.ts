@@ -100,6 +100,13 @@ describe('study tools', () => {
     expect((await a.ok('POST', '/study/proofread', { text: 'testo con herror' })).text).toBe('Texto corregido.');
     expect((await a.ok('POST', '/study/translate', { text: 'hola mundo', to: 'en' })).text).toBe('Hello world');
   });
+
+  it('humanizes a draft with a tone, keeping it an AI (quota) tool', async () => {
+    const a = await person();
+    script = (b) => sys(b).includes('rewrite') ? { text: 'Texto más natural.' } : { text: '?' };
+    expect((await a.ok('POST', '/study/humanize', { text: 'En conclusión, cabe destacar que...', tone: 'essay' })).text).toBe('Texto más natural.');
+    expect((await a.call('POST', '/study/humanize', { text: '', tone: 'formal' })).status).toBe(400);
+  });
 });
 
 describe('study schedule', () => {

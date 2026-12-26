@@ -7,6 +7,14 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-26T05:31:00Z',
+    title: ['Humanizador de textos', 'Text humanizer', 'Humaniseur de textes'],
+    items: [
+      ['Nueva pestaña “Humanizar” en Utilidades (y botón junto al corrector): reescribe borradores para que suenen naturales y humanos, sin clichés de IA, manteniendo el rigor, el sentido y las citas APA intactas.', 'New “Humanize” tab in Tools (and a button next to the proofreader): rewrites drafts so they sound natural and human, without AI clichés, keeping the rigor, the meaning and APA citations intact.', 'Nouvel onglet « Humaniser » dans Outils (et un bouton près du correcteur) : réécrit les brouillons pour qu’ils sonnent naturels et humains, sans clichés d’IA, en gardant la rigueur, le sens et les citations APA.'],
+      ['Elige el tono: Universitario formal, Ensayo natural o Síntesis clara. Usa NexusIA y respeta tu cupo de 6 h.', 'Pick the tone: Formal academic, Natural essay or Clear synthesis. It uses NexusIA and respects your 6h quota.', 'Choisis le ton : Universitaire formel, Essai naturel ou Synthèse claire. Utilise NexusIA et respecte ton quota de 6 h.'],
+    ],
+  },
+  {
     at: '2026-12-26T05:24:00Z',
     title: ['Generador de citas APA 7 completo', 'Full APA 7 citation generator', 'Générateur de citations APA 7 complet'],
     items: [

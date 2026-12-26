@@ -103,6 +103,25 @@ export async function proofread(me: Me, i: { text: string }) {
   return { text: out.trim() };
 }
 
+const TONES: Record<string, string> = {
+  formal: 'a formal, university-level academic register',
+  essay: 'a natural, flowing essay voice',
+  synthesis: 'a clear, concise and direct style',
+};
+export async function humanize(me: Me, i: { text: string; tone: string }) {
+  const text = i.text.trim();
+  if (!text) throw new AppError(422, 'empty_text');
+  const tone = TONES[i.tone] ?? TONES.formal;
+  await spendAi(me, 'learn');
+  const { text: out } = await askAi({
+    tier: 'fast', purpose: 'humanize', userId: me.id,
+    system: `You rewrite academic drafts so they sound natural, fluid and human. Remove AI clichés, repetitive sentence structures and stiffness, and vary the rhythm — WITHOUT changing the meaning, the facts or the language. Keep ${tone}. Preserve exactly any APA citations (such as "(Author, 2020)" or "Author (2020)"), quotations and $...$ maths.${minorNote(me)} Reply with ONLY the rewritten text, no preamble.`,
+    messages: [{ role: 'user', content: text.slice(0, 8000) }],
+    maxTokens: 2400,
+  });
+  return { text: out.trim() };
+}
+
 export async function translate(me: Me, i: { text: string; to: string }) {
   const text = i.text.trim();
   if (!text) throw new AppError(422, 'empty_text');

@@ -1,5 +1,5 @@
 'use client';
-import { Calculator, Copy, Languages, Quote, Ruler, SpellCheck, Table2, Plus, Trash2 } from 'lucide-react';
+import { Calculator, Copy, Languages, Quote, Ruler, SpellCheck, Table2, Plus, Trash2, Wand2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Dialog } from '@/components/ui';
 import { api, useApp } from '@/lib/client';
@@ -8,8 +8,9 @@ import { LOCALES, RTL, type Key, type Locale } from '@/lib/i18n';
 import { ELEMENTS, type Element, type ElementCat } from '@/lib/elements';
 import { blankFields, buildApa, SOURCE_TYPES, type ApaFields, type ApaInText, type SourceType } from '@/lib/apa';
 
-type Tab = 'grades' | 'convert' | 'periodic' | 'cite' | 'proofread' | 'translate';
-const TABS: [Tab, Key, any][] = [['grades', 'tab_grades', Calculator], ['convert', 'tab_convert', Ruler], ['periodic', 'tab_periodic', Table2], ['cite', 'tab_cite', Quote], ['proofread', 'tab_proofread', SpellCheck], ['translate', 'tab_translate', Languages]];
+type Tab = 'grades' | 'convert' | 'periodic' | 'cite' | 'proofread' | 'humanize' | 'translate';
+const TABS: [Tab, Key, any][] = [['grades', 'tab_grades', Calculator], ['convert', 'tab_convert', Ruler], ['periodic', 'tab_periodic', Table2], ['cite', 'tab_cite', Quote], ['proofread', 'tab_proofread', SpellCheck], ['humanize', 'tab_humanize', Wand2], ['translate', 'tab_translate', Languages]];
+const TONES: ['formal' | 'essay' | 'synthesis', Key][] = [['formal', 'tone_formal'], ['essay', 'tone_essay'], ['synthesis', 'tone_synthesis']];
 
 /** Utilidades Rápidas de Estudio: offline calculators + online AI helpers (citations, proofreader, translator). */
 export function Tools() {
@@ -18,7 +19,7 @@ export function Tools() {
   return <>
     <div className="pad" style={{ paddingBottom: '.4rem' }}><h1>{t('tools_title')}</h1></div>
     <div className="tabs" role="tablist" style={{ overflowX: 'auto' }}>{TABS.map(([k, l, I]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><I size={15} /> {t(l)}</button>)}</div>
-    {tab === 'grades' ? <Grades /> : tab === 'convert' ? <Convert /> : tab === 'periodic' ? <Periodic /> : tab === 'cite' ? <Cite /> : tab === 'proofread' ? <Proofread /> : <Translate />}
+    {tab === 'grades' ? <Grades /> : tab === 'convert' ? <Convert /> : tab === 'periodic' ? <Periodic /> : tab === 'cite' ? <Cite /> : tab === 'proofread' ? <Proofread /> : tab === 'humanize' ? <Humanize /> : <Translate />}
   </>;
 }
 
@@ -102,11 +103,31 @@ function Cite() {
 function Proofread() {
   const { t, ai, fail } = useApp();
   const [text, setText] = useState(''), [out, setOut] = useState(''), [busy, setBusy] = useState(false);
-  const run = async () => { setBusy(true); try { setOut((await api<{ text: string }>('POST', '/study/proofread', { text })).text); } catch (e) { fail(e); } finally { setBusy(false); } };
+  const [human, setHuman] = useState('');
+  const run = async () => { setBusy(true); setHuman(''); try { setOut((await api<{ text: string }>('POST', '/study/proofread', { text })).text); } catch (e) { fail(e); } finally { setBusy(false); } };
+  const humanize = async () => { setBusy(true); try { setHuman((await api<{ text: string }>('POST', '/study/humanize', { text: out, tone: 'formal' })).text); } catch (e) { fail(e); } finally { setBusy(false); } };
   return <div className="pad stack" style={{ gap: '.7rem' }}>
     {!ai && <p className="note small">{t('ai_tool_offline')}</p>}
     <textarea rows={6} maxLength={8000} value={text} placeholder={t('proofread_ph')} aria-label={t('proofread_ph')} style={{ width: '100%', fontSize: '1rem' }} onChange={(e) => setText(e.target.value)} />
     <button className="btn main" disabled={busy || !ai || !text.trim()} aria-busy={busy} onClick={run}><SpellCheck size={15} /> {t('proofread_run')}</button>
+    {out && <>
+      <ResultBox text={out} />
+      <button className="btn slim" style={{ alignSelf: 'flex-start' }} disabled={busy || !ai} aria-busy={busy} onClick={humanize}><Wand2 size={14} /> {t('humanize_run')}</button>
+    </>}
+    {human && <ResultBox label={t('tab_humanize')} text={human} />}
+  </div>;
+}
+
+function Humanize() {
+  const { t, ai, fail } = useApp();
+  const [text, setText] = useState(''), [tone, setTone] = useState<'formal' | 'essay' | 'synthesis'>('formal'), [out, setOut] = useState(''), [busy, setBusy] = useState(false);
+  const run = async () => { setBusy(true); try { setOut((await api<{ text: string }>('POST', '/study/humanize', { text, tone })).text); } catch (e) { fail(e); } finally { setBusy(false); } };
+  return <div className="pad stack" style={{ gap: '.7rem' }}>
+    {!ai && <p className="note small">{t('ai_tool_offline')}</p>}
+    <p className="note small">{t('humanize_help')}</p>
+    <div className="row" style={{ gap: '.4rem', flexWrap: 'wrap' }}>{TONES.map(([k, l]) => <button key={k} className="btn slim" aria-pressed={tone === k} onClick={() => setTone(k)}>{t(l)}</button>)}</div>
+    <textarea rows={6} maxLength={8000} value={text} placeholder={t('humanize_ph')} aria-label={t('humanize_ph')} style={{ width: '100%', fontSize: '1rem' }} onChange={(e) => setText(e.target.value)} />
+    <button className="btn main" disabled={busy || !ai || !text.trim()} aria-busy={busy} onClick={run}><Wand2 size={15} /> {t('humanize_run')}</button>
     {out && <ResultBox text={out} />}
   </div>;
 }
