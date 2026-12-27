@@ -7,6 +7,13 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-27T02:05:00Z',
+    title: ['Instálala como app en tu teléfono', 'Install it as an app on your phone', 'Installe-la comme une app sur ton téléphone'],
+    items: [
+      ['Ya puedes instalar Nexusfera como app desde el navegador (menú → “Agregar a la pantalla de inicio”): se abre a pantalla completa, con su propio icono y sus accesos rápidos, y tus notas y repasos siguen funcionando sin conexión.', 'You can now install Nexusfera as an app from your browser (menu → “Add to Home Screen”): it opens full-screen, with its own icon and shortcuts, and your notes and reviews keep working offline.', 'Tu peux maintenant installer Nexusfera comme une app depuis le navigateur (menu → « Ajouter à l’écran d’accueil ») : elle s’ouvre en plein écran, avec son icône et ses raccourcis, et tes notes et révisions fonctionnent hors ligne.'],
+    ],
+  },
+  {
     at: '2026-12-26T19:12:00Z',
     title: ['Primeros pasos para quien llega', 'First steps for newcomers', 'Premiers pas pour les nouveaux'],
     items: [
