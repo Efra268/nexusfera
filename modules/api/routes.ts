@@ -25,6 +25,7 @@ import * as citeDetect from '../education/cite-detect';
 import * as fx from '../education/fx';
 import { embed } from '@nexusfera/integrations/embeddings';
 import * as plus from '../plus/plus';
+import * as billing from '../plus/billing';
 import * as msg from '../messaging/messaging';
 import * as push from '../notifications/push';
 import { LIMITS, PART, saveAudio, saveMedia, savePart, serveMedia } from '../multimedia/media';
@@ -332,6 +333,12 @@ route('GET /admin/ai', 'admin', 'Providers, routing, usage and cost', null, () =
 route('GET /admin/welcome', 'admin', 'The post pinned as the welcome for new users', null, () => admin.welcomePost());
 route('PUT /admin/welcome', 'admin', 'Pin a post as the welcome for new users (postId null clears it)', z.object({ postId: id.nullable() }), (c) => admin.setWelcomePost(c.me, c.body.postId));
 route('PUT /admin/ai', 'admin', 'Change model routing, limits and agents', admin.AiConfig, (c) => admin.saveAi(c.me, c.body));
+
+// Nexusfera Plus — paid subscription (Stripe). The webhook is a separate Next.js route
+// (apps/web/app/api/billing/webhook/route.ts) so it can read the raw body and skip the Origin check.
+route('GET /billing/status', 'user', 'Whether the user has Plus and whether buying is available', null, async (c) => billing.status(c.me));
+route('POST /billing/checkout', 'user', 'Start a Stripe Checkout for the Plus subscription; returns { url }', null, async (c) => billing.checkout(c.me));
+route('POST /billing/portal', 'user', 'Open the Stripe billing portal to manage the subscription; returns { url }', null, async (c) => billing.portal(c.me));
 
 const compiled = ROUTES.map((r) => ({ ...r, parts: r.path.slice(1).split('/') }));
 // Routes that call an AI model: on top of the 6h quota pool, a tighter per-minute cap curbs bursts

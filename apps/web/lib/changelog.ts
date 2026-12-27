@@ -7,6 +7,13 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-27T02:24:00Z',
+    title: ['Llega Nexusfera Plus', 'Nexusfera Plus is coming', 'Nexusfera Plus arrive'],
+    items: [
+      ['Ya hay una sección “Plus” en el menú donde puedes ver qué incluye la suscripción: el triple de preguntas a la IA, una insignia en tu perfil y, sobre todo, apoyar a que Nexusfera siga gratis para todos. La compra se activa muy pronto.', 'There’s now a “Plus” section in the menu where you can see what the subscription includes: triple the AI questions, a profile badge, and above all helping keep Nexusfera free for everyone. Purchasing goes live very soon.', 'Il y a maintenant une section « Plus » dans le menu où tu peux voir ce qu’inclut l’abonnement : le triple de questions à l’IA, un badge sur ton profil et, surtout, aider à garder Nexusfera gratuit pour tous. L’achat arrive très bientôt.'],
+    ],
+  },
+  {
     at: '2026-12-27T02:05:00Z',
     title: ['Instálala como app en tu teléfono', 'Install it as an app on your phone', 'Installe-la comme une app sur ton téléphone'],
     items: [

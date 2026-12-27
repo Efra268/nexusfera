@@ -71,7 +71,7 @@ export function Settings({ served }: { served: { locale: string; countries: [str
     <VerificationSection />
     <section className="pad rule stack"><h2>{t('plus_title')}</h2>
       {me.plus
-        ? <p><strong style={{ color: 'var(--accent)' }}>⭐ {t('plus_active')}</strong>{me.plus_until && <> · {t('plus_until_label')} {new Date(me.plus_until).toLocaleDateString(me.locale)}</>}</p>
+        ? <><p><strong style={{ color: 'var(--accent)' }}>⭐ {t('plus_active')}</strong>{me.plus_until && <> · {t('plus_until_label')} {new Date(me.plus_until).toLocaleDateString(me.locale)}</>}</p><button type="button" className="btn" style={{ justifySelf: 'start' }} onClick={async () => { try { const r = await api<{ url: string }>('POST', '/billing/portal'); if (r?.url) location.href = r.url; } catch { toast(t('plus_soon')); } }}>{t('plus_manage')}</button></>
         : <p className="mute">{t('plus_free')}</p>}
       <ul className="small" style={{ margin: 0, paddingInlineStart: '1.1rem', lineHeight: 1.9 }}>
         <li>{t('plus_inc_ai')}</li>
@@ -80,7 +80,7 @@ export function Settings({ served }: { served: { locale: string; countries: [str
       </ul>
       {!me.plus && <div className="row wrap" style={{ alignItems: 'center', gap: '.7rem' }}>
         <strong>{t('plus_price')}</strong><span className="small mute">{t('plus_price_year')}</span>
-        <button type="button" className="btn main" onClick={() => toast(t('plus_soon'))}>{t('plus_join')}</button>
+        <button type="button" className="btn main" onClick={async () => { try { const r = await api<{ url: string }>('POST', '/billing/checkout'); if (r?.url) location.href = r.url; } catch { toast(t('plus_soon')); } }}>{t('plus_join')}</button>
       </div>}
     </section>
     <PushSection />
