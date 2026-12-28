@@ -21,7 +21,7 @@ export const DEFAULT_LEARN = 200; // study (Aprender) uses per window — plenty
 export const DEFAULT_NEXUS_TOKENS = 200_000;
 export const DEFAULT_LEARN_TOKENS = 1_000_000;
 // AI purposes that belong to the Learn pool; everything else counts against NexusIA.
-const LEARN_PURPOSES = ['quiz', 'summary', 'guide'];
+const LEARN_PURPOSES = ['quiz', 'summary', 'guide', 'academic-outline', 'academic-section', 'academic-exam', 'academic-grade', 'academic-lab', 'academic-hint', 'academic-check', 'academic-solve'];
 
 export type AiKind = 'nexus' | 'learn';
 

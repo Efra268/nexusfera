@@ -130,7 +130,7 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | GET | `/learn/decks/:id/due` | user | Cards due for review now |  |
 | POST | `/learn/decks/:id/cards` | user | Add a card to a deck | `front`: string<br>`back`: string |
 | DELETE | `/learn/cards/:id` | user | Delete a card |  |
-| POST | `/learn/cards/:id/review` | user | Grade a card (0–5) to schedule its next review (SM-2) | `grade`: integer |
+| POST | `/learn/cards/:id/review` | user | Grade a card (0–5) to schedule its next review (SM-2). at: when reviewed (for offline replay) | `grade`: integer<br>`at`?: date-time |
 | POST | `/learn/decks/:id/share` | user | Share a deck into a community | `slug`: string |
 | POST | `/learn/decks/:id/clone` | user | Copy a deck (own or shared in a community) with fresh progress |  |
 | GET | `/communities/:slug/decks` | user | Flashcard decks shared in a community |  |
@@ -154,6 +154,10 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | POST | `/study/exams` | user | Schedule an exam tied to a class, with early reminders | `title`: string<br>`subject`?: "general" \| "math" \| "science" \| "technology" \| "health" \| "history" \| "philosophy" \| "literature" \| "languages" \| "religion" \| "economics" \| "politics" \| "arts" \| "entertainment" \| "sports" \| "school" \| "highschool" \| "university"<br>`classId`?: uuid \| null<br>`at`: date-time<br>`location`?: string<br>`note`?: string<br>`remind`?: boolean<br>`offsets`?: (integer)[] |
 | PATCH | `/study/exams/:id` | user | Edit an exam | `title`?: string<br>`subject`?: "general" \| "math" \| "science" \| "technology" \| "health" \| "history" \| "philosophy" \| "literature" \| "languages" \| "religion" \| "economics" \| "politics" \| "arts" \| "entertainment" \| "sports" \| "school" \| "highschool" \| "university"<br>`classId`?: uuid \| null<br>`at`?: date-time<br>`location`?: string<br>`note`?: string<br>`remind`?: boolean<br>`offsets`?: (integer)[] |
 | DELETE | `/study/exams/:id` | user | Delete an exam |  |
+| GET | `/study/fx` | user | List of convertible currency codes and the rate date |  |
+| GET | `/study/fx/convert` | user | Convert an amount between two currencies. from, to, amount |  |
+| GET | `/study/fx/history` | user | Daily exchange-rate series (~30 days) for the fluctuation chart. from, to |  |
+| GET | `/study/search` | user | Unified search across my own notes, classes, exams, tasks, decks, cards and materials. q |  |
 | GET | `/study/focus` | user | Pomodoro focus stats and study streak |  |
 | POST | `/study/focus` | user | Log a completed Pomodoro focus block (adds to the study streak) | `minutes`: integer |
 | POST | `/study/cite` | user | Build an APA 7 / MLA citation from a DOI, link or manual data | `style`: "apa" \| "mla"<br>`doi`?: string<br>`url`?: string<br>`authors`?: (string)[]<br>`title`?: string<br>`year`?: string<br>`container`?: string<br>`publisher`?: string |
@@ -188,3 +192,25 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | GET | `/admin/welcome` | admin | The post pinned as the welcome for new users |  |
 | PUT | `/admin/welcome` | admin | Pin a post as the welcome for new users (postId null clears it) | `postId`: uuid \| null |
 | PUT | `/admin/ai` | admin | Change model routing, limits and agents | `routes`: { fast: ({ provider: string, model: string })[], deep: ({ provider: string, model: string })[] }<br>`nexus_limit`: integer<br>`learn_limit`: integer<br>`disabled_agents`: ("stem" \| "humanities" \| "health" \| "law" \| "intl" \| "business" \| "debate" \| "news" \| "creative" \| "translation")[]<br>`paused`?: boolean |
+| GET | `/academic/reports` | user | My long reports |  |
+| POST | `/academic/reports` | user | Start a long report: retrieves citable sources and writes the outline | `topic`: string<br>`instructions`?: string<br>`sections`?: integer<br>`research`?: boolean |
+| GET | `/academic/reports/:id` | user | A report with its sections and sources |  |
+| PUT | `/academic/reports/:id/outline` | user | Edit, add, remove or reorder the sections | `sections`: ({ id: uuid, heading: string, brief: string })[] |
+| POST | `/academic/reports/:id/write` | user | Write (or rewrite) one section, remembering the others | `sectionId`: uuid<br>`notes`?: string |
+| DELETE | `/academic/reports/:id` | user | Delete a report |  |
+| GET | `/academic/sessions` | user | My exam drills, labs or tasks. kind=exam\|lab\|task |  |
+| DELETE | `/academic/sessions/:id` | user | Delete an exam drill, lab or task |  |
+| POST | `/academic/exams` | user | Generate a mock mid-term: multiple choice, a case and development questions | `subject`: string<br>`topic`: string<br>`level`: "basic" \| "intermediate" \| "advanced"<br>`material_id`?: uuid |
+| GET | `/academic/exams/:id` | user | A mock exam (answers only after grading) |  |
+| POST | `/academic/exams/:id` | user | Submit and get the correction with explanations | `mcq`: (integer)[]<br>`open`: (string)[] |
+| POST | `/academic/labs` | user | Build a lab report template | `subject`: string<br>`topic`: string<br>`instructions`?: string |
+| GET | `/academic/labs/:id` | user | A lab template and my notes |  |
+| PUT | `/academic/labs/:id` | user | Save checklist, readings and conclusions | `checked`: (integer)[]<br>`readings`: string<br>`conclusions`: string |
+| POST | `/academic/tasks` | user | Open an exercise with the tutor | `statement`: string<br>`subject`?: string |
+| GET | `/academic/tasks/:id` | user | An exercise with its hints and checks |  |
+| POST | `/academic/tasks/:id/hint` | user | Next hint, never the answer |  |
+| POST | `/academic/tasks/:id/check` | user | Check my answer | `answer`: string |
+| POST | `/academic/tasks/:id/solution` | user | Worked solution, after trying |  |
+| GET | `/billing/status` | user | Whether the user has Plus and whether buying is available |  |
+| POST | `/billing/checkout` | user | Start a Stripe Checkout for the Plus subscription; returns { url } |  |
+| POST | `/billing/portal` | user | Open the Stripe billing portal to manage the subscription; returns { url } |  |

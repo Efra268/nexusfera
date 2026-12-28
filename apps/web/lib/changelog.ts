@@ -7,6 +7,14 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-28T05:53:00Z',
+    title: ['Asistencia académica: informes, parciales, laboratorios y tutor', 'Academic help: reports, mock exams, labs and a tutor', 'Aide académique : rapports, examens blancs, TP et tuteur'],
+    items: [
+      ['Informes largos por etapas: primero el esquema, luego cada sección, y al final un documento con citas APA 7 que puedes descargar o imprimir. Cada fuente aparece como verificada o por confirmar.', 'Long reports in stages: outline first, then each section, and a final document with APA 7 citations you can download or print. Every source is marked verified or to be confirmed.', 'Rapports longs par étapes : d’abord le plan, puis chaque section, et un document final avec citations APA 7 à télécharger ou imprimer. Chaque source est marquée vérifiée ou à confirmer.'],
+      ['Simulacros de parcial con corrección y explicación de cada fallo, plantillas de laboratorio con checklist y un tutor que te da pistas antes de mostrar la solución.', 'Mock mid-terms with marking and an explanation of each mistake, lab templates with a checklist, and a tutor that gives hints before showing the solution.', 'Partiels blancs corrigés avec l’explication de chaque erreur, modèles de TP avec liste de contrôle et un tuteur qui donne des indices avant la solution.'],
+    ],
+  },
+  {
     at: '2026-12-27T02:24:00Z',
     title: ['Llega Nexusfera Plus', 'Nexusfera Plus is coming', 'Nexusfera Plus arrive'],
     items: [

@@ -17,6 +17,7 @@ import * as auth from '../auth/auth';
 import * as com from '../communities/communities';
 import * as qa from '../communities/qa';
 import * as edu from '../education/education';
+import * as academic from '../education/academic';
 import * as materials from '../education/materials';
 import * as flash from '../education/flashcards';
 import * as study from '../education/productivity';
@@ -334,6 +335,28 @@ route('GET /admin/welcome', 'admin', 'The post pinned as the welcome for new use
 route('PUT /admin/welcome', 'admin', 'Pin a post as the welcome for new users (postId null clears it)', z.object({ postId: id.nullable() }), (c) => admin.setWelcomePost(c.me, c.body.postId));
 route('PUT /admin/ai', 'admin', 'Change model routing, limits and agents', admin.AiConfig, (c) => admin.saveAi(c.me, c.body));
 
+// Academic assistance: long reports, exam drills, lab templates and tutored tasks (Learn pool).
+const sessionKind = z.enum(['exam', 'lab', 'task']);
+route('GET /academic/reports', 'user', 'My long reports', null, (c) => academic.listReports(c.me));
+route('POST /academic/reports', 'user', 'Start a long report: retrieves citable sources and writes the outline', z.object({ topic: line(400, 3), instructions: line(3000).optional(), sections: z.number().int().min(3).max(10).optional(), research: z.boolean().optional() }), (c) => academic.createReport(c.me, c.body));
+route('GET /academic/reports/:id', 'user', 'A report with its sections and sources', null, (c) => academic.getReport(c.me, c.p.id));
+route('PUT /academic/reports/:id/outline', 'user', 'Edit, add, remove or reorder the sections', z.object({ sections: z.array(z.object({ id: id.optional(), heading: line(160, 1), brief: line(600).optional() })).min(1).max(12) }), (c) => academic.saveOutline(c.me, c.p.id, c.body.sections));
+route('POST /academic/reports/:id/write', 'user', 'Write (or rewrite) one section, remembering the others', z.object({ sectionId: id, notes: line(2000).optional() }), (c) => academic.writeSection(c.me, c.p.id, c.body.sectionId, { notes: c.body.notes }));
+route('DELETE /academic/reports/:id', 'user', 'Delete a report', null, (c) => academic.deleteReport(c.me, c.p.id));
+route('GET /academic/sessions', 'user', 'My exam drills, labs or tasks. kind=exam|lab|task', null, (c) => academic.listSessions(c.me, sessionKind.catch('exam').parse(c.query.get('kind'))));
+route('DELETE /academic/sessions/:id', 'user', 'Delete an exam drill, lab or task', null, (c) => academic.deleteSession(c.me, c.p.id));
+route('POST /academic/exams', 'user', 'Generate a mock mid-term: multiple choice, a case and development questions', z.object({ subject: line(60, 2), topic: line(200, 2), level: z.enum(['basic', 'intermediate', 'advanced']), material_id: id.optional() }), (c) => academic.createExam(c.me, { subject: c.body.subject, topic: c.body.topic, level: c.body.level, materialId: c.body.material_id }));
+route('GET /academic/exams/:id', 'user', 'A mock exam (answers only after grading)', null, (c) => academic.getSession(c.me, 'exam', c.p.id));
+route('POST /academic/exams/:id', 'user', 'Submit and get the correction with explanations', z.object({ mcq: z.array(z.number().int().min(-1).max(3)).max(10), open: z.array(line(6000)).max(5) }), (c) => academic.submitExam(c.me, c.p.id, c.body));
+route('POST /academic/labs', 'user', 'Build a lab report template', z.object({ subject: line(60, 2), topic: line(300, 2), instructions: line(3000).optional() }), (c) => academic.createLab(c.me, c.body));
+route('GET /academic/labs/:id', 'user', 'A lab template and my notes', null, (c) => academic.getSession(c.me, 'lab', c.p.id));
+route('PUT /academic/labs/:id', 'user', 'Save checklist, readings and conclusions', z.object({ checked: z.array(z.number().int().min(0).max(19)).max(20), readings: line(8000), conclusions: line(8000) }), (c) => academic.saveLab(c.me, c.p.id, c.body));
+route('POST /academic/tasks', 'user', 'Open an exercise with the tutor', z.object({ statement: line(6000, 5), subject: line(60).optional() }), (c) => academic.createTask(c.me, c.body));
+route('GET /academic/tasks/:id', 'user', 'An exercise with its hints and checks', null, (c) => academic.getSession(c.me, 'task', c.p.id));
+route('POST /academic/tasks/:id/hint', 'user', 'Next hint, never the answer', null, (c) => academic.hint(c.me, c.p.id));
+route('POST /academic/tasks/:id/check', 'user', 'Check my answer', z.object({ answer: line(6000, 1) }), (c) => academic.checkTask(c.me, c.p.id, c.body.answer));
+route('POST /academic/tasks/:id/solution', 'user', 'Worked solution, after trying', null, (c) => academic.solveTask(c.me, c.p.id));
+
 // Nexusfera Plus — paid subscription (Stripe). The webhook is a separate Next.js route
 // (apps/web/app/api/billing/webhook/route.ts) so it can read the raw body and skip the Origin check.
 route('GET /billing/status', 'user', 'Whether the user has Plus and whether buying is available', null, async (c) => billing.status(c.me));
@@ -347,6 +370,8 @@ const AI_PATHS = new Set([
   'POST /ai/rewrite', 'POST /posts/:id/translate', 'POST /comments/:id/translate',
   'POST /learn/quizzes', 'POST /learn/summary', 'POST /learn/guide', 'POST /learn/decks/generate',
   'POST /study/notes/:id/flashcards', 'POST /study/notes/:id/summary',
+  'POST /academic/reports', 'POST /academic/reports/:id/write', 'POST /academic/exams', 'POST /academic/exams/:id', 'POST /academic/labs',
+  'POST /academic/tasks/:id/hint', 'POST /academic/tasks/:id/check', 'POST /academic/tasks/:id/solution',
   'POST /study/cite/detect', 'POST /study/proofread', 'POST /study/humanize', 'POST /study/translate',
 ]);
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data ?? { ok: true }), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
