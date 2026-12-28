@@ -7,6 +7,11 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-28T18:52:00Z',
+    title: ['Los títulos largos ya no rompen la pantalla', 'Long titles no longer break the screen', 'Les titres longs ne cassent plus l’écran'],
+    items: [['Los informes y trabajos con títulos largos se muestran en varias líneas, sin montarse sobre otras partes ni crear una barra para deslizar.', 'Reports and assignments with long titles now wrap onto several lines instead of overlapping other areas or forcing sideways scrolling.', 'Les rapports et travaux aux titres longs passent à la ligne, sans recouvrir d’autres zones ni créer de défilement horizontal.']],
+  },
+  {
     at: '2026-12-28T18:31:00Z',
     title: ['Invita a tu grupo', 'Invite your group', 'Invite ton groupe'],
     items: [['En tu comunidad hay un botón “Invitar” para mandar el enlace por WhatsApp o copiarlo. Quien no tenga cuenta llega a tu grupo al registrarse.', 'Your community now has an “Invite” button to send the link by WhatsApp or copy it. Someone without an account lands in your group after signing up.', 'Ta communauté a un bouton « Inviter » pour envoyer le lien par WhatsApp ou le copier. Une personne sans compte arrive dans ton groupe après son inscription.']],
