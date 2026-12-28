@@ -25,8 +25,8 @@ export const DEFAULT_ROUTES: RoutingTable = {
     { provider: 'anthropic', model: 'claude-haiku-5-5' },
   ],
   deep: [
+    GEMINI_LITE, // first on purpose: on the free tier the flash model is often overloaded or out of quota
     GEMINI_FLASH,
-    GEMINI_LITE,
     { provider: 'openrouter', model: 'z-ai/glm-5.3:free' },
     { provider: 'openrouter', model: 'nvidia/nemotron-3-ultra-550b-a55b:free' },
     { provider: 'groq', model: 'openai/gpt-oss-120b' },

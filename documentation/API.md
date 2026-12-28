@@ -193,20 +193,20 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | PUT | `/admin/welcome` | admin | Pin a post as the welcome for new users (postId null clears it) | `postId`: uuid \| null |
 | PUT | `/admin/ai` | admin | Change model routing, limits and agents | `routes`: { fast: ({ provider: string, model: string })[], deep: ({ provider: string, model: string })[] }<br>`nexus_limit`: integer<br>`learn_limit`: integer<br>`disabled_agents`: ("stem" \| "humanities" \| "health" \| "law" \| "intl" \| "business" \| "debate" \| "news" \| "creative" \| "translation")[]<br>`paused`?: boolean |
 | GET | `/academic/reports` | user | My long reports |  |
-| POST | `/academic/reports` | user | Start a long report: retrieves citable sources and writes the outline | `topic`: string<br>`instructions`?: string<br>`sections`?: integer<br>`research`?: boolean |
+| POST | `/academic/reports` | user | Start a long report: retrieves citable sources and writes the outline | `topic`: string<br>`instructions`?: string<br>`sections`?: integer<br>`research`?: boolean<br>`stage`?: "school" \| "highschool" \| "university"<br>`material_ids`?: (uuid)[] |
 | GET | `/academic/reports/:id` | user | A report with its sections and sources |  |
 | PUT | `/academic/reports/:id/outline` | user | Edit, add, remove or reorder the sections | `sections`: ({ id: uuid, heading: string, brief: string })[] |
 | POST | `/academic/reports/:id/write` | user | Write (or rewrite) one section, remembering the others | `sectionId`: uuid<br>`notes`?: string |
 | DELETE | `/academic/reports/:id` | user | Delete a report |  |
 | GET | `/academic/sessions` | user | My exam drills, labs or tasks. kind=exam\|lab\|task |  |
 | DELETE | `/academic/sessions/:id` | user | Delete an exam drill, lab or task |  |
-| POST | `/academic/exams` | user | Generate a mock mid-term: multiple choice, a case and development questions | `subject`: string<br>`topic`: string<br>`level`: "basic" \| "intermediate" \| "advanced"<br>`material_id`?: uuid |
+| POST | `/academic/exams` | user | Generate a mock mid-term: multiple choice, a case and development questions | `subject`: string<br>`topic`: string<br>`level`: "basic" \| "intermediate" \| "advanced"<br>`stage`?: "school" \| "highschool" \| "university"<br>`material_ids`?: (uuid)[] |
 | GET | `/academic/exams/:id` | user | A mock exam (answers only after grading) |  |
 | POST | `/academic/exams/:id` | user | Submit and get the correction with explanations | `mcq`: (integer)[]<br>`open`: (string)[] |
-| POST | `/academic/labs` | user | Build a lab report template | `subject`: string<br>`topic`: string<br>`instructions`?: string |
+| POST | `/academic/labs` | user | Build a lab report template | `subject`: string<br>`topic`: string<br>`instructions`?: string<br>`stage`?: "school" \| "highschool" \| "university"<br>`material_ids`?: (uuid)[] |
 | GET | `/academic/labs/:id` | user | A lab template and my notes |  |
 | PUT | `/academic/labs/:id` | user | Save checklist, readings and conclusions | `checked`: (integer)[]<br>`readings`: string<br>`conclusions`: string |
-| POST | `/academic/tasks` | user | Open an exercise with the tutor | `statement`: string<br>`subject`?: string |
+| POST | `/academic/tasks` | user | Open an exercise with the tutor | `statement`: string<br>`subject`?: string<br>`stage`?: "school" \| "highschool" \| "university"<br>`material_ids`?: (uuid)[] |
 | GET | `/academic/tasks/:id` | user | An exercise with its hints and checks |  |
 | POST | `/academic/tasks/:id/hint` | user | Next hint, never the answer |  |
 | POST | `/academic/tasks/:id/check` | user | Check my answer | `answer`: string |

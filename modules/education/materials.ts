@@ -11,6 +11,7 @@ on('material.saved', async ({ id, text }) => {
 });
 
 export const MAX_MATERIAL = (Number(process.env.AI_MAX_UPLOAD_MB) || 50) * 1024 * 1024; // max per study file; cap bills via AI_MAX_UPLOAD_MB
+const MAX_UNPACKED = 30 * 1024 * 1024;
 const MAX_CHARS = 60_000; // how much extracted text we keep per material
 const isPdf = (b: Uint8Array) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46; // "%PDF"
 const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04; // "PK\x03\x04": pptx, docx, odp…
@@ -28,7 +29,13 @@ function xmlText(xml: string, paraTags: string[]): string {
 /** Slides (.pptx/.odp), documents (.docx/.odt) and the like are ZIPs of XML; read only the text parts, skipping images. */
 async function fromOffice(bytes: Uint8Array): Promise<string> {
   const { unzipSync, strFromU8 } = await import('fflate');
-  const files = unzipSync(bytes, { filter: (f) => f.name.endsWith('.xml') });
+  // Only the parts that hold text, and never more than MAX_UNPACKED in total (zip bombs).
+  let unpacked = 0;
+  const files = unzipSync(bytes, { filter: (f) => {
+    if (!/^(ppt\/slides\/slide\d+\.xml|word\/document\.xml|content\.xml)$/.test(f.name)) return false;
+    if ((unpacked += f.originalSize) > MAX_UNPACKED) throw new AppError(413, 'file_too_big');
+    return true;
+  } });
   const slides = Object.keys(files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))
     .sort((a, b) => parseInt(a.match(/\d+/)![0], 10) - parseInt(b.match(/\d+/)![0], 10));
   if (slides.length) return slides.map((n) => xmlText(strFromU8(files[n]), ['a:p'])).join('\n\n'); // PowerPoint

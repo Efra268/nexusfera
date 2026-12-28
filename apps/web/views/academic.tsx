@@ -1,6 +1,6 @@
 'use client';
 import { ArrowLeft, Check, FileDown, Lightbulb, Plus, Printer, Trash2 } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -14,20 +14,45 @@ import { apa, compileReport, type ReportSource } from '@/lib/report';
 type Tab = 'reports' | 'exam' | 'lab' | 'task';
 const TABS: [Tab, Key][] = [['reports', 'ac_reports'], ['exam', 'ac_exam'], ['lab', 'ac_lab'], ['task', 'ac_tutor']];
 
+type Stage = 'school' | 'highschool' | 'university';
+const STAGES: [Stage, Key][] = [['school', 'ac_school'], ['highschool', 'ac_highschool'], ['university', 'ac_university']];
+const StageContext = createContext<Stage>('university');
+
+/** The files the teacher handed out: uploaded as study materials, their ids guide what gets written. */
+function useAttach() {
+  const { t } = useApp();
+  const [files, setFiles] = useState<File[]>([]);
+  const upload = async () => {
+    if (!files.length) return undefined;
+    const ids: string[] = [];
+    for (const f of files) ids.push((await api<{ id: string }>('POST', `/learn/materials?${new URLSearchParams({ subject: t('ac_title').slice(0, 60), title: f.name.slice(0, 120) })}`, f)).id);
+    return ids;
+  };
+  const input = <label className="field">{t('ac_files')}<small className="mute">{t('ac_files_hint')}</small>
+    <input type="file" multiple accept=".pdf,.docx,.pptx,.odt,.odp,.txt,.md" onChange={(e) => setFiles([...(e.target.files ?? [])].slice(0, 5))} /></label>;
+  return { input, upload };
+}
+
 /** Asistencia académica: long reports, exam drills, lab templates and a tutor. All AI work spends the Learn pool. */
 export function AcademicHelp() {
   const { t } = useApp();
   const [tab, setTab] = useState<Tab>('reports');
   const [open, setOpen] = useState<string | null>(null);
+  const [stage, setStage] = useState<Stage>('university');
+  useEffect(() => { const s = localStorage.getItem('nx_stage') as Stage | null; if (s && STAGES.some(([k]) => k === s)) setStage(s); }, []);
+  const pick = (s: Stage) => { setStage(s); localStorage.setItem('nx_stage', s); };
   const go = (k: Tab) => { setTab(k); setOpen(null); };
   return <>
-    <div className="pad" style={{ paddingBottom: '.4rem' }}><h1>{t('ac_title')}</h1><p className="mute small">{t('ac_honesty')}</p></div>
+    <div className="pad" style={{ paddingBottom: '.4rem' }}><h1>{t('ac_title')}</h1><p className="mute small">{t('ac_honesty')}</p>
+      <div className="chips" role="radiogroup" aria-label={t('ac_stage')}>{STAGES.map(([k, l]) => <label key={k} className="chip"><input type="radio" name="stage" checked={stage === k} onChange={() => pick(k)} />{t(l)}</label>)}</div></div>
     <div className="tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => go(k)}>{t(l)}</button>)}</div>
     {open && <div className="pad" style={{ paddingBlock: '.6rem 0' }}><button className="btn slim" onClick={() => setOpen(null)}><ArrowLeft size={14} /> {t('back')}</button></div>}
+    <StageContext.Provider value={stage}>
     {tab === 'reports' ? (open ? <Report id={open} /> : <Reports open={setOpen} />)
       : tab === 'exam' ? (open ? <Exam id={open} /> : <Sessions kind="exam" open={setOpen}><NewExam open={setOpen} /></Sessions>)
       : tab === 'lab' ? (open ? <Lab id={open} /> : <Sessions kind="lab" open={setOpen}><NewLab open={setOpen} /></Sessions>)
       : (open ? <Task id={open} /> : <Sessions kind="task" open={setOpen}><NewTask open={setOpen} /></Sessions>)}
+    </StageContext.Provider>
   </>;
 }
 
@@ -59,11 +84,12 @@ type ReportData = {
 };
 
 function Reports({ open }: { open(id: string): void }) {
-  const { t } = useApp(), list = useApi<{ id: string; title: string; sections: number; written: number }[]>('/academic/reports'), { busy, run } = useRun();
+  const { t } = useApp(), list = useApi<{ id: string; title: string; sections: number; written: number }[]>('/academic/reports'), { busy, run } = useRun(), stage = useContext(StageContext), attach = useAttach();
   return <div className="pad stack">
-    <form className="stack" onSubmit={(e) => { const v = values(e); run(async () => open((await api<ReportData>('POST', '/academic/reports', { topic: v.topic, instructions: v.instructions || undefined, sections: Number(v.sections), research: v.research === 'on' })).report.id)); }}>
+    <form className="stack" onSubmit={(e) => { const v = values(e); run(async () => open((await api<ReportData>('POST', '/academic/reports', { stage, material_ids: await attach.upload(), topic: v.topic, instructions: v.instructions || undefined, sections: Number(v.sections), research: v.research === 'on' })).report.id)); }}>
       <label className="field">{t('ac_topic')}<input name="topic" required minLength={3} maxLength={400} /></label>
       <label className="field">{t('ac_instructions')}<textarea name="instructions" rows={3} maxLength={3000} /></label>
+      {attach.input}
       <label className="field">{t('ac_sections')}<select name="sections" defaultValue="6">{[3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n}>{n}</option>)}</select></label>
       <label className="check"><input type="checkbox" name="research" defaultChecked /><span>{t('ac_research')}</span></label>
       <button className="btn main" disabled={busy} style={{ justifySelf: 'start' }}>{busy ? t('ac_working') : t('ac_create')}</button>
@@ -132,12 +158,12 @@ function Sessions({ kind, open, children }: { kind: 'exam' | 'lab' | 'task'; ope
 }
 
 function NewExam({ open }: { open(id: string): void }) {
-  const { t } = useApp(), { busy, run } = useRun(), mats = useApi<{ id: string; title: string }[]>('/learn/materials');
-  return <form className="stack" onSubmit={(e) => { const v = values(e); run(async () => open((await api('POST', '/academic/exams', { subject: v.subject, topic: v.topic, level: v.level, material_id: v.material || undefined })).id)); }}>
+  const { t } = useApp(), { busy, run } = useRun(), stage = useContext(StageContext), attach = useAttach();
+  return <form className="stack" onSubmit={(e) => { const v = values(e); run(async () => open((await api('POST', '/academic/exams', { stage, material_ids: await attach.upload(), subject: v.subject, topic: v.topic, level: v.level })).id)); }}>
     <label className="field">{t('subject')}<input name="subject" required minLength={2} maxLength={60} /></label>
     <label className="field">{t('topic')}<input name="topic" required minLength={2} maxLength={200} /></label>
     <label className="field">{t('level')}<select name="level" defaultValue="intermediate">{(['basic', 'intermediate', 'advanced'] as const).map((l) => <option key={l} value={l}>{t(l)}</option>)}</select></label>
-    {!!mats.data?.length && <label className="field">{t('ac_equipment')}<select name="material"><option value="">—</option>{mats.data.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}</select></label>}
+    {attach.input}
     <button className="btn main" disabled={busy} style={{ justifySelf: 'start' }}>{busy ? t('ac_working') : t('ac_new_exam')}</button>
   </form>;
 }
@@ -172,11 +198,12 @@ function ExamBody({ d, set }: { d: any; set(d: any): void }) {
 }
 
 function NewLab({ open }: { open(id: string): void }) {
-  const { t } = useApp(), { busy, run } = useRun();
-  return <form className="stack" onSubmit={(e) => { const v = values(e); run(async () => open((await api('POST', '/academic/labs', { subject: v.subject, topic: v.topic, instructions: v.instructions || undefined })).id)); }}>
+  const { t } = useApp(), { busy, run } = useRun(), stage = useContext(StageContext), attach = useAttach();
+  return <form className="stack" onSubmit={(e) => { const v = values(e); run(async () => open((await api('POST', '/academic/labs', { stage, material_ids: await attach.upload(), subject: v.subject, topic: v.topic, instructions: v.instructions || undefined })).id)); }}>
     <label className="field">{t('subject')}<input name="subject" required minLength={2} maxLength={60} /></label>
     <label className="field">{t('ac_practice')}<input name="topic" required minLength={2} maxLength={300} /></label>
     <label className="field">{t('ac_instructions')}<textarea name="instructions" rows={3} maxLength={3000} /></label>
+    {attach.input}
     <button className="btn main" disabled={busy} style={{ justifySelf: 'start' }}>{busy ? t('ac_working') : t('ac_new_lab')}</button>
   </form>;
 }
@@ -214,10 +241,11 @@ function LabBody({ d }: { d: any }) {
 }
 
 function NewTask({ open }: { open(id: string): void }) {
-  const { t } = useApp(), { busy, run } = useRun();
-  return <form className="stack" onSubmit={(e) => { const v = values(e); run(async () => open((await api('POST', '/academic/tasks', { statement: v.statement, subject: v.subject || undefined })).id)); }}>
+  const { t } = useApp(), { busy, run } = useRun(), stage = useContext(StageContext), attach = useAttach();
+  return <form className="stack" onSubmit={(e) => { const v = values(e); run(async () => open((await api('POST', '/academic/tasks', { stage, material_ids: await attach.upload(), statement: v.statement, subject: v.subject || undefined })).id)); }}>
     <label className="field">{t('subject')}<input name="subject" maxLength={60} /></label>
     <label className="field">{t('ac_statement')}<textarea name="statement" required minLength={5} maxLength={6000} rows={5} /></label>
+    {attach.input}
     <button className="btn main" disabled={busy} style={{ justifySelf: 'start' }}>{t('ac_start')}</button>
   </form>;
 }

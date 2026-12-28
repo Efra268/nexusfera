@@ -7,6 +7,15 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-28T06:13:00Z',
+    title: ['Sube lo que dejó tu docente', 'Upload what your teacher handed out', 'Ajoute les fichiers de ton enseignant'],
+    items: [
+      ['En Académico puedes adjuntar la guía, la rúbrica o la consigna (PDF, Word, PowerPoint o texto) y el informe, el laboratorio, el simulacro o el tutor siguen lo que pide.', 'In Academic you can attach the guide, rubric or assignment (PDF, Word, PowerPoint or text) and the report, lab, mock exam or tutor follows what it asks.', 'Dans Académique, joins le guide, le barème ou la consigne (PDF, Word, PowerPoint ou texte) : rapport, TP, examen blanc et tuteur suivent ce qui est demandé.'],
+      ['Elige tu nivel (escuela, bachillerato o universidad) y todo se adapta: lenguaje, extensión, exigencia y seguridad en los laboratorios.', 'Pick your level (school, high school or university) and everything adapts: language, length, difficulty and lab safety.', 'Choisis ton niveau (école, lycée ou université) : langage, longueur, exigence et sécurité des TP s’adaptent.'],
+      ['Además, las respuestas largas de la IA llegan antes, y reforzamos la seguridad del inicio de sesión, de los archivos y de los pagos.', 'Long AI answers also arrive sooner, and we tightened the security of sign-in, files and payments.', 'Les longues réponses de l’IA arrivent aussi plus vite, et la sécurité de la connexion, des fichiers et des paiements est renforcée.'],
+    ],
+  },
+  {
     at: '2026-12-28T05:53:00Z',
     title: ['Asistencia académica: informes, parciales, laboratorios y tutor', 'Academic help: reports, mock exams, labs and a tutor', 'Aide académique : rapports, examens blancs, TP et tuteur'],
     items: [

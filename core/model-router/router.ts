@@ -8,7 +8,9 @@ export type AiCall = {
   purpose: string; userId?: string | null; runId?: string | null; signal?: AbortSignal;
 };
 export class AiUnavailable extends Error { constructor(public reason: 'not_configured' | 'all_failed') { super(reason); } }
-export const tuning = { firstTokenMs: 30_000, idleMs: 30_000, backoffMs: 600, cooldownMs: 60_000 };
+// handoffMs: how long a model may stay silent while another one is still waiting its turn.
+// slowCooldownMs: a timeout, spent quota (429) or overload (503) rarely clears in a minute.
+export const tuning = { firstTokenMs: 30_000, handoffMs: 12_000, idleMs: 30_000, backoffMs: 600, cooldownMs: 60_000, slowCooldownMs: 15 * 60_000 };
 const cooling = new Map<string, number>();
 export const resetCooldowns = () => cooling.clear();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -24,13 +26,15 @@ export async function* streamAi(call: AiCall): AsyncGenerator<string, { model: s
   const now = Date.now();
   const id = (r: { provider: string; model: string }) => `${r.provider}/${r.model}`;
   const ready = all.filter((r) => (cooling.get(id(r)) ?? 0) < now);
-  for (const route of ready.length ? ready : all) {
+  // Models that recently failed go to the back of the line: still a last resort, never the first wait.
+  const order = [...ready, ...all.filter((r) => !ready.includes(r))];
+  for (const [n, route] of order.entries()) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const abort = new AbortController();
       const stop = () => abort.abort(new Error('cancelled'));
       if (call.signal?.aborted) throw new Error('cancelled');
       call.signal?.addEventListener('abort', stop, { once: true });
-      let timer = setTimeout(() => abort.abort(new Error('timeout')), tuning.firstTokenMs);
+      let timer = setTimeout(() => abort.abort(new Error('timeout')), n < order.length - 1 ? Math.min(tuning.handoffMs, tuning.firstTokenMs) : tuning.firstTokenMs);
       const t0 = Date.now();
       const usage = { input: 0, output: 0 };
       let started = false, truncated = false, finished = false, error: any = null;
@@ -60,7 +64,8 @@ export async function* streamAi(call: AiCall): AsyncGenerator<string, { model: s
       if (started) throw error;
       const retry = error instanceof ProviderError && error.retryable && error.status !== 429;
       if (retry && attempt === 0) { await sleep(tuning.backoffMs); continue; }
-      cooling.set(id(route), Date.now() + tuning.cooldownMs);
+      const slow = error?.message === 'timeout' || (error instanceof ProviderError && (error.status === 429 || error.status === 503));
+      cooling.set(id(route), Date.now() + (slow ? tuning.slowCooldownMs : tuning.cooldownMs));
       break;
     }
   }

@@ -5,6 +5,7 @@ import { AppError, audit, rateLimit } from '@nexusfera/security/guard';
 import { emailConfigured, sendEmail } from '@nexusfera/integrations/email';
 import type { Verified } from '../verification/verification';
 import { deleteFiles } from '../multimedia/media';
+import * as billing from '../plus/billing';
 
 export const SESSION_DAYS = 30;
 /** Same as the column default: the zone of anyone whose browser did not report one. */
@@ -159,6 +160,7 @@ export async function resetPassword(email: string, code: string, next: string, u
 }
 export async function deleteAccount(me: Me, password: string) {
   await confirm(me, password);
+  await billing.forget(me.id);
   const files = await q('SELECT id,parts FROM media WHERE owner_id=$1', [me.id]);
   await q('DELETE FROM users WHERE id=$1', [me.id]);
   await deleteFiles(files as { id: string; parts: number }[]);

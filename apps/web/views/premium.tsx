@@ -1,15 +1,15 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Crown, Check } from 'lucide-react';
-import { api, useApp } from '@/lib/client';
-import type { Key } from '@/lib/i18n';
+import { ApiError, api, useApp } from '@/lib/client';
+import { errorText, type Key } from '@/lib/i18n';
 
 type Status = { plus: boolean; plus_until: string | null; canBuy: boolean; priceText: string };
 const PERKS: Key[] = ['plus_perk1', 'plus_perk2', 'plus_perk3'];
 
 /** Nexusfera Plus — buy or manage the paid subscription (Stripe Checkout + billing portal). */
 export function Premium() {
-  const { t, me } = useApp();
+  const { t, me, toast } = useApp();
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { api<Status>('GET', '/billing/status').then(setStatus).catch(() => {}); }, []);
@@ -17,7 +17,7 @@ export function Premium() {
   const go = async (path: '/billing/checkout' | '/billing/portal') => {
     setBusy(true);
     try { const r = await api<{ url: string }>('POST', path); if (r?.url) location.href = r.url; }
-    catch { setBusy(false); }
+    catch (e) { toast(errorText(t, e instanceof ApiError ? e.code : 'server')); setBusy(false); }
   };
 
   const plus = status?.plus ?? me.plus;

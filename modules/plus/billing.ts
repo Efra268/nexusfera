@@ -41,6 +41,9 @@ async function customerId(me: Me): Promise<string> {
 /** Start a Checkout Session for the Plus subscription; returns the URL to send the user to. */
 export async function checkout(me: Me): Promise<{ url: string }> {
   if (!billingEnabled()) throw new AppError(503, 'billing_off');
+  if (me.age < 18) throw new AppError(403, 'adults_only'); // minors cannot enter a paid contract on their own
+  // Already subscribed: manage it instead of starting a second charge.
+  if ((await one('SELECT 1 FROM users WHERE id=$1 AND stripe_subscription_id IS NOT NULL', [me.id]))) return portal(me);
   const customer = await customerId(me);
   const s = await stripe().checkout.sessions.create({
     mode: 'subscription',
@@ -64,6 +67,18 @@ export async function portal(me: Me): Promise<{ url: string }> {
   return { url: s.url };
 }
 
+/** Before an account is deleted: removing the Stripe customer cancels its subscriptions, so nobody keeps paying. */
+export async function forget(userId: string) {
+  const row = await one<{ stripe_customer_id: string | null }>('SELECT stripe_customer_id FROM users WHERE id=$1', [userId]);
+  if (!row?.stripe_customer_id || !process.env.STRIPE_SECRET_KEY) return;
+  try { await stripe().customers.del(row.stripe_customer_id); }
+  catch (e: any) {
+    if (e?.code === 'resource_missing') return;
+    await audit('billing.cancel_failed', { userId, severity: 'warning', detail: { error: String(e?.message).slice(0, 200) } });
+    throw new AppError(502, 'billing_error'); // keep the account rather than leave a subscription charging
+  }
+}
+
 /** Map a Stripe subscription onto the user's plus_until. */
 async function applySubscription(sub: Stripe.Subscription) {
   const customer = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
@@ -72,7 +87,7 @@ async function applySubscription(sub: Stripe.Subscription) {
     ?? sub.items?.data?.[0]?.current_period_end;
   const active = status === 'active' || status === 'trialing';
   if (active && periodEnd) {
-    await q('UPDATE users SET plus_until = to_timestamp($2), stripe_subscription_id=$3 WHERE stripe_customer_id=$1', [customer, periodEnd, sub.id]);
+    await q('UPDATE users SET plus_until = GREATEST(plus_until, to_timestamp($2)), stripe_subscription_id=$3 WHERE stripe_customer_id=$1', [customer, periodEnd, sub.id]);
   } else if (status === 'canceled' || status === 'unpaid' || status === 'incomplete_expired') {
     // Access ends now; plus_until in the past simply means "not Plus".
     await q('UPDATE users SET plus_until = now(), stripe_subscription_id=NULL WHERE stripe_customer_id=$1 AND stripe_subscription_id=$2', [customer, sub.id]);
@@ -107,7 +122,8 @@ export async function handleWebhook(rawBody: string, signature: string | null): 
       case 'customer.subscription.created':
       case 'customer.subscription.updated':
       case 'customer.subscription.deleted':
-        await applySubscription(event.data.object as Stripe.Subscription);
+        // Events can arrive out of order: apply what Stripe says now, not what the event said then.
+        await applySubscription(await stripe().subscriptions.retrieve((event.data.object as Stripe.Subscription).id));
         break;
       case 'invoice.paid': {
         const inv = event.data.object as unknown as { subscription?: string | { id: string } };

@@ -12,7 +12,7 @@ const reply = (body: any) => {
   const sys: string = body.messages[0].content;
   if (sys.includes('You plan a long academic report')) return { text: JSON.stringify({ title: 'La fotosíntesis', sections: [{ heading: 'Introducción', brief: 'contexto' }, { heading: 'Fase luminosa', brief: 'detalle' }, { heading: 'Conclusiones', brief: 'cierre' }] }) };
   if (sys.includes('You write ONE section')) return { text: 'Las plantas fijan carbono [S1]. Algo sin respaldo [S9]. Otro dato (Inventado, 1999).\n===SUMMARY===\nRESUMEN-DE-ESTA-SECCION' };
-  if (sys.includes('mock university mid-term')) return { text: JSON.stringify({ mcq: [0, 1, 2].map((n) => ({ question: `P${n}`, options: ['a', 'b', 'c', 'd'], answer: 1, explanation: 'porque sí' })), open: [{ type: 'case', prompt: 'Caso', rubric: ['idea'], model_answer: 'MODELO' }] }) };
+  if (sys.includes('mock mid-term exam')) return { text: JSON.stringify({ mcq: [0, 1, 2].map((n) => ({ question: `P${n}`, options: ['a', 'b', 'c', 'd'], answer: 1, explanation: 'porque sí' })), open: [{ type: 'case', prompt: 'Caso', rubric: ['idea'], model_answer: 'MODELO' }] }) };
   if (sys.includes('You grade written exam answers')) return { text: JSON.stringify({ grades: [{ score: 5, feedback: 'a medias', missing: ['idea'] }] }) };
   if (sys.includes('lab report TEMPLATE')) return { text: JSON.stringify({ title: 'Péndulo', objective: 'Medir g', procedure: ['Colgar'], conclusions: ['¿Qué observaste?'], checklist: ['Datos anotados'] }) };
   if (sys.includes('patient tutor')) return { text: 'Pista: ¿qué fórmula usarías?' };
@@ -200,5 +200,39 @@ describe('exams, labs and tutor', () => {
     const checked = await u.ok('POST', `/academic/tasks/${task.id}/check`, { answer: 'x = -2' });
     expect(checked.data.checks[0]).toMatchObject({ correct: false });
     expect((await u.ok('POST', `/academic/tasks/${task.id}/solution`)).data.solution).toContain('paso a paso');
+  });
+});
+
+describe('teacher files and study level', () => {
+  const GUIDE = 'RUBRICA DEL DOCENTE: el informe debe tener Introduccion, Metodologia y Discusion.';
+  const upload = async (u: Awaited<ReturnType<typeof person>>) => {
+    const r = await u.raw('POST', '/learn/materials?subject=Biologia&title=rubrica.txt', new TextEncoder().encode(GUIDE));
+    return ((await r.json()) as { id: string }).id;
+  };
+  it('guides the outline, every section, the lab, the exam and the tutor', async () => {
+    const u = await person(), id = await upload(u);
+    const made = await u.ok('POST', '/academic/reports', { topic: 'Informe guiado', material_ids: [id], stage: 'school', research: false });
+    expect(ai.calls.at(-1).messages[1].content).toContain('RUBRICA DEL DOCENTE');
+    expect(ai.calls.at(-1).messages[0].content).toContain('primary');
+    expect(made.report).toMatchObject({ stage: 'school', hasFiles: true });
+    expect(JSON.stringify(made)).not.toContain('RUBRICA DEL DOCENTE'); // the files' text stays on the server
+    await u.ok('POST', `/academic/reports/${made.report.id}/write`, { sectionId: made.sections[0].id });
+    expect(ai.calls.at(-1).messages[1].content).toContain('RUBRICA DEL DOCENTE');
+    expect(ai.calls.at(-1).messages[0].content).toContain('150-250 words');
+
+    for (const [path, body] of [['labs', { subject: 'Biologia', topic: 'Osmosis' }], ['exams', { subject: 'Biologia', topic: 'Celula', level: 'basic' }], ['tasks', { statement: 'Explica la osmosis' }]] as const) {
+      const made = await u.ok('POST', `/academic/${path}`, { ...body, material_ids: [id], stage: 'highschool' });
+      expect(made.data.files).toEqual(['rubrica.txt']);
+      expect(JSON.stringify(made)).not.toContain('RUBRICA DEL DOCENTE');
+      if (path === 'tasks') await u.ok('POST', `/academic/tasks/${made.id}/hint`);
+      expect(ai.calls.at(-1).messages[1].content).toContain('RUBRICA DEL DOCENTE');
+    }
+  });
+  it('refuses another person’s file before spending anything', async () => {
+    const owner = await person(), thief = await person(), id = await upload(owner);
+    const calls = ai.calls.length;
+    expect((await thief.call('POST', '/academic/labs', { subject: 'Bio', topic: 'Osmosis', material_ids: [id] })).status).toBe(404);
+    expect(ai.calls).toHaveLength(calls);
+    expect((await q('SELECT 1 FROM ai_usage WHERE user_id=$1', [thief.id]))).toHaveLength(0);
   });
 });

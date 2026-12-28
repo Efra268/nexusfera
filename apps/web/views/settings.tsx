@@ -80,7 +80,7 @@ export function Settings({ served }: { served: { locale: string; countries: [str
       </ul>
       {!me.plus && <div className="row wrap" style={{ alignItems: 'center', gap: '.7rem' }}>
         <strong>{t('plus_price')}</strong><span className="small mute">{t('plus_price_year')}</span>
-        <button type="button" className="btn main" onClick={async () => { try { const r = await api<{ url: string }>('POST', '/billing/checkout'); if (r?.url) location.href = r.url; } catch { toast(t('plus_soon')); } }}>{t('plus_join')}</button>
+        <button type="button" className="btn main" onClick={async () => { try { const r = await api<{ url: string }>('POST', '/billing/checkout'); if (r?.url) location.href = r.url; } catch (e) { toast(errorText(t, e instanceof ApiError ? e.code : 'server')); } }}>{t('plus_join')}</button>
       </div>}
     </section>
     <PushSection />
