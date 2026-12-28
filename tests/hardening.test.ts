@@ -2,6 +2,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
 import { closeDb, q } from '@nexusfera/database/client';
 import { clientIp } from '@nexusfera/modules/api/routes';
+import { DEFAULT_ROUTES } from '@nexusfera/core/model-router/config';
+import { providers } from '@nexusfera/integrations/registry';
 import { minorBirthdate, person } from './helpers';
 
 afterAll(closeDb);
@@ -34,5 +36,24 @@ describe('uploads and payments', () => {
     await child.ok('POST', '/me/delete', { password: 'correct horse battery' });
     expect(await q('SELECT 1 FROM users WHERE id=$1', [child.id])).toHaveLength(0);
     delete process.env.STRIPE_SECRET_KEY; delete process.env.STRIPE_PRICE_PREMIUM;
+  });
+});
+
+describe('AI providers', () => {
+  it('keeps every default route on a known provider, within the control center limit, without removed models', () => {
+    for (const tier of ['fast', 'deep'] as const) {
+      expect(DEFAULT_ROUTES[tier].length).toBeLessThanOrEqual(12);
+      for (const r of DEFAULT_ROUTES[tier]) expect(providers[r.provider], r.provider).toBeTruthy();
+      expect(DEFAULT_ROUTES[tier][0].provider).toBe('gemini');
+    }
+    expect(JSON.stringify(DEFAULT_ROUTES)).not.toContain('nemotron-3-ultra-550b-a55b:free');
+  });
+  it('turns Cloudflare on only with both its account and its token', () => {
+    expect(providers.cloudflare.configured()).toBe(false);
+    process.env.CLOUDFLARE_AI_TOKEN = 't';
+    expect(providers.cloudflare.configured()).toBe(false);
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'a';
+    expect(providers.cloudflare.configured()).toBe(true);
+    delete process.env.CLOUDFLARE_AI_TOKEN; delete process.env.CLOUDFLARE_ACCOUNT_ID;
   });
 });

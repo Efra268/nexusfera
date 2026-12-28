@@ -11,14 +11,16 @@ export type RoutingTable = Record<Tier, Route[]>;
 // 503 on one model hands off to the next. Administrators can replace this table in the control center.
 const GEMINI_LITE = { provider: 'gemini', model: process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite' };
 const GEMINI_FLASH = { provider: 'gemini', model: process.env.GEMINI_DEEP_MODEL ?? 'gemini-3.8-flash' };
+// Free OpenRouter models checked on 2026-12-28; free models come and go, and all of them share one
+// daily allowance (50 requests, 1000 once the account has bought credits).
+const OPENROUTER_FREE = ['nvidia/nemotron-3.5-lightning:free', 'prime-intellect/intellect-4:free', 'recursive/flint-v1.1:free'].map((model) => ({ provider: 'openrouter', model }));
 export const DEFAULT_ROUTES: RoutingTable = {
   fast: [
     GEMINI_LITE,
     GEMINI_FLASH,
-    { provider: 'openrouter', model: 'nvidia/nemotron-3.5-lightning:free' },
-    { provider: 'openrouter', model: 'z-ai/glm-5.3:free' },
-    { provider: 'openrouter', model: 'google/gemma-4-31b-it:free' },
+    ...OPENROUTER_FREE,
     { provider: 'groq', model: 'openai/gpt-oss-20b' },
+    { provider: 'cloudflare', model: '@cf/zai-org/glm-4.7-flash' },
     { provider: 'llm7', model: 'gpt-oss:20b' },
     { provider: 'openai', model: 'gpt-6-luna' },
     { provider: 'xai', model: 'grok-4.7' },
@@ -27,9 +29,9 @@ export const DEFAULT_ROUTES: RoutingTable = {
   deep: [
     GEMINI_LITE, // first on purpose: on the free tier the flash model is often overloaded or out of quota
     GEMINI_FLASH,
-    { provider: 'openrouter', model: 'z-ai/glm-5.3:free' },
-    { provider: 'openrouter', model: 'nvidia/nemotron-3-ultra-550b-a55b:free' },
+    ...OPENROUTER_FREE,
     { provider: 'groq', model: 'openai/gpt-oss-120b' },
+    { provider: 'cloudflare', model: '@cf/nvidia/nemotron-3-120b-a12b' },
     { provider: 'nvidia', model: 'nvidia/nemotron-3-ultra-550b-a55b' },
     { provider: 'llm7', model: 'gpt-oss:20b' },
     { provider: 'openai', model: 'gpt-6.1-sol' },
@@ -43,8 +45,8 @@ export const PRICES: Record<string, [number, number]> = {
   'claude-haiku-5-5': [0.1, 0.5], 'claude-sonnet-5-6': [2, 10],
   'gemini-3.5-flash-lite': [0.3, 2.5], 'gemini-3.8-flash': [0.75, 3.75],
 };
-/** Free-tier models from Groq, NVIDIA NIM and LLM7: no per-token cost. */
-const FREE = new Set(['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b', 'nvidia/nemotron-3-ultra-550b-a55b', 'gpt-oss:20b']);
+/** Free-tier models from Groq, NVIDIA NIM, Cloudflare and LLM7: no per-token cost. */
+const FREE = new Set(['@cf/zai-org/glm-4.7-flash', '@cf/nvidia/nemotron-3-120b-a12b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b', 'nvidia/nemotron-3-ultra-550b-a55b', 'gpt-oss:20b']);
 export function costOf(model: string, input: number, output: number): number | null {
   if (model.endsWith(':free') || FREE.has(model)) return 0;
   const p = PRICES[model];

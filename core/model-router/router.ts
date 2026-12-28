@@ -64,7 +64,7 @@ export async function* streamAi(call: AiCall): AsyncGenerator<string, { model: s
       if (started) throw error;
       const retry = error instanceof ProviderError && error.retryable && error.status !== 429;
       if (retry && attempt === 0) { await sleep(tuning.backoffMs); continue; }
-      const slow = error?.message === 'timeout' || (error instanceof ProviderError && (error.status === 429 || error.status === 503));
+      const slow = error?.message === 'timeout' || (error instanceof ProviderError && [404, 429, 503].includes(error.status));
       cooling.set(id(route), Date.now() + (slow ? tuning.slowCooldownMs : tuning.cooldownMs));
       break;
     }

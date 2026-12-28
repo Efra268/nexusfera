@@ -7,6 +7,7 @@ Hace falta una **clave de API**, distinta de las suscripciones ChatGPT Plus, Cla
 | OpenRouter (muchos modelos, algunos gratis) | `OPENROUTER_API_KEY` | openrouter.ai | **Probado con respuestas reales** |
 | Groq (gratis, muy rápido) | `GROQ_API_KEY` | console.groq.com/keys | Adaptador probado; clave gratuita |
 | NVIDIA NIM (gratis, modelos grandes) | `NVIDIA_API_KEY` | build.nvidia.com | Adaptador probado; clave gratuita |
+| Cloudflare Workers AI (10.000 neuronas/día gratis) | `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_AI_TOKEN` | api.cloudflare.com | Cupo propio, independiente de los demás |
 | LLM7 (sin clave, de reserva) | `LLM7_ENABLED=1` | api.llm7.io | Compartido y de mejor esfuerzo: puede dejar de funcionar |
 | OpenAI | `OPENAI_API_KEY` | platform.openai.com | Programado, sin probar con clave |
 | Pasarela de IA de Netlify | ninguna: la pone Netlify | incluida en el plan | **Probada en vivo** |

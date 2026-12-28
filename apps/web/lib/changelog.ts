@@ -7,6 +7,11 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-28T06:35:00Z',
+    title: ['La IA aguanta mejor', 'Sturdier AI', 'Une IA plus solide'],
+    items: [['Si un modelo de IA está saturado o desaparece, Nexusfera pasa antes a otro que sí responde.', 'If an AI model is busy or gone, Nexusfera now moves sooner to one that answers.', 'Si un modèle d’IA est saturé ou disparaît, Nexusfera passe plus vite à un autre qui répond.']],
+  },
+  {
     at: '2026-12-28T06:13:00Z',
     title: ['Sube lo que dejó tu docente', 'Upload what your teacher handed out', 'Ajoute les fichiers de ton enseignant'],
     items: [
