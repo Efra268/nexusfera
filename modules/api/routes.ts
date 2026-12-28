@@ -18,6 +18,7 @@ import * as com from '../communities/communities';
 import * as qa from '../communities/qa';
 import * as edu from '../education/education';
 import * as academic from '../education/academic';
+import * as teamwork from '../education/teamwork';
 import * as materials from '../education/materials';
 import * as flash from '../education/flashcards';
 import * as study from '../education/productivity';
@@ -336,7 +337,7 @@ route('PUT /admin/welcome', 'admin', 'Pin a post as the welcome for new users (p
 route('PUT /admin/ai', 'admin', 'Change model routing, limits and agents', admin.AiConfig, (c) => admin.saveAi(c.me, c.body));
 
 // Academic assistance: long reports, exam drills, lab templates and tutored tasks (Learn pool).
-const sessionKind = z.enum(['exam', 'lab', 'task']);
+const sessionKind = z.enum(['exam', 'lab', 'task', 'talk']);
 const forWhom = { stage: z.enum(academic.STAGES).optional(), material_ids: z.array(id).max(5).optional() };
 route('GET /academic/reports', 'user', 'My long reports', null, (c) => academic.listReports(c.me));
 route('POST /academic/reports', 'user', 'Start a long report: retrieves citable sources and writes the outline', z.object({ topic: line(400, 3), instructions: line(3000).optional(), sections: z.number().int().min(3).max(10).optional(), research: z.boolean().optional(), ...forWhom }), (c) => academic.createReport(c.me, { ...c.body, materialIds: c.body.material_ids }));
@@ -358,6 +359,26 @@ route('POST /academic/tasks/:id/hint', 'user', 'Next hint, never the answer', nu
 route('POST /academic/tasks/:id/check', 'user', 'Check my answer', z.object({ answer: line(6000, 1) }), (c) => academic.checkTask(c.me, c.p.id, c.body.answer));
 route('POST /academic/tasks/:id/solution', 'user', 'Worked solution, after trying', null, (c) => academic.solveTask(c.me, c.p.id));
 
+// Presentations: a timed script from a report or a study material, then a mock jury (Learn pool).
+route('POST /academic/talks', 'user', 'Slides and script for N minutes', z.object({ report_id: id.optional(), material_id: id.optional(), minutes: z.number().int().min(3).max(45), stage: z.enum(academic.STAGES).optional() }), (c) => academic.createTalk(c.me, { reportId: c.body.report_id, materialId: c.body.material_id, minutes: c.body.minutes, stage: c.body.stage }));
+route('GET /academic/talks/:id', 'user', 'A presentation with its jury rehearsal', null, (c) => academic.getSession(c.me, 'talk', c.p.id));
+route('POST /academic/talks/:id/question', 'user', 'Next demanding question from the mock jury', null, (c) => academic.juryQuestion(c.me, c.p.id));
+route('POST /academic/talks/:id/answer', 'user', 'Answer and get an evaluation', z.object({ answer: line(4000, 1) }), (c) => academic.juryAnswer(c.me, c.p.id, c.body.answer));
+
+// Group assignments in communities and group chats (direct chats are end-to-end encrypted and excluded).
+const space = (c: { query: URLSearchParams }) => z.union([z.object({ community: line(40, 1) }), z.object({ conversation: id })]).parse(Object.fromEntries(c.query));
+const when = z.iso.datetime({ offset: true }).nullable().optional();
+route('GET /teamwork', 'user', 'Assignments of a community or group. community=slug | conversation=id', null, (c) => teamwork.listWorks(c.me, space(c)));
+route('POST /teamwork', 'user', 'Create an assignment and its sections', z.object({ community: line(40, 1).optional(), conversation: id.optional(), title: line(160, 2), instructions: line(3000).optional(), dueAt: when, headings: z.array(line(160, 1)).min(1).max(15) }),
+  (c) => teamwork.createWork(c.me, c.body.community ? { community: c.body.community } : { conversation: c.body.conversation }, c.body));
+route('GET /teamwork/:id', 'user', 'An assignment with its sections and members', null, (c) => teamwork.getWork(c.me, c.p.id));
+route('DELETE /teamwork/:id', 'user', 'Delete an assignment (coordinator)', null, (c) => teamwork.removeWork(c.me, c.p.id));
+route('POST /teamwork/:id/sections', 'user', 'Add a section (coordinator)', z.object({ heading: line(160, 1) }), (c) => teamwork.addSection(c.me, c.p.id, c.body.heading));
+route('PATCH /teamwork/:id/sections/:section', 'user', 'Assign, date, write or change the status of a section', z.object({ version: z.number().int().min(1), heading: line(160, 1).optional(), assignee: id.nullable().optional(), dueAt: when, status: z.enum(['pending', 'review', 'done']).optional(), content: z.string().max(20_000).optional(), refs: z.string().max(6000).optional() }), (c) => teamwork.saveSection(c.me, c.p.id, z.uuid().parse(c.p.section), c.body));
+route('DELETE /teamwork/:id/sections/:section', 'user', 'Remove a section (coordinator)', null, (c) => teamwork.removeSection(c.me, c.p.id, z.uuid().parse(c.p.section)));
+route('GET /teamwork/:id/draft', 'user', 'Assemble the parts into one document with each reference once', null, (c) => teamwork.draft(c.me, c.p.id));
+route('POST /teamwork/:id/unify', 'user', 'Unify the tone with the assistant (coordinator)', null, (c) => teamwork.unifyTone(c.me, c.p.id));
+
 // Nexusfera Plus — paid subscription (Stripe). The webhook is a separate Next.js route
 // (apps/web/app/api/billing/webhook/route.ts) so it can read the raw body and skip the Origin check.
 route('GET /billing/status', 'user', 'Whether the user has Plus and whether buying is available', null, async (c) => billing.status(c.me));
@@ -373,6 +394,7 @@ const AI_PATHS = new Set([
   'POST /study/notes/:id/flashcards', 'POST /study/notes/:id/summary',
   'POST /academic/reports', 'POST /academic/reports/:id/write', 'POST /academic/exams', 'POST /academic/exams/:id', 'POST /academic/labs',
   'POST /academic/tasks/:id/hint', 'POST /academic/tasks/:id/check', 'POST /academic/tasks/:id/solution',
+  'POST /academic/talks', 'POST /academic/talks/:id/question', 'POST /academic/talks/:id/answer', 'POST /teamwork/:id/unify',
   'POST /study/cite/detect', 'POST /study/proofread', 'POST /study/humanize', 'POST /study/translate',
 ]);
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data ?? { ok: true }), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });

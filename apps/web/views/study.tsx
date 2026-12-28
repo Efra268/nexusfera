@@ -1,7 +1,7 @@
 'use client';
 import { AlertTriangle, BellRing, BookText, CalendarClock, CalendarDays, Check, Copy, Download, FileDown, Flame, GraduationCap, ListTodo, MapPin, Pause, Pencil, Play, Plus, RotateCcw, Search, Sparkles, Timer, Trash2, Video } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, memo, useMemo } from 'react';
 import { Dialog, Empty, Load } from '@/components/ui';
 import { api, useApi, useApp } from '@/lib/client';
 import { removeOffline, saveOffline, sendOrQueue, useSaved } from '@/lib/offline';
@@ -155,6 +155,27 @@ const jsToWeekday = (iso: string) => (new Date(iso).getDay() + 6) % 7; // 0=Mon 
 const blankClass = () => ({ subject: 'general', title: '', days: [false, false, false, false, false, false, false], start: '08:00', end: '09:00', location: '', modality: 'presential' as 'virtual' | 'presential', teacher: '', startDate: '', endDate: '' });
 const blankExam = (classId = '', subject = 'general', location = '') => ({ id: '', classId, title: '', subject, date: TODAY(), time: '09:00', location, note: '', remind: true, offsets: [10080, 4320, 1440] });
 
+type CardActions = { edit(c: Klass): void; duplicate(c: Klass): void; remove(id: string): void; mark(c: Klass): void };
+const CYCLE: Record<string, Key> = { expired: 'cycle_expired', upcoming: 'cycle_upcoming', active: 'cycle_active' };
+const ClassCard = memo(function ClassCard({ c, actions, t }: { c: Klass; actions: React.RefObject<CardActions>; t: ReturnType<typeof useApp>['t'] }) {
+  const st = cycleState(c);
+  return <div className="card" style={{ borderInlineStart: `4px solid ${topicColor(c.subject)}`, padding: '.45rem .55rem', opacity: st === 'expired' ? 0.6 : 1 }}>
+    <strong className="small" style={{ display: 'block' }}>{c.title || t(('t_' + c.subject) as Key)}</strong>
+    <span className="small mute" style={{ display: 'block' }}>{hhmm(c.start_min)}–{hhmm(c.end_min)}</span>
+    <span className="small mute" style={{ display: 'flex', alignItems: 'center', gap: '.25rem', flexWrap: 'wrap' }}>
+      {c.modality === 'virtual' ? <Video size={12} /> : <MapPin size={12} />}{c.location || t(c.modality === 'virtual' ? 'mod_virtual' : 'mod_presential')}
+    </span>
+    {c.teacher && <span className="small mute" style={{ display: 'block' }}>{c.teacher}</span>}
+    {st !== 'active' && <span className="chip small" style={{ fontSize: '.7rem' }}>{t(CYCLE[st])}</span>}
+    <div className="row" style={{ gap: '.15rem', marginTop: '.3rem' }}>
+      <button className="icon" aria-label={t('edit')} onClick={() => actions.current!.edit(c)}><Pencil size={14} /></button>
+      <button className="icon" aria-label={t('duplicate')} onClick={() => actions.current!.duplicate(c)}><Copy size={14} /></button>
+      <button className="icon" aria-label={t('exam_mark')} onClick={() => actions.current!.mark(c)}><GraduationCap size={14} /></button>
+      <button className="icon bad" aria-label={t('delete')} onClick={() => actions.current!.remove(c.id)}><Trash2 size={14} /></button>
+    </div>
+  </div>;
+});
+
 function Schedule() {
   const { t, locale, fail } = useApp();
   const q = useApi<{ classes: Klass[]; exams: Exam[]; examsSoon: { id: string; title: string; at: string }[]; upcoming: Task[] }>('/study/schedule');
@@ -198,7 +219,11 @@ function Schedule() {
   const editExam = (e: Exam) => { const d = new Date(e.at); setExam({ id: e.id, classId: e.class_id ?? '', title: e.title, subject: e.subject, date: ymd(e.at), time: hhmm(d.getHours() * 60 + d.getMinutes()), location: e.location, note: e.note, remind: e.remind, offsets: e.offsets }); };
   const delExam = async (id: string) => { try { await api('DELETE', `/study/exams/${id}`); await q.load(); } catch (e) { fail(e); } };
 
-  const CYCLE: Record<string, Key> = { expired: 'cycle_expired', upcoming: 'cycle_upcoming', active: 'cycle_active' };
+  // Cards get one stable object; the latest handlers are reached through it.
+  const handlers = useRef({ edit: openEdit, duplicate, remove: del, mark: (c: Klass) => setExam(blankExam(c.id, c.subject, c.location)) });
+  handlers.current = { edit: openEdit, duplicate, remove: del, mark: (c: Klass) => setExam(blankExam(c.id, c.subject, c.location)) };
+  const actions = handlers as React.RefObject<CardActions>;
+  const byDay = useMemo(() => Array.from({ length: 7 }, (_, wd) => (q.data?.classes ?? []).filter((c) => c.weekday === wd).sort((a, b) => a.start_min - b.start_min)), [q.data]);
   return <div className="pad stack" style={{ gap: '1rem' }}>
     {prefs.data && <label className="row" style={{ gap: '.5rem', alignItems: 'center' }}><BellRing size={16} /><span className="grow small">{t('study_reminders')}</span><input type="checkbox" checked={prefs.data.prefs.enabled && prefs.data.prefs.study} onChange={(e) => toggleReminders(e.target.checked)} /></label>}
     <p className="note small">{t('reminders_help')}</p>
@@ -222,24 +247,7 @@ function Schedule() {
         {d.classes.length ? <div className="sched-grid" style={{ display: 'grid', gridTemplateColumns: `repeat(${days.length}, minmax(140px, 1fr))`, gap: '.5rem', overflowX: 'auto' }}>
           {days.map((wd) => <section key={wd} className="stack" style={{ gap: '.35rem', minWidth: 0 }}>
             <h3 className="small mute" style={{ display: 'flex', alignItems: 'center', gap: '.3rem' }}>{t(DAYS[wd])}{examWeekdays.has(wd) && <GraduationCap size={13} aria-label={t('has_exam')} />}</h3>
-            {d.classes.filter((c) => c.weekday === wd).sort((a, b) => a.start_min - b.start_min).map((c) => {
-              const st = cycleState(c);
-              return <div key={c.id} className="card" style={{ borderInlineStart: `4px solid ${topicColor(c.subject)}`, padding: '.45rem .55rem', opacity: st === 'expired' ? 0.6 : 1 }}>
-                <strong className="small" style={{ display: 'block' }}>{c.title || t(('t_' + c.subject) as Key)}</strong>
-                <span className="small mute" style={{ display: 'block' }}>{hhmm(c.start_min)}–{hhmm(c.end_min)}</span>
-                <span className="small mute" style={{ display: 'flex', alignItems: 'center', gap: '.25rem', flexWrap: 'wrap' }}>
-                  {c.modality === 'virtual' ? <Video size={12} /> : <MapPin size={12} />}{c.location || t(c.modality === 'virtual' ? 'mod_virtual' : 'mod_presential')}
-                </span>
-                {c.teacher && <span className="small mute" style={{ display: 'block' }}>{c.teacher}</span>}
-                {st !== 'active' && <span className="chip small" style={{ fontSize: '.7rem' }}>{t(CYCLE[st])}</span>}
-                <div className="row" style={{ gap: '.15rem', marginTop: '.3rem' }}>
-                  <button className="icon" aria-label={t('edit')} onClick={() => openEdit(c)}><Pencil size={14} /></button>
-                  <button className="icon" aria-label={t('duplicate')} onClick={() => duplicate(c)}><Copy size={14} /></button>
-                  <button className="icon" aria-label={t('exam_mark')} onClick={() => setExam(blankExam(c.id, c.subject, c.location))}><GraduationCap size={14} /></button>
-                  <button className="icon bad" aria-label={t('delete')} onClick={() => del(c.id)}><Trash2 size={14} /></button>
-                </div>
-              </div>;
-            })}
+            {byDay[wd].map((c) => <ClassCard key={c.id} c={c} actions={actions} t={t} />)}
           </section>)}
         </div> : <Empty><CalendarDays size={32} />{t('no_classes')}</Empty>}
 

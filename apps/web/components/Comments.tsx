@@ -1,7 +1,7 @@
 'use client';
 import { BadgeCheck, Heart, ImagePlus, Languages, Sparkles, ThumbsUp, X } from 'lucide-react';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Verified } from '@nexusfera/modules/verification/verification';
 import { ago, api, uploadFile, useApp } from '@/lib/client';
 import { Picker, Sticker } from './Picker';
@@ -73,6 +73,15 @@ export function Comments({ postId, comments, reload, onAdd, maxHeight, question 
       {c.mine ? <button className="act" onClick={async () => { try { await api('DELETE', `/comments/${c.id}`); await reload(); } catch (e) { fail(e); } }}>{t('delete')}</button> : <button className="act" onClick={() => setReport(c.id)}>{t('report')}</button>}
     </div></div></>; };
 
+  // The thread is rebuilt only when something it shows changes, not on every keystroke in the composer.
+  const thread = useMemo(() => <>
+    {ai && <p className="small mute" style={{ margin: '.1rem 0 .5rem', display: 'flex', alignItems: 'center', gap: '.3rem' }}><Sparkles size={12} /> {t('nexus_hint')}</p>}
+    {comments.length
+      ? <ul className="thread" style={{ paddingBottom: '2rem', maxHeight, overflow: maxHeight ? 'auto' : undefined }}>{comments.filter((c) => !c.parent_id).map((c) => { const kids = comments.filter((x) => x.parent_id === c.id); return <li key={c.id} className={question?.solution_id === c.id ? 'solved' : undefined}>{one(c)}{kids.length > 0 && <ul style={{ gridColumn: 2 }}>{kids.map((k) => <li key={k.id}>{one(k)}</li>)}</ul>}</li>; })}</ul>
+      : <p className="mute" style={{ textAlign: 'center', padding: 'var(--s5)' }}>{t(question ? 'no_answers' : 'no_comments')}</p>}
+    {report && <ReportDialog kind="comment" id={report} onClose={() => setReport(null)} />}
+  </>, [comments, tr, edit, trId, busy, question, ai, locale, t, maxHeight, report]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return <>
     <form className="composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
       {to && <p className="small mute">{t('reply')}: @{to.handle} <button type="button" className="btn slim" onClick={() => setTo(null)}>{t('cancel')}</button></p>}
@@ -88,10 +97,6 @@ export function Comments({ postId, comments, reload, onAdd, maxHeight, question 
         <button className="btn main" disabled={(!text.trim() && !photo) || busy || uploading} aria-busy={busy || uploading}>{write}</button>
       </div>
     </form>
-    {ai && <p className="small mute" style={{ margin: '.1rem 0 .5rem', display: 'flex', alignItems: 'center', gap: '.3rem' }}><Sparkles size={12} /> {t('nexus_hint')}</p>}
-    {comments.length
-      ? <ul className="thread" style={{ paddingBottom: '2rem', maxHeight, overflow: maxHeight ? 'auto' : undefined }}>{comments.filter((c) => !c.parent_id).map((c) => { const kids = comments.filter((x) => x.parent_id === c.id); return <li key={c.id} className={question?.solution_id === c.id ? 'solved' : undefined}>{one(c)}{kids.length > 0 && <ul style={{ gridColumn: 2 }}>{kids.map((k) => <li key={k.id}>{one(k)}</li>)}</ul>}</li>; })}</ul>
-      : <p className="mute" style={{ textAlign: 'center', padding: 'var(--s5)' }}>{t(question ? 'no_answers' : 'no_comments')}</p>}
-    {report && <ReportDialog kind="comment" id={report} onClose={() => setReport(null)} />}
+    {thread}
   </>;
 }

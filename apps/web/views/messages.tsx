@@ -1,5 +1,6 @@
 'use client';
-import { ArrowLeft, ArrowUp, Hash, ImagePlus, LogOut, Pin, ShieldCheck, Sparkles, TriangleAlert, UsersRound, X } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { ArrowLeft, ClipboardList, ArrowUp, Hash, ImagePlus, LogOut, Pin, ShieldCheck, Sparkles, TriangleAlert, UsersRound, X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Seal } from '@/components/Seal';
@@ -10,6 +11,7 @@ import { AudioNote, RecordButton } from '@/components/Voice';
 import { ago, api, uploadFile, useApi, useApp, usePolling } from '@/lib/client';
 import { decrypt, encrypt, ensurePublished, safetyNumber } from '@/lib/e2e';
 import type { Key } from '@/lib/i18n';
+const Teamwork = dynamic(() => import('./teamwork').then((m) => m.Teamwork), { ssr: false, loading: () => <div className="pad mute small">…</div> });
 
 export function Messages() {
   const { t, locale, refresh } = useApp();
@@ -45,7 +47,7 @@ function Talk({ id, onChange }: { id: string; onChange(): void }) {
   usePolling(pull, 3000);
   const peerKey = c?.kind === 'direct' ? c.members[0]?.public_key : null;
   const active = !!c?.e2e && !!peerKey;
-  const [verify, setVerify] = useState<string | null>(null), [keyWarn, setKeyWarn] = useState(false);
+  const [verify, setVerify] = useState<string | null>(null), [keyWarn, setKeyWarn] = useState(false), [works, setWorks] = useState(false);
   // Watches the other person's key: if it ever changes, warn, because a swapped key could mean someone is listening.
   useEffect(() => { if (!active || !peerKey) return; const k = `nx-pk-${id}`, seen = localStorage.getItem(k); if (seen && seen !== peerKey) setKeyWarn(true); localStorage.setItem(k, peerKey); }, [active, peerKey, id]);
   // Publish this device's public key once, so the other adult can turn on encryption.
@@ -61,7 +63,8 @@ function Talk({ id, onChange }: { id: string; onChange(): void }) {
   const pins = new Set(c.pinned.map((m: any) => m.id));
   const pin = async (m: string, on: boolean) => { try { await api('PUT', `/messages/${m}/pin`, { on }); await pull(); } catch (e) { fail(e); } };
   const read = other?.read_at && mineLast && other.read_at >= mineLast.created_at;
-  return <div className="talk"><header><button className="icon only-small" aria-label={t('back')} onClick={() => router.push('/messages')}><ArrowLeft /></button><Face c={{ ...c, other }} size={38} /><div className="grow clip"><strong>{other?.name ?? c.title}<Seal v={other?.verified} /></strong><br /><span className="small mute">{other ? (other.online ? t('online') : `@${other.handle}`) : c.kind === 'group' ? [me.name, ...c.members.map((m: any) => m.name)].join(', ') : t('channel')}</span></div>{active && <button className="icon" aria-label={t('verify_e2e')} title={t('verify_e2e')} onClick={async () => setVerify(await safetyNumber(c.my_key, peerKey!))}><ShieldCheck size={19} /></button>}<button className="icon" aria-label={t('leave')} title={t('leave')} onClick={() => setLeave(true)}><LogOut size={19} /></button></header>
+  return <div className="talk"><header><button className="icon only-small" aria-label={t('back')} onClick={() => router.push('/messages')}><ArrowLeft /></button><Face c={{ ...c, other }} size={38} />{c.kind === 'group' && <button className="icon" aria-label={t('tw_title')} title={t('tw_title')} onClick={() => setWorks(true)}><ClipboardList size={20} /></button>}<div className="grow clip"><strong>{other?.name ?? c.title}<Seal v={other?.verified} /></strong><br /><span className="small mute">{other ? (other.online ? t('online') : `@${other.handle}`) : c.kind === 'group' ? [me.name, ...c.members.map((m: any) => m.name)].join(', ') : t('channel')}</span></div>{active && <button className="icon" aria-label={t('verify_e2e')} title={t('verify_e2e')} onClick={async () => setVerify(await safetyNumber(c.my_key, peerKey!))}><ShieldCheck size={19} /></button>}<button className="icon" aria-label={t('leave')} title={t('leave')} onClick={() => setLeave(true)}><LogOut size={19} /></button></header>
+    {works && <Dialog title={t('tw_title')} onClose={() => setWorks(false)}><Teamwork scope={{ conversation: id }} /></Dialog>}
     <div className="chatlog">{keyWarn && <div className="note" style={{ margin: 'var(--s3) var(--s4)', display: 'flex', gap: '.6rem', alignItems: 'flex-start' }}><TriangleAlert size={18} className="bad" style={{ flex: 'none', marginTop: '.15rem' }} /><div className="small grow">{t('key_changed')}</div><button className="btn slim" onClick={() => setKeyWarn(false)}>{t('key_dismiss')}</button></div>}{!!c.pinned.length && <ul className="pins" aria-label={t('pinned')}>{c.pinned.map((m: any) => <li key={m.id}><Pin size={15} aria-hidden /><button className="grow clip" onClick={() => document.getElementById(`m-${m.id}`)?.scrollIntoView({ block: 'center' })}><strong>{m.name}</strong> {m.encrypted ? (dec[m.id] && dec[m.id] !== '\u0000' ? dec[m.id] : '🔒') : m.body || t('attachment')}</button>{(c.kind !== 'channel' || c.can_write) && <button aria-label={`${t('unpin')}: ${m.body.slice(0, 40)}`} title={t('unpin')} onClick={() => pin(m.id, false)}><X size={15} /></button>}</li>)}</ul>}<div className="log" ref={log}><p className="small mute" style={{ textAlign: 'center', marginBottom: '1rem' }}>{active ? `${t('e2e_on')} ${t('e2e_device')}` : t('not_e2e')}</p>{c.messages.map((m: any) => <div key={m.id} id={`m-${m.id}`} className={`msg${m.mine ? ' me' : ''}`}><div>{m.media_id && (m.media_kind === 'audio' ? <AudioNote id={m.media_id} transcript={m.media_transcript} /> : <Attachment id={m.media_id} />)}{m.sticker && <Sticker refr={m.sticker} size={128} />}{m.encrypted ? (dec[m.id] === '\u0000' ? <span className="mute" style={{ fontStyle: 'italic' }}>{t('cant_read')}</span> : dec[m.id] !== undefined ? <RichText text={dec[m.id]} /> : <span className="mute">{t('loading')}…</span>) : (m.body && <RichText text={m.body} />)}</div><footer>{!m.mine && c.kind !== 'direct' && <span>{m.ai && <Sparkles size={11} aria-hidden style={{ verticalAlign: '-1px' }} />}{m.name}<Seal v={m.verified} /></span>}<time dateTime={m.created_at}>{new Date(m.created_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>{m.id === mineLast?.id && read && <span>{t('read')}</span>}{(c.kind !== 'channel' || c.can_write) && <button onClick={() => pin(m.id, !pins.has(m.id))}>{t(pins.has(m.id) ? 'unpin' : 'pin')}</button>}{!m.mine && <button onClick={() => setReport(m.id)}>{t('report')}</button>}</footer></div>)}</div></div>
     {c.can_write ? <form className="ask" style={{ display: 'flex', alignItems: 'flex-end' }} onSubmit={(e) => { e.preventDefault(); send(); }}>
       {active && <button type="button" className="icon" aria-label={t('ask_nexus')} title={t('consult_e2e')} onClick={() => setConsult(true)}><Sparkles size={21} /></button>}

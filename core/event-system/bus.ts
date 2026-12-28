@@ -1,7 +1,7 @@
 /** In-process events between modules. Handlers run after the caller's work and can never break it. */
 type Events = {
   'post.created': { postId: string; text: string };
-  'content.flagged': { kind: 'post' | 'comment' | 'message'; id: string; userId: string; text: string; flags: string[]; priority: number };
+  'content.flagged': { kind: 'post' | 'comment' | 'message' | 'user'; id: string; userId: string; text: string; flags: string[]; priority: number };
   'community.saved': { id: string; text: string };
   'material.saved': { id: string; text: string };
 };

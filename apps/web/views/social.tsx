@@ -1,4 +1,5 @@
 'use client';
+import dynamic from 'next/dynamic';
 import { Bookmark, Briefcase, CircleQuestionMark, GraduationCap, Heart, Lock, MessageCircle, Plus, Search as SearchIcon, Share2, UserPlus, VolumeX } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -17,6 +18,7 @@ import { Avatar, Dialog, Empty, Load, Mark, PlusBadge, Req, RichText, TopicOrb }
 import { ago, api, coverUrl, useApi, useApp, usePolling, xmasLive } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
+const Teamwork = dynamic(() => import('./teamwork').then((m) => m.Teamwork), { ssr: false, loading: () => <div className="pad mute small">…</div> });
 
 export function Profile({ handle }: { handle: string }) {
   const { t, locale, fail } = useApp();
@@ -109,7 +111,7 @@ export function Notifications() {
 }
 export function Communities() {
   const { t } = useApp();
-  const q = useApi<any[]>('/communities');
+  const q = useApi<any[]>('/communities', { cache: true });
   const [make, setMake] = useState(false);
   return <><div className="top"><h1>{t('communities')}</h1><button className="btn main" onClick={() => setMake(true)}>{t('new_community')}</button></div><div className="rule" />
     <Load q={q}>{(d) => d.length ? <ul className="items">{d.map((c) => <li key={c.id}><Link href={`/c/${c.slug}`}><span style={{ transform: 'scale(1.9)', margin: '0 .6rem', display: 'grid' }}><TopicOrb topic={c.topic} /></span><span className="grow"><strong>{c.name}</strong> {c.is_private && <Lock size={14} aria-label={t('private')} style={{ display: 'inline' }} />}<br /><span className="small mute">{c.description}</span><br /><span className="small mute">{c.members} {t('members')}{c.my_role && c.my_role !== 'pending' ? `, ${t(c.my_role as Key).toLowerCase()}` : ''}</span></span></Link></li>)}</ul> : <Empty>{t('empty_communities')}</Empty>}</Load>
@@ -129,13 +131,13 @@ function NewCommunity({ onClose }: { onClose(): void }) {
 export function Community({ slug }: { slug: string }) {
   const { t, fail } = useApp();
   const q = useApi<{ community: any; posts: Post[] }>(`/communities/${slug}`);
-  const [tab, setTab] = useState<'posts' | 'questions' | 'members'>('posts');
+  const [tab, setTab] = useState<'posts' | 'questions' | 'teamwork' | 'members'>('posts');
   const act = async (f: () => Promise<unknown>) => { try { await f(); await q.load(); } catch (e) { fail(e); } };
   return <Load q={q}>{({ community: c, posts }) => { const inside = c.my_role && c.my_role !== 'pending'; return <>
     <div className="pad stack"><div className="row"><h1 className="grow">{c.name}</h1>{c.my_role === 'pending' ? <span className="mute">{t('requested')}</span> : inside ? c.my_role !== 'owner' && <button className="btn" onClick={() => act(() => api('POST', `/communities/${slug}/leave`))}>{t('leave')}</button> : <button className="btn main" onClick={() => act(() => api('POST', `/communities/${slug}/join`))}>{t(c.is_private ? 'request_join' : 'join')}</button>}</div>
       {c.description && <p>{c.description}</p>}<p className="small mute row wrap" style={{ gap: '.4rem 1rem' }}><span className="row" style={{ gap: '.4rem' }}><TopicOrb topic={c.topic} />{t(`t_${c.topic}` as Key)}</span><span>{c.members} {t('members')}</span>{c.is_private && <span>{t('private')}</span>}</p></div>
-    {!c.can_read ? <Empty><Lock size={32} />{t('private_wall')}</Empty> : <><div className="tabs" role="tablist">{(['posts', 'questions', 'members'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{x !== 'members' ? t(x) : t('members').replace(/^./, (s) => s.toUpperCase())}</button>)}</div>
-      {tab === 'members' ? <Members slug={slug} role={c.my_role} /> : tab === 'questions' ? <Questions slug={slug} topic={c.topic} canAsk={inside} /> : <>{inside && <div style={{ paddingTop: '1rem' }}><Composer communitySlug={slug} onPost={(p) => q.set((d) => d && { ...d, posts: [p, ...d.posts] })} /></div>}{posts.length ? <PostList posts={posts} set={(f) => q.set((d) => d && { ...d, posts: f(d.posts) })} /> : <Empty>{t('empty_community')}</Empty>}</>}</>}
+    {!c.can_read ? <Empty><Lock size={32} />{t('private_wall')}</Empty> : <><div className="tabs" role="tablist">{(inside ? ['posts', 'questions', 'teamwork', 'members'] as const : ['posts', 'questions', 'members'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{x === 'teamwork' ? t('tw_title') : x !== 'members' ? t(x) : t('members').replace(/^./, (s) => s.toUpperCase())}</button>)}</div>
+      {tab === 'teamwork' ? <Teamwork scope={{ community: slug }} /> : tab === 'members' ? <Members slug={slug} role={c.my_role} /> : tab === 'questions' ? <Questions slug={slug} topic={c.topic} canAsk={inside} /> : <>{inside && <div style={{ paddingTop: '1rem' }}><Composer communitySlug={slug} onPost={(p) => q.set((d) => d && { ...d, posts: [p, ...d.posts] })} /></div>}{posts.length ? <PostList posts={posts} set={(f) => q.set((d) => d && { ...d, posts: f(d.posts) })} /> : <Empty>{t('empty_community')}</Empty>}</>}</>}
   </>; }}</Load>;
 }
 const Q_FILTERS: ['' | 'open' | 'solved', Key][] = [['', 'all'], ['open', 'unsolved'], ['solved', 'solved']];
@@ -169,8 +171,17 @@ export function Videos() {
   useEffect(() => {
     if (!root.current) return;
     const o = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target as HTMLVideoElement; if (e.isIntersecting) { v.preload = 'auto'; v.play().catch(() => {}); } else v.pause(); }), { threshold: .6 });
-    root.current.querySelectorAll('video').forEach((v) => o.observe(v));
-    return () => o.disconnect();
+    // More than two screens away, a video lets go of its buffered data; coming back, it takes its address again.
+    const near = new IntersectionObserver((es) => es.forEach((e) => {
+      const v = e.target as HTMLVideoElement, src = v.dataset.src!;
+      if (e.isIntersecting) { if (!v.getAttribute('src')) v.src = src; }
+      else if (v.getAttribute('src')) { v.pause(); v.removeAttribute('src'); v.load(); }
+    }), { root: root.current, rootMargin: '200% 0%' });
+    const videos = [...root.current.querySelectorAll('video')];
+    videos.forEach((v) => { o.observe(v); near.observe(v); });
+    const hidden = () => { if (document.hidden) videos.forEach((v) => v.pause()); };
+    document.addEventListener('visibilitychange', hidden);
+    return () => { o.disconnect(); near.disconnect(); document.removeEventListener('visibilitychange', hidden); videos.forEach((v) => v.pause()); };
   }, [q.data?.posts.length]);
   const set = (p: Post) => q.set((d) => d && { ...d, posts: d.posts.map((x) => (x.id === p.id ? p : x)) });
   const loadMore = async () => {
@@ -201,7 +212,7 @@ function VideoItem({ p, onChange, onComments }: { p: Post; onChange(p: Post): vo
   const Rail = ({ icon, label, count, on, onClick }: { icon: any; label: string; count?: number; on?: boolean; onClick(): void }) =>
     <button className={`vbtn${on ? ' on' : ''}`} aria-pressed={on} aria-label={label} title={label} onClick={onClick}>{icon}{count ? <b>{count}</b> : null}</button>;
   return <li><div className="stage">
-    <video ref={vid} src={`/api/media/${p.media.find((m) => m.kind === 'video')!.id}`} loop playsInline muted={muted} preload="none" onClick={() => { if (vid.current) vid.current.paused ? vid.current.play() : vid.current.pause(); }} />
+    <video ref={vid} src={`/api/media/${p.media.find((m) => m.kind === 'video')!.id}`} data-src={`/api/media/${p.media.find((m) => m.kind === 'video')!.id}`} loop playsInline muted={muted} preload="none" onClick={() => { if (vid.current) vid.current.paused ? vid.current.play() : vid.current.pause(); }} />
     {muted && <button className="vmute" onClick={() => { setMuted(false); if (vid.current) { vid.current.muted = false; vid.current.play().catch(() => {}); } }}><VolumeX size={18} />{t('tap_unmute')}</button>}
     <div className="vrail">
       <Link href={`/u/${p.author.handle}`} className="vava"><Avatar p={p.author} size={48} link={false} />{!p.mine && !p.author.followed && <span className="vplus" aria-hidden><UserPlus size={13} /></span>}</Link>

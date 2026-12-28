@@ -1,18 +1,18 @@
 'use client';
+import dynamic from 'next/dynamic';
 import { ArrowLeft, Check, FileDown, Lightbulb, Plus, Printer, Trash2 } from 'lucide-react';
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { Markdown } from '@/components/Markdown';
 import { Load } from '@/components/ui';
 import { ApiError, api, useApi, useApp } from '@/lib/client';
 import { download } from '@/lib/export';
 import { dirOf, errorText, type Key, type Locale } from '@/lib/i18n';
 import { apa, compileReport, type ReportSource } from '@/lib/report';
+// Presentations load only when their tab is opened.
+const Talks = dynamic(() => import('./talks').then((m) => m.Talks), { ssr: false, loading: () => <div className="pad mute small">…</div> });
 
-type Tab = 'reports' | 'exam' | 'lab' | 'task';
-const TABS: [Tab, Key][] = [['reports', 'ac_reports'], ['exam', 'ac_exam'], ['lab', 'ac_lab'], ['task', 'ac_tutor']];
+type Tab = 'reports' | 'exam' | 'lab' | 'task' | 'talk';
+const TABS: [Tab, Key][] = [['reports', 'ac_reports'], ['exam', 'ac_exam'], ['lab', 'ac_lab'], ['task', 'ac_tutor'], ['talk', 'tk_tab']];
 
 type Stage = 'school' | 'highschool' | 'university';
 const STAGES: [Stage, Key][] = [['school', 'ac_school'], ['highschool', 'ac_highschool'], ['university', 'ac_university']];
@@ -48,7 +48,7 @@ export function AcademicHelp() {
     <div className="tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => go(k)}>{t(l)}</button>)}</div>
     {open && <div className="pad" style={{ paddingBlock: '.6rem 0' }}><button className="btn slim" onClick={() => setOpen(null)}><ArrowLeft size={14} /> {t('back')}</button></div>}
     <StageContext.Provider value={stage}>
-    {tab === 'reports' ? (open ? <Report id={open} /> : <Reports open={setOpen} />)
+    {tab === 'talk' ? <Talks stage={stage} /> : tab === 'reports' ? (open ? <Report id={open} /> : <Reports open={setOpen} />)
       : tab === 'exam' ? (open ? <Exam id={open} /> : <Sessions kind="exam" open={setOpen}><NewExam open={setOpen} /></Sessions>)
       : tab === 'lab' ? (open ? <Lab id={open} /> : <Sessions kind="lab" open={setOpen}><NewLab open={setOpen} /></Sessions>)
       : (open ? <Task id={open} /> : <Sessions kind="task" open={setOpen}><NewTask open={setOpen} /></Sessions>)}
@@ -111,8 +111,12 @@ function ReportBody({ d, set }: { d: ReportData; set(d: ReportData): void }) {
   const lang = d.report.locale, id = d.report.id;
   const doc = compileReport(d.report.title, d.sections, d.sources, lang, { references: t('ac_references'), toConfirm: t('ac_to_confirm') });
   const written = d.sections.some((s) => s.content);
-  const html = () => `<!doctype html><html lang="${lang}" dir="${dirOf(lang)}"><head><meta charset="utf-8"><title>${d.report.title.replace(/[<&]/g, ' ')}</title><style>body{font:12pt/1.8 'Times New Roman',serif;max-width:46rem;margin:2rem auto;padding:0 1rem}h1,h2{line-height:1.3}table{border-collapse:collapse}td,th{border:1px solid #999;padding:.2rem .5rem}</style></head><body>${renderToStaticMarkup(<ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={['img']}>{doc}</ReactMarkdown>)}</body></html>`;
-  const print = () => { const w = window.open('', '_blank'); if (!w) return; w.document.write(html()); w.document.close(); w.focus(); w.print(); };
+  const html = async () => {
+    const [{ renderToStaticMarkup }, { default: ReactMarkdown }, { default: remarkGfm }] = await Promise.all([import('react-dom/server'), import('react-markdown'), import('remark-gfm')]);
+    return `<!doctype html><html lang="${lang}" dir="${dirOf(lang)}"><head><meta charset="utf-8"><title>${d.report.title.replace(/[<&]/g, ' ')}</title><style>body{font:12pt/1.8 'Times New Roman',serif;max-width:46rem;margin:2rem auto;padding:0 1rem}h1,h2{line-height:1.3}table{border-collapse:collapse}td,th{border:1px solid #999;padding:.2rem .5rem}</style></head><body>${renderToStaticMarkup(<ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={['img']}>{doc}</ReactMarkdown>)}</body></html>`;
+  };
+  // The window opens right away (still inside the click), then receives the page.
+  const print = async () => { const w = window.open('', '_blank'); if (!w) return; w.document.write(await html()); w.document.close(); w.focus(); w.print(); };
 
   return <div className="pad stack">
     <h2>{d.report.title}</h2>
@@ -142,7 +146,7 @@ function ReportBody({ d, set }: { d: ReportData; set(d: ReportData): void }) {
     {written && <section className="stack"><h3>{t('ac_document')}</h3>
       <div className="row wrap">
         <button className="btn slim" onClick={() => download('nexusfera-report.md', doc, 'text/markdown;charset=utf-8')}><FileDown size={14} /> Markdown</button>
-        <button className="btn slim" onClick={() => download('nexusfera-report.doc', html(), 'application/msword')}><FileDown size={14} /> Word</button>
+        <button className="btn slim" onClick={async () => download('nexusfera-report.doc', await html(), 'application/msword')}><FileDown size={14} /> Word</button>
         <button className="btn slim" onClick={print}><Printer size={14} /> {t('ac_print')}</button>
       </div>
       <div className="inner" dir={dirOf(lang)} lang={lang}><Markdown text={doc} /></div></section>}

@@ -211,6 +211,19 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | POST | `/academic/tasks/:id/hint` | user | Next hint, never the answer |  |
 | POST | `/academic/tasks/:id/check` | user | Check my answer | `answer`: string |
 | POST | `/academic/tasks/:id/solution` | user | Worked solution, after trying |  |
+| POST | `/academic/talks` | user | Slides and script for N minutes | `report_id`?: uuid<br>`material_id`?: uuid<br>`minutes`: integer<br>`stage`?: "school" \| "highschool" \| "university" |
+| GET | `/academic/talks/:id` | user | A presentation with its jury rehearsal |  |
+| POST | `/academic/talks/:id/question` | user | Next demanding question from the mock jury |  |
+| POST | `/academic/talks/:id/answer` | user | Answer and get an evaluation | `answer`: string |
+| GET | `/teamwork` | user | Assignments of a community or group. community=slug \| conversation=id |  |
+| POST | `/teamwork` | user | Create an assignment and its sections | `community`?: string<br>`conversation`?: uuid<br>`title`: string<br>`instructions`?: string<br>`dueAt`?: date-time \| null<br>`headings`: (string)[] |
+| GET | `/teamwork/:id` | user | An assignment with its sections and members |  |
+| DELETE | `/teamwork/:id` | user | Delete an assignment (coordinator) |  |
+| POST | `/teamwork/:id/sections` | user | Add a section (coordinator) | `heading`: string |
+| PATCH | `/teamwork/:id/sections/:section` | user | Assign, date, write or change the status of a section | `version`: integer<br>`heading`?: string<br>`assignee`?: uuid \| null<br>`dueAt`?: date-time \| null<br>`status`?: "pending" \| "review" \| "done"<br>`content`?: string<br>`refs`?: string |
+| DELETE | `/teamwork/:id/sections/:section` | user | Remove a section (coordinator) |  |
+| GET | `/teamwork/:id/draft` | user | Assemble the parts into one document with each reference once |  |
+| POST | `/teamwork/:id/unify` | user | Unify the tone with the assistant (coordinator) |  |
 | GET | `/billing/status` | user | Whether the user has Plus and whether buying is available |  |
 | POST | `/billing/checkout` | user | Start a Stripe Checkout for the Plus subscription; returns { url } |  |
 | POST | `/billing/portal` | user | Open the Stripe billing portal to manage the subscription; returns { url } |  |

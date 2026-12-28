@@ -167,7 +167,7 @@ export async function deleteAccount(me: Me, password: string) {
   await audit('account.deleted');
 }
 export async function exportData(me: Me) {
-  const [posts, comments, messages, follows, reactions, bookmarks, ai, quizzes, preferences, consents, verification, reports, study] = await Promise.all([
+  const [posts, comments, messages, follows, reactions, bookmarks, ai, quizzes, preferences, consents, verification, reports, study, teamwork] = await Promise.all([
     'SELECT id,body,topic,created_at FROM posts WHERE author_id=$1', 'SELECT post_id,body,created_at FROM comments WHERE author_id=$1',
     'SELECT conversation_id,body,created_at FROM messages WHERE sender_id=$1', 'SELECT followee_id,created_at FROM follows WHERE follower_id=$1',
     'SELECT post_id,kind,created_at FROM reactions WHERE user_id=$1', 'SELECT post_id,created_at FROM bookmarks WHERE user_id=$1',
@@ -176,6 +176,7 @@ export async function exportData(me: Me) {
     'SELECT kind,topic,title,proof,status,note,created_at FROM verification_requests WHERE user_id=$1',
     'SELECT r.title,r.topic,r.instructions,r.created_at,s.position,s.heading,s.content FROM academic_reports r JOIN academic_sections s ON s.report_id=r.id WHERE r.user_id=$1 ORDER BY r.created_at,s.position',
     'SELECT kind,title,data,result,created_at FROM academic_sessions WHERE user_id=$1',
+    'SELECT w.title,s.heading,s.status,s.content,s.refs,s.updated_at FROM group_work_sections s JOIN group_works w ON w.id=s.work_id WHERE s.assignee=$1',
   ].map((s) => q(s, [me.id])));
-  return { exported_at: new Date().toISOString(), profile: me, posts, comments, messages, follows, reactions, bookmarks, ai, quizzes, preferences, consents, verification, academic_reports: reports, academic_sessions: study };
+  return { exported_at: new Date().toISOString(), profile: me, posts, comments, messages, follows, reactions, bookmarks, ai, quizzes, preferences, consents, verification, academic_reports: reports, academic_sessions: study, group_work: teamwork };
 }

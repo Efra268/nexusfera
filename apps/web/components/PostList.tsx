@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { memo, useCallback, useEffect, useRef } from 'react';
 import type { Post } from '@nexusfera/modules/social-network/posts';
 import { api } from '@/lib/client';
 import { PostView } from './Post';
@@ -22,8 +22,15 @@ function useSignals(root: React.RefObject<HTMLDivElement | null>, count: number)
   }, []);
   useEffect(() => { root.current?.querySelectorAll('[data-post]').forEach((el) => obs.current?.observe(el)); }, [count, root]);
 }
+/** One post with callbacks that never change identity, so React can skip the ones that did not change. */
+const Item = memo(function Item({ post, set }: { post: Post; set: React.RefObject<(f: (x: Post[]) => Post[]) => void> }) {
+  const change = useCallback((n: Post) => set.current!((x) => x.map((y) => (y.id === post.id ? n : y))), [post.id, set]);
+  const remove = useCallback(() => set.current!((x) => x.filter((y) => y.id !== post.id)), [post.id, set]);
+  return <PostView post={post} onChange={change} onRemove={remove} />;
+});
 export function PostList({ posts, set }: { posts: Post[]; set(f: (x: Post[]) => Post[]): void }) {
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null), latest = useRef(set);
+  latest.current = set;
   useSignals(root, posts.length);
-  return <div ref={root}>{posts.map((p) => <PostView key={p.id} post={p} onChange={(n) => set((x) => x.map((y) => (y.id === p.id ? n : y)))} onRemove={() => set((x) => x.filter((y) => y.id !== p.id))} />)}</div>;
+  return <div ref={root}>{posts.map((p) => <Item key={p.id} post={p} set={latest} />)}</div>;
 }

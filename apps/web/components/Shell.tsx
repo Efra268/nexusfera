@@ -18,6 +18,8 @@ import { Seal } from './Seal';
 import { Avatar, Dialog, Mark } from './ui';
 
 const NexusIcon = () => <Mark size={22} />;
+// Prefetching all seventeen menu entries spends data on screens rarely opened.
+const OFTEN = new Set(['/home', '/nexus', '/videos', '/messages', '/study']);
 export function Shell({ children }: { children: ReactNode }) {
   const { me, t, badges, latest } = useApp();
   const path = usePathname(), nexus = useNexus();
@@ -30,7 +32,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const items: [string, Key, any, number?][] = [['/home', 'home', House], ['/nexus', 'nexus', NexusIcon], ['/learn', 'learn', BookOpen], ['/study', 'study', ListTodo], ['/academic', 'ac_nav', GraduationCap], ['/tools', 'tools', Wrench], ['/offline', 'offline_nav', WifiOff], ['/videos', 'videos', Clapperboard], ['/messages', 'messages', Mail, badges.messages], ['/communities', 'communities', UsersRound], ['/news', 'news', Newspaper], ['/search', 'search', Search], ['/notifications', 'notifications', Bell, badges.notifications], ['/saved', 'saved', Bookmark], ['/novedades', 'whats_new', Sparkles, freshNews ? 1 : 0], [`/u/${me.handle}`, 'profile', UserRound], ['/premium', 'premium', Crown], ['/settings', 'settings', Settings]];
   if (me.role !== 'user') items.push(['/moderation', 'moderation', Shield]);
   if (me.role === 'admin') items.push(['/admin', 'admin', SlidersHorizontal]);
-  const nav = items.map(([h, k, I, n]) => <Link key={h} href={h} aria-current={at(h)} onClick={() => setMore(false)}><I size={21} aria-hidden />{t(k)}{!!n && <span className="badge">{n}</span>}</Link>);
+  const nav = items.map(([h, k, I, n]) => <Link key={h} href={h} prefetch={OFTEN.has(h) ? undefined : false} aria-current={at(h)} onClick={() => setMore(false)}><I size={21} aria-hidden />{t(k)}{!!n && <span className="badge">{n}</span>}</Link>);
   const out = <button className="btn slim" onClick={async () => { await api('POST', '/auth/logout').catch(() => {}); location.href = '/'; }}><LogOut size={16} />{t('sign_out')}</button>;
   const tab = (h: string, k: Key, I: any, n?: number) => <Link href={h} aria-current={at(h)}><I size={22} aria-hidden />{t(k)}{!!n && <span className="badge">{n}</span>}</Link>;
   return <>

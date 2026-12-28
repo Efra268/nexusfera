@@ -5,6 +5,7 @@ import type { Me } from '@nexusfera/modules/auth/auth';
 import { dirOf, errorText, translator, type Locale, type Tr } from './i18n';
 import { setOfflineAccount } from './offline';
 import { playTone } from './sound';
+import { checkUpload, fitInside, kindOf } from './limits';
 
 export class ApiError extends Error { constructor(public code: string, public fields: string[] = []) { super(code); } }
 export async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
@@ -62,7 +63,7 @@ export function AppProvider({ initial, latest, children }: { latest: Latest; ini
   if (typeof window !== 'undefined') setOfflineAccount(initial.me.id);
   const [note, setNote] = useState<{ text: string; id: number } | null>(null);
   const t = useMemo(() => translator(state.me.locale), [state.me.locale]);
-  const refresh = useCallback(async () => { try { const next = await api('GET', '/me'); if (next.me.id !== initial.me.id) return location.reload(); setState(next); } catch { /* the next tick tries again */ } }, [initial.me.id]); // another tab may have switched accounts
+  const refresh = useCallback(async () => { try { const next = await api('GET', '/me'); if (next.me.id !== initial.me.id) return location.reload(); setState((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next)); } catch { /* the next tick tries again */ } }, [initial.me.id]); // another tab may have switched accounts
   useEffect(() => { document.documentElement.lang = state.me.locale; document.documentElement.dir = dirOf(state.me.locale); }, [state.me.locale]);
   useEffect(() => { displayTz = state.me.timezone || undefined; }, [state.me.timezone]);
   usePolling(refresh, 20_000);
@@ -99,8 +100,18 @@ export function usePolling(task: () => unknown, ms: number) {
   }, [task, ms]);
 }
 /** Loads one endpoint; `set` lets a screen update what it shows without asking again. */
-export function useApi<T = any>(path: string | null) {
-  const [data, set] = useState<T | null>(null);
+const remembered = new Map<string, unknown>();
+/**
+ * `cache`: for lists only (never for anything copied into a form). Leaving and coming back paints the last
+ * answer immediately while the new one loads. Kept in memory, so it dies with the tab or an account switch.
+ */
+export function useApi<T = any>(path: string | null, o: { cache?: boolean } = {}) {
+  const [data, setData] = useState<T | null>(() => (o.cache && path ? (remembered.get(path) as T) ?? null : null));
+  const set = useCallback((next: T | null | ((d: T | null) => T | null)) => setData((old) => {
+    const value = typeof next === 'function' ? (next as (d: T | null) => T | null)(old) : next;
+    if (o.cache && path && value !== null) { if (remembered.size > 40) remembered.clear(); remembered.set(path, value); }
+    return value;
+  }), [path, o.cache]);
   const [error, setError] = useState<string | null>(null);
   const turn = useRef(0);
   const load = useCallback(async () => {
@@ -110,7 +121,7 @@ export function useApi<T = any>(path: string | null) {
     try { const d = await api<T>('GET', path); if (mine === turn.current) set(d); }
     catch (e) { if (mine === turn.current) setError(e instanceof ApiError ? e.code : 'server'); }
   }, [path]);
-  useEffect(() => { set(null); load(); }, [load]);
+  useEffect(() => { setData(o.cache && path ? (remembered.get(path) as T) ?? null : null); load(); }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
   return { data, set, error, load };
 }
 /** A profile cover is either a built-in design (preset:<name>) or an uploaded image. */
@@ -131,14 +142,19 @@ export function ago(iso: string, l: Locale) {
 /** Shrinks photos in the browser: faster uploads, and location data never leaves the phone. */
 export async function uploadFile(file: File): Promise<{ id: string; kind: 'image' | 'video' }> {
   let blob: Blob = file;
-  if (/^image\/(jpeg|png|webp)$/.test(file.type)) {
+  const kind = kindOf(file.type), early = checkUpload(kind, file.size);
+  if (early) throw new ApiError(early);
+  if (kind === 'photo') {
     const img = await createImageBitmap(file).catch(() => null);
     if (!img) throw new ApiError('bad_file_type');
-    const k = Math.min(1, 1920 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const c = document.createElement('canvas'), size = fitInside(img.width, img.height);
+    c.width = size.width; c.height = size.height;
     c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+    img.close(); // the decoded bitmap holds tens of megabytes on a phone
     blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new ApiError('bad_file_type'))), 'image/webp', 0.86));
+    c.width = c.height = 0; // lets the canvas memory go at once
+    const late = checkUpload('image', blob.size);
+    if (late) throw new ApiError(late);
   }
   // Hosting services limit the size of each request, so large files travel in parts.
   const PART = 4 * 1024 * 1024;

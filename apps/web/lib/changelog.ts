@@ -7,6 +7,15 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-28T17:46:00Z',
+    title: ['Trabajos en grupo, exposiciones y una app más ligera', 'Group assignments, presentations and a lighter app', 'Travaux de groupe, exposés et une app plus légère'],
+    items: [
+      ['En tus comunidades y chats de grupo puedes repartir un trabajo por secciones, con responsable, fecha y estado, y unirlo en un borrador con cada referencia una sola vez.', 'In your communities and group chats you can split an assignment into sections, with a person, date and status, and assemble a draft that lists each reference once.', 'Dans tes communautés et discussions de groupe, répartis un travail en sections avec responsable, date et état, puis assemble un brouillon où chaque référence n’apparaît qu’une fois.'],
+      ['En Académico, “Exposición” crea diapositivas y guion según tus minutos, y un jurado simulado te hace preguntas difíciles y evalúa tus respuestas.', 'In Academic, “Presentation” builds slides and a script for your time slot, and a mock jury asks hard questions and rates your answers.', 'Dans Académique, « Exposé » prépare diapos et texte selon ta durée, et un jury simulé pose des questions difficiles et évalue tes réponses.'],
+      ['Las páginas cargan bastante menos al abrirse, y el feed, los comentarios, el horario y los videos van más fluidos en el teléfono.', 'Pages load much less when they open, and the feed, comments, timetable and videos run smoother on phones.', 'Les pages chargent beaucoup moins à l’ouverture ; le fil, les commentaires, l’emploi du temps et les vidéos sont plus fluides.'],
+    ],
+  },
+  {
     at: '2026-12-28T17:01:00Z',
     title: ['Las historias ya se ven', 'Stories show up again', 'Les stories s’affichent'],
     items: [['Arreglamos que las historias de otras personas salieran en negro, y que las portadas de perfil no se vieran.', 'Fixed: other people’s stories showed as a black screen, and profile covers did not appear.', 'Corrigé : les stories des autres apparaissaient en noir et les couvertures de profil ne s’affichaient pas.']],
