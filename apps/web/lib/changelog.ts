@@ -7,6 +7,11 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-28T17:01:00Z',
+    title: ['Las historias ya se ven', 'Stories show up again', 'Les stories s’affichent'],
+    items: [['Arreglamos que las historias de otras personas salieran en negro, y que las portadas de perfil no se vieran.', 'Fixed: other people’s stories showed as a black screen, and profile covers did not appear.', 'Corrigé : les stories des autres apparaissaient en noir et les couvertures de profil ne s’affichaient pas.']],
+  },
+  {
     at: '2026-12-28T06:35:00Z',
     title: ['La IA aguanta mejor', 'Sturdier AI', 'Une IA plus solide'],
     items: [['Si un modelo de IA está saturado o desaparece, Nexusfera pasa antes a otro que sí responde.', 'If an AI model is busy or gone, Nexusfera now moves sooner to one that answers.', 'Si un modèle d’IA est saturé ou disparaît, Nexusfera passe plus vite à un autre qui répond.']],

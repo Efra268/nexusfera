@@ -5,7 +5,7 @@ import type { Me } from '../auth/auth';
 export type Audience = 'public' | 'followers' | 'close' | 'select';
 
 /** Which active stories a viewer ($1) may see: not blocked, not expired, author not banned, and allowed by the story's audience. */
-const VISIBLE = `s.expires_at > now()
+export const VISIBLE = `s.expires_at > now()
   AND EXISTS (SELECT 1 FROM users u WHERE u.id=s.author_id AND u.status<>'banned')
   AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=s.author_id) OR (b.blocker_id=s.author_id AND b.blocked_id=$1))
   AND ( s.author_id=$1

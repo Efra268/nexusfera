@@ -327,3 +327,24 @@ describe('welcome post for new users', () => {
   });
 });
 
+
+describe('story and cover media', () => {
+  it('shows a story to whoever may see the story, and to nobody else', async () => {
+    const author = await person(), viewer = await person(), outsider = await person();
+    const m = await author.ok('POST', '/media', PNG);
+    expect((await viewer.raw('GET', `/media/${m.id}`)).status).toBe(404); // not shared yet
+    const s = await author.ok('POST', '/stories', { media_id: m.id, audience: 'public' });
+    expect((await viewer.raw('GET', `/media/${m.id}`)).status).toBe(200);
+    await q(`UPDATE stories SET audience='close' WHERE id=$1`, [s.id]);
+    expect((await outsider.raw('GET', `/media/${m.id}`)).status).toBe(404);
+    await q(`UPDATE stories SET audience='public', expires_at=now()-interval '1 minute' WHERE id=$1`, [s.id]);
+    expect((await viewer.raw('GET', `/media/${m.id}`)).status).toBe(404);
+    expect((await author.raw('GET', `/media/${m.id}`)).status).toBe(200);
+  });
+  it('shows an uploaded profile cover to other people', async () => {
+    const author = await person(), viewer = await person();
+    const m = await author.ok('POST', '/media', PNG);
+    await author.ok('PATCH', '/me', { cover_id: m.id });
+    expect((await viewer.raw('GET', `/media/${m.id}`)).status).toBe(200);
+  });
+});

@@ -3,6 +3,7 @@ import { AppError, rateLimit, sniffAudio, sniffMedia } from '@nexusfera/security
 import { enqueue } from '@nexusfera/core/jobs/queue';
 import { transcribe } from '@nexusfera/integrations/transcribe';
 import { storage } from './storage';
+import { VISIBLE as STORY_VISIBLE } from '../social-network/stories';
 
 export const LIMITS = { image: 8 * 1024 * 1024, video: 80 * 1024 * 1024, audio: 12 * 1024 * 1024 };
 /** Size of every part but the last, and the most a single answer carries. */
@@ -73,6 +74,8 @@ export async function serveMedia(viewerId: string, id: string, range: string | n
   const m = await one(
     `SELECT m.mime, m.bytes, m.parts FROM media m WHERE m.id=$1 AND m.received=m.parts AND (m.owner_id=$2
       OR EXISTS (SELECT 1 FROM profiles WHERE avatar_id=m.id)
+      OR EXISTS (SELECT 1 FROM profiles WHERE cover_id=m.id::text)
+      OR EXISTS (SELECT 1 FROM stories s WHERE s.media_id=m.id AND ${STORY_VISIBLE.replaceAll('$1', '$2')})
       OR EXISTS (SELECT 1 FROM post_media pm JOIN posts p ON p.id=pm.post_id LEFT JOIN communities c ON c.id=p.community_id
          WHERE pm.media_id=m.id AND p.hidden_at IS NULL AND (c.id IS NULL OR NOT c.is_private OR EXISTS (SELECT 1 FROM community_members cm WHERE cm.community_id=c.id AND cm.user_id=$2 AND cm.role<>'pending')))
       OR EXISTS (SELECT 1 FROM comments cc JOIN posts p ON p.id=cc.post_id LEFT JOIN communities c ON c.id=p.community_id
