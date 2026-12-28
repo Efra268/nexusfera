@@ -7,6 +7,7 @@
   python nexusfera.py web          la abre como página web en el navegador
   python nexusfera.py web --red    además, visible para otros aparatos de tu wifi
   python nexusfera.py clave        guarda tu clave de inteligencia artificial
+  python nexusfera.py navegador    permite a Nexus leer los enlaces que le pegues
   python nexusfera.py demo         añade contenido de demostración
   python nexusfera.py admin CORREO convierte una cuenta en administradora
 """
@@ -35,6 +36,7 @@ STATE, SERVER, LOG = DATA / "instalacion.json", DATA / "servidor.json", DATA / "
 NEXT = ROOT / "node_modules" / "next" / "dist" / "bin" / "next"
 WINDOWS, MAC = os.name == "nt", sys.platform == "darwin"
 NODE_MAJOR = 22
+BROWSER_USE = "1.0.12"  # exact: its releases can break things
 HIDDEN = {"creationflags": 0x08000000} if WINDOWS else {}  # no black console window behind the app
 
 
@@ -213,6 +215,8 @@ def start_server(node, first_port, lan=False):
         env["ALLOW_EMBEDDED_DB"] = "1"
     if not env_value("APP_URL").startswith("https://"):
         env["APP_URL"] = ""  # local use: accept the address the person really typed
+    if web_python().exists():
+        env.setdefault("NEXUS_WEB_PYTHON", str(web_python()))
     log = open(LOG, "wb")
     process = subprocess.Popen([str(node), str(NEXT), "start", "-p", str(port), "-H", "0.0.0.0" if lan else "127.0.0.1"], cwd=ROOT / "apps/web", env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **HIDDEN)
     for _ in range(240):
@@ -368,6 +372,26 @@ def save_key():
     say(f"Guardada como {name}. Cierra NEXUSFERA y vuelve a abrirla para usarla.")
 
 
+def web_python():
+    return RUNTIME / "browser-use" / ("Scripts/python.exe" if WINDOWS else "bin/python")
+
+
+def install_web():
+    """browser-use, only inside this folder: Nexus uses it to read the links people paste."""
+    if sys.version_info < (3, 11):
+        raise Problem("Para leer páginas web hace falta Python 3.11 o superior: https://www.python.org/downloads/")
+    if not app_browser():
+        raise Problem("Para leer páginas web hace falta Chrome, Edge, Brave o Chromium. Instala uno y repite la orden.")
+    say("Instalando el lector de páginas web (tarda un momento)...")
+    folder = RUNTIME / "browser-use"
+    for command in ([sys.executable, "-m", "venv", "--clear", str(folder)], [str(web_python()), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", f"browser-use=={BROWSER_USE}"]):
+        run = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **HIDDEN)
+        if run.returncode:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise Problem(f"No se pudo instalar browser-use:\n{run.stdout.decode('utf-8', 'replace')[-2000:]}")
+    say("Listo. Cierra NEXUSFERA, vuelve a abrirla y pega un enlace en Nexus.")
+
+
 def database_command(*args):
     node = prepare()
     if running() and not env_value("DATABASE_URL"):
@@ -377,7 +401,7 @@ def database_command(*args):
 
 def main():
     parser = argparse.ArgumentParser(prog="nexusfera.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, usage=argparse.SUPPRESS)
-    parser.add_argument("orden", nargs="?", default="app", choices=["instalar", "app", "web", "clave", "demo", "admin"], help=argparse.SUPPRESS)
+    parser.add_argument("orden", nargs="?", default="app", choices=["instalar", "app", "web", "clave", "navegador", "demo", "admin"], help=argparse.SUPPRESS)
     parser.add_argument("correo", nargs="?", help=argparse.SUPPRESS)
     parser.add_argument("--red", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--puerto", type=int, default=3000, help=argparse.SUPPRESS)
@@ -386,6 +410,8 @@ def main():
     signal.signal(signal.SIGTERM, signal.default_int_handler)  # closing from outside also stops the server
     if a.orden == "clave":
         save_key()
+    elif a.orden == "navegador":
+        install_web()
     elif a.orden == "demo":
         database_command("db:demo")
     elif a.orden == "admin":
