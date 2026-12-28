@@ -22,7 +22,8 @@ const first = (v: unknown) => String((Array.isArray(v) ? v[0] : v) ?? '');
 const plain = (s: unknown) => String(s ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
 async function getJson(url: string, init: RequestInit = {}) {
-  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(9000) });
+  // Crossref often takes 5-12 s, so the limit is generous.
+  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(25_000) });
   if (!r.ok) throw new Error(`search ${r.status}`);
   return r.json() as Promise<any>;
 }
