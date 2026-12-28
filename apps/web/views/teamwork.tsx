@@ -1,5 +1,6 @@
 'use client';
 import { ArrowLeft, FileDown, Plus, Trash2, Wand2 } from 'lucide-react';
+import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { Markdown } from '@/components/Markdown';
 import { Load } from '@/components/ui';
@@ -27,6 +28,30 @@ function useRun() {
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '');
 /** End of the chosen day where the person is. */
 const endOfDay = (d: string) => (d ? new Date(`${d}T23:59:00`).toISOString() : null);
+
+/** The menu entry: choose whose assignments to open, without hunting for the tab inside each community. */
+export function TeamworkHome() {
+  const { t } = useApp();
+  const communities = useApi<{ slug: string; name: string; my_role: string | null }[]>('/communities', { cache: true });
+  const chats = useApi<{ id: string; kind: string; title: string }[]>('/conversations', { cache: true });
+  const [chosen, setChosen] = useState<{ name: string; scope: TeamScope } | null>(null);
+  const spaces = [
+    ...(communities.data ?? []).filter((c) => c.my_role && c.my_role !== 'pending').map((c) => ({ name: c.name, scope: { community: c.slug } as TeamScope })),
+    ...(chats.data ?? []).filter((c) => c.kind === 'group').map((c) => ({ name: c.title, scope: { conversation: c.id } as TeamScope })),
+  ];
+  return <>
+    <div className="pad"><h1>{t('tw_menu')}</h1>{!chosen && <p className="mute small">{t('tw_pick')}</p>}</div>
+    {chosen ? <>
+      <div className="pad row" style={{ paddingBlock: 0 }}><button className="btn slim" onClick={() => setChosen(null)}><ArrowLeft size={14} /> {t('back')}</button><strong>{chosen.name}</strong></div>
+      <Teamwork key={chosen.name} scope={chosen.scope} />
+    </> : <div className="stack pad">
+      {(!communities.data && !communities.error) || (!chats.data && !chats.error) ? <p className="mute small">…</p> : spaces.length
+        ? <ul className="items">{spaces.map((s) => <li key={'community' in s.scope ? s.scope.community : s.scope.conversation}><button className="btn grow" style={{ textAlign: 'start' }} onClick={() => setChosen(s)}>{s.name}</button></li>)}</ul>
+        : <p className="note">{t('tw_none')}</p>}
+      <div className="row wrap"><Link className="btn" href="/communities">{t('communities')}</Link><Link className="btn" href="/messages">{t('messages')}</Link></div>
+    </div>}
+  </>;
+}
 
 /** Group assignments of one community or group chat. */
 export function Teamwork({ scope }: { scope: TeamScope }) {

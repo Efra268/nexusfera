@@ -7,6 +7,11 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-28T18:17:00Z',
+    title: ['Trabajos en equipo, a un toque', 'Teamwork, one tap away', 'Le travail d’équipe en un geste'],
+    items: [['El menú tiene ahora “Trabajos en equipo”: eliges tu comunidad o chat de grupo y planificas ahí mismo quién hace qué y para cuándo.', 'The menu now has “Teamwork”: pick your community or group chat and plan who does what, and by when.', 'Le menu propose « Travail d’équipe » : choisis ta communauté ou discussion de groupe et planifie qui fait quoi, et pour quand.']],
+  },
+  {
     at: '2026-12-28T17:46:00Z',
     title: ['Trabajos en grupo, exposiciones y una app más ligera', 'Group assignments, presentations and a lighter app', 'Travaux de groupe, exposés et une app plus légère'],
     items: [
