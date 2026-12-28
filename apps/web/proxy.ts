@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+const INVITE = /^\/c\/[a-z0-9-]{3,40}$/;
 /** Content Security Policy with a fresh nonce per page: injected scripts cannot run. */
 export function proxy(req: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
@@ -9,6 +10,8 @@ export function proxy(req: NextRequest) {
   headers.set('content-security-policy', csp);
   const res = NextResponse.next({ request: { headers } });
   res.headers.set('content-security-policy', csp);
+  // An invitation opened without a session: remember where it led, so signing up ends in that community.
+  if (INVITE.test(req.nextUrl.pathname) && !req.cookies.has('nx_session')) res.cookies.set('nx_next', req.nextUrl.pathname, { path: '/', maxAge: 3600, sameSite: 'lax', secure: req.nextUrl.protocol === 'https:' });
   if (process.env.APP_URL?.startsWith('https://')) res.headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');
   return res;
 }

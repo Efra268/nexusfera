@@ -7,6 +7,11 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2026-12-28T18:31:00Z',
+    title: ['Invita a tu grupo', 'Invite your group', 'Invite ton groupe'],
+    items: [['En tu comunidad hay un botón “Invitar” para mandar el enlace por WhatsApp o copiarlo. Quien no tenga cuenta llega a tu grupo al registrarse.', 'Your community now has an “Invite” button to send the link by WhatsApp or copy it. Someone without an account lands in your group after signing up.', 'Ta communauté a un bouton « Inviter » pour envoyer le lien par WhatsApp ou le copier. Une personne sans compte arrive dans ton groupe après son inscription.']],
+  },
+  {
     at: '2026-12-28T18:17:00Z',
     title: ['Trabajos en equipo, a un toque', 'Teamwork, one tap away', 'Le travail d’équipe en un geste'],
     items: [['El menú tiene ahora “Trabajos en equipo”: eliges tu comunidad o chat de grupo y planificas ahí mismo quién hace qué y para cuándo.', 'The menu now has “Teamwork”: pick your community or group chat and plan who does what, and by when.', 'Le menu propose « Travail d’équipe » : choisis ta communauté ou discussion de groupe et planifie qui fait quoi, et pour quand.']],

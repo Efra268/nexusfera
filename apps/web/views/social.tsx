@@ -18,6 +18,7 @@ import { Avatar, Dialog, Empty, Load, Mark, PlusBadge, Req, RichText, TopicOrb }
 import { ago, api, coverUrl, useApi, useApp, usePolling, xmasLive } from '@/lib/client';
 import type { Key } from '@/lib/i18n';
 import { TOPICS } from '@/lib/topics';
+import { ShareGroup } from '@/components/ShareGroup';
 const Teamwork = dynamic(() => import('./teamwork').then((m) => m.Teamwork), { ssr: false, loading: () => <div className="pad mute small">…</div> });
 
 export function Profile({ handle }: { handle: string }) {
@@ -135,6 +136,7 @@ export function Community({ slug }: { slug: string }) {
   const act = async (f: () => Promise<unknown>) => { try { await f(); await q.load(); } catch (e) { fail(e); } };
   return <Load q={q}>{({ community: c, posts }) => { const inside = c.my_role && c.my_role !== 'pending'; return <>
     <div className="pad stack"><div className="row"><h1 className="grow">{c.name}</h1>{c.my_role === 'pending' ? <span className="mute">{t('requested')}</span> : inside ? c.my_role !== 'owner' && <button className="btn" onClick={() => act(() => api('POST', `/communities/${slug}/leave`))}>{t('leave')}</button> : <button className="btn main" onClick={() => act(() => api('POST', `/communities/${slug}/join`))}>{t(c.is_private ? 'request_join' : 'join')}</button>}</div>
+      {inside && <ShareGroup slug={slug} name={c.name} />}
       {c.description && <p>{c.description}</p>}<p className="small mute row wrap" style={{ gap: '.4rem 1rem' }}><span className="row" style={{ gap: '.4rem' }}><TopicOrb topic={c.topic} />{t(`t_${c.topic}` as Key)}</span><span>{c.members} {t('members')}</span>{c.is_private && <span>{t('private')}</span>}</p></div>
     {!c.can_read ? <Empty><Lock size={32} />{t('private_wall')}</Empty> : <><div className="tabs" role="tablist">{(inside ? ['posts', 'questions', 'teamwork', 'members'] as const : ['posts', 'questions', 'members'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{x === 'teamwork' ? t('tw_title') : x !== 'members' ? t(x) : t('members').replace(/^./, (s) => s.toUpperCase())}</button>)}</div>
       {tab === 'teamwork' ? <Teamwork scope={{ community: slug }} /> : tab === 'members' ? <Members slug={slug} role={c.my_role} /> : tab === 'questions' ? <Questions slug={slug} topic={c.topic} canAsk={inside} /> : <>{inside && <div style={{ paddingTop: '1rem' }}><Composer communitySlug={slug} onPost={(p) => q.set((d) => d && { ...d, posts: [p, ...d.posts] })} /></div>}{posts.length ? <PostList posts={posts} set={(f) => q.set((d) => d && { ...d, posts: f(d.posts) })} /> : <Empty>{t('empty_community')}</Empty>}</>}</>}

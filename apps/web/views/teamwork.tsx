@@ -3,6 +3,7 @@ import { ArrowLeft, FileDown, Plus, Trash2, Wand2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { Markdown } from '@/components/Markdown';
+import { ShareGroup } from '@/components/ShareGroup';
 import { Load } from '@/components/ui';
 import { ApiError, api, useApi, useApp } from '@/lib/client';
 import { download } from '@/lib/export';
@@ -43,6 +44,7 @@ export function TeamworkHome() {
     <div className="pad"><h1>{t('tw_menu')}</h1>{!chosen && <p className="mute small">{t('tw_pick')}</p>}</div>
     {chosen ? <>
       <div className="pad row" style={{ paddingBlock: 0 }}><button className="btn slim" onClick={() => setChosen(null)}><ArrowLeft size={14} /> {t('back')}</button><strong>{chosen.name}</strong></div>
+      {'community' in chosen.scope && <div className="pad" style={{ paddingBottom: 0 }}><ShareGroup slug={chosen.scope.community} name={chosen.name} /></div>}
       <Teamwork key={chosen.name} scope={chosen.scope} />
     </> : <div className="stack pad">
       {(!communities.data && !communities.error) || (!chats.data && !chats.error) ? <p className="mute small">…</p> : spaces.length
