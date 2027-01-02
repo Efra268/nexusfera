@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeDb } from '@nexusfera/database/client';
-import { minorBirthdate, person, type Client } from './helpers';
+import { minorBirthdate, person, type Client, PASSWORD } from './helpers';
 
 // Adversarial checks: each asserts that an attack FAILS. Runs in CI on every change.
 let a: Client, b: Client, kid: Client, dm: string, post: string;
@@ -86,7 +86,7 @@ describe('deeper isolation', () => {
     expect((await b.call('POST', '/posts', { media: [m.id] })).status).toBe(400);
     expect((await b.call('PUT', `/media/${m.id}/parts/1`, PNG)).status).toBe(404);
     const y = new Date().getFullYear() - 12;
-    expect((await new (a.constructor as any)().call('POST', '/auth/signup', { email: `k${Date.now()}@e.test`, password: 'correct horse x', name: 'K', handle: `k${Date.now()}`, birthdate: `${y}-01-01`, country: 'SV', locale: 'es', interests: [], terms: true })).data.error).toBe('too_young');
+    expect((await new (a.constructor as any)().call('POST', '/auth/signup', { email: `k${Date.now()}@e.test`, password: PASSWORD, name: 'K', handle: `k${Date.now()}`, birthdate: `${y}-01-01`, country: 'SV', locale: 'es', interests: [], terms: true })).data.error).toBe('too_young');
   });
 });
 

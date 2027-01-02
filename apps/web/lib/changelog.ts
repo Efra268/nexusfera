@@ -7,6 +7,15 @@ export type Update = { at: string; title: [string, string, string]; items: [stri
 
 export const CHANGELOG: Update[] = [
   {
+    at: '2027-01-02T07:12:00Z',
+    title: ['Suma gente a tu chat, sube fotos de tus guías y más seguridad', 'Add people to your chat, upload photos of handouts, and more security', 'Ajoute des membres, envoie des photos de tes documents, plus de sécurité'],
+    items: [
+      ['Quien creó un grupo puede agregar miembros; ven los mensajes desde que entran. Menores y adultos siguen sin mezclarse.', 'A group’s creator can add members; they see messages from when they join. Minors and adults still never mix.', 'La personne qui a créé un groupe peut ajouter des membres ; ils voient les messages à partir de leur arrivée. Mineurs et adultes ne sont toujours jamais mélangés.'],
+      ['En Aprender y Académico puedes subir fotos o escaneos de apuntes y guías, si la lectura de imágenes está disponible.', 'In Learn and Academic you can upload photos or scans of notes and handouts, when image reading is available.', 'Dans Apprendre et Académique, tu peux envoyer des photos ou scans de notes, quand la lecture d’images est disponible.'],
+      ['Reforzamos la revisión de archivos subidos y el cuidado de las claves.', 'We tightened upload checks and the handling of keys.', 'Nous avons renforcé le contrôle des fichiers envoyés et la gestion des clés.'],
+    ],
+  },
+  {
     at: '2026-12-28T18:52:00Z',
     title: ['Los títulos largos ya no rompen la pantalla', 'Long titles no longer break the screen', 'Les titres longs ne cassent plus l’écran'],
     items: [['Los informes y trabajos con títulos largos se muestran en varias líneas, sin montarse sobre otras partes ni crear una barra para deslizar.', 'Reports and assignments with long titles now wrap onto several lines instead of overlapping other areas or forcing sideways scrolling.', 'Les rapports et travaux aux titres longs passent à la ligne, sans recouvrir d’autres zones ni créer de défilement horizontal.']],

@@ -1,6 +1,7 @@
 // Red-team battery against the local copy. Each check asserts the attack FAILS. http://localhost:3100
 // Run against a running server: node tests/redteam.mjs (set the URL at the top). The same checks run in CI via tests/security.test.ts.
 import assert from 'node:assert/strict';
+const PW = `Pw-${crypto.randomUUID()}`;
 const U = 'http://localhost:3100', H = 'origin: ' + U;
 const run = Date.now().toString(36).slice(-5); let n = 0, pass = 0; const bad = [];
 const req = async (m, p, body, cookie = '', extra = {}) => {
@@ -10,7 +11,7 @@ const req = async (m, p, body, cookie = '', extra = {}) => {
 };
 async function person(o = {}) {
   const h = `atk${run}${++n}`;
-  const r = await req('POST', '/auth/signup', { email: `${h}@e.test`, password: 'correct horse x', name: o.name ?? h, handle: h, birthdate: o.birthdate ?? '1990-05-05', country: 'SV', locale: 'es', interests: [], terms: true });
+  const r = await req('POST', '/auth/signup', { email: `${h}@e.test`, password: PW, name: o.name ?? h, handle: h, birthdate: o.birthdate ?? '1990-05-05', country: 'SV', locale: 'es', interests: [], terms: true });
   assert.equal(r.status, 200, 'signup ' + JSON.stringify(r.d));
   const me = await req('GET', '/me', undefined, r.cookie);
   return { h, cookie: r.cookie, id: me.d.me.id };

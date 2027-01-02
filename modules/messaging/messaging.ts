@@ -59,7 +59,7 @@ export async function startConversation(me: Me, i: { kind: 'direct' | 'group' | 
 export const listConversations = (me: Me) => q(
   `SELECT c.id,c.kind,c.title,c.last_message_at,
      (SELECT json_build_object('id',p.user_id,'handle',p.handle,'name',p.name,'avatar_id',p.avatar_id,'verified',p.verified) FROM conversation_members o JOIN profiles p ON p.user_id=o.user_id WHERE c.kind='direct' AND o.conversation_id=c.id AND o.user_id<>$1 LIMIT 1) AS other,
-     (SELECT CASE WHEN m.body='' THEN '📷' ELSE left(m.body,90) END FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS preview,
+     (SELECT CASE WHEN m.body='' THEN '📷' ELSE left(m.body,90) END FROM messages m WHERE m.conversation_id=c.id AND m.created_at>=cm.joined_at ORDER BY m.created_at DESC LIMIT 1) AS preview,
      (SELECT count(*)::int FROM messages m WHERE m.conversation_id=c.id AND m.created_at>cm.last_read_at AND m.sender_id IS DISTINCT FROM $1) AS unread
    FROM conversation_members cm JOIN conversations c ON c.id=cm.conversation_id WHERE cm.user_id=$1 ORDER BY c.last_message_at DESC LIMIT 100`, [me.id]);
 
@@ -68,6 +68,32 @@ export const listChannels = (me: Me) => q(
      EXISTS (SELECT 1 FROM conversation_members m WHERE m.conversation_id=c.id AND m.user_id=$1) AS joined
    FROM conversations c WHERE c.kind='channel' ORDER BY members DESC, c.title LIMIT 50`, [me.id]);
 
+const MAX_GROUP = 101;
+/** Adds people to an existing group. Only its owner can, or any member once no owner is left. */
+export async function addMembers(me: Me, id: string, ids: string[]) {
+  await rateLimit(`group-add:${me.id}`, 30, 3600);
+  const c = await membership(me, id);
+  if (c.kind !== 'group') throw new AppError(404, 'not_found');
+  if (c.role !== 'owner' && (await one(`SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND role='owner'`, [id]))) throw new AppError(403, 'forbidden');
+  const before = (await q('SELECT user_id FROM conversation_members WHERE conversation_id=$1', [id])).map((r) => r.user_id as string);
+  const added = [...new Set(ids)].filter((x) => !before.includes(x));
+  if (!added.length) throw new AppError(400, 'pick_people');
+  await assertContact(me, added);
+  // The newcomer must also fit everyone already inside: same side of 18 and no block either way.
+  if (new Set((await people([...before, ...added])).map((p) => p.age >= ADULT)).size > 1) {
+    await audit('safety.contact_blocked', { userId: me.id, severity: 'warning' });
+    throw new AppError(403, 'age_protection');
+  }
+  if (await one('SELECT 1 FROM blocks WHERE (blocker_id=ANY($1::uuid[]) AND blocked_id=ANY($2::uuid[])) OR (blocked_id=ANY($1::uuid[]) AND blocker_id=ANY($2::uuid[]))', [before, added])) throw new AppError(403, 'cannot_message');
+  const count = await tx(async (t) => {
+    await t('SELECT id FROM conversations WHERE id=$1 FOR UPDATE', [id]); // two additions at once still respect the limit
+    const inside = (await t('SELECT user_id FROM conversation_members WHERE conversation_id=$1', [id])).length;
+    if (inside + added.length > MAX_GROUP) throw new AppError(400, 'pick_people');
+    return (await t('INSERT INTO conversation_members(conversation_id,user_id,joined_at,last_read_at) SELECT $1,unnest($2::uuid[]),clock_timestamp(),clock_timestamp() ON CONFLICT DO NOTHING RETURNING user_id', [id, added])).length;
+  });
+  await audit('group.members_added', { userId: me.id, detail: { conversation: id, count } });
+  return { added: count };
+}
 export async function joinChannel(me: Me, id: string) {
   const ok = await q(`INSERT INTO conversation_members(conversation_id,user_id) SELECT id,$2 FROM conversations WHERE id=$1 AND kind='channel' ON CONFLICT DO NOTHING RETURNING user_id`, [id, me.id]);
   if (!ok.length && !(await one('SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2', [id, me.id]))) throw new AppError(404, 'not_found');
@@ -76,7 +102,7 @@ export async function leaveConversation(me: Me, id: string) {
   await q('DELETE FROM conversation_members WHERE conversation_id=$1 AND user_id=$2', [id, me.id]);
 }
 async function membership(me: Me, id: string) {
-  const c = await one('SELECT c.id,c.kind,c.title,m.role FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id WHERE c.id=$1 AND m.user_id=$2', [id, me.id]);
+  const c = await one('SELECT c.id,c.kind,c.title,m.role,m.joined_at FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id WHERE c.id=$1 AND m.user_id=$2', [id, me.id]);
   if (!c) throw new AppError(404, 'not_found');
   return c;
 }
@@ -85,7 +111,7 @@ export async function openConversation(me: Me, id: string, after?: string) {
   const c = await membership(me, id);
   const messages = (await q(
     `SELECT m.id,m.body,m.media_id,md.kind AS media_kind,md.transcript AS media_transcript,m.sticker,m.encrypted,m.ai,m.created_at,m.sender_id=$2 AS mine,p.handle,p.name,p.avatar_id,p.verified FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id LEFT JOIN media md ON md.id=m.media_id
-     WHERE m.conversation_id=$1 AND m.created_at > $3 ORDER BY m.created_at DESC LIMIT 100`, [id, me.id, after ?? '-infinity'])).reverse();
+     WHERE m.conversation_id=$1 AND m.created_at > $3 AND m.created_at >= $4 ORDER BY m.created_at DESC LIMIT 100`, [id, me.id, after ?? '-infinity', c.joined_at])).reverse();
   await q('UPDATE conversation_members SET last_read_at=clock_timestamp() WHERE conversation_id=$1 AND user_id=$2', [id, me.id]);
   // In channels the member list is private. Presence and receipts respect each person's setting, and work both ways.
   const members = c.kind === 'channel' ? [] : await q(
@@ -94,7 +120,7 @@ export async function openConversation(me: Me, id: string, after?: string) {
        (p.show_presence AND $4 AND p.last_seen_at>now()-interval '2 minutes') AS online,
        (u.birthdate <= current_date - interval '18 years') AS adult
      FROM conversation_members m JOIN profiles p ON p.user_id=m.user_id JOIN users u ON u.id=p.user_id WHERE m.conversation_id=$1 AND m.user_id<>$2`, [id, me.id, me.read_receipts, me.show_presence]);
-  const pinned = await q('SELECT m.id,m.body,m.media_id,m.encrypted,m.created_at,p.name FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id WHERE m.conversation_id=$1 AND m.pinned_at IS NOT NULL ORDER BY m.pinned_at DESC', [id]);
+  const pinned = await q('SELECT m.id,m.body,m.media_id,m.encrypted,m.created_at,p.name FROM messages m LEFT JOIN profiles p ON p.user_id=m.sender_id WHERE m.conversation_id=$1 AND m.pinned_at IS NOT NULL AND m.created_at >= $2 ORDER BY m.pinned_at DESC', [id, c.joined_at]);
   // End-to-end is offered only for a direct chat between two adults who have both published a key.
   const e2e = c.kind === 'direct' && me.age >= ADULT && !!me.public_key && members.length === 1 && !!members[0].public_key && members[0].adult;
   return { ...c, can_write: c.kind !== 'channel' || c.role === 'owner', e2e, my_key: me.public_key, messages, members, pinned };
@@ -105,6 +131,7 @@ export async function pinMessage(me: Me, id: string, on: boolean) {
   const m = await one('SELECT conversation_id FROM messages WHERE id=$1', [id]);
   if (!m) throw new AppError(404, 'not_found');
   const c = await membership(me, m.conversation_id);
+  if (await one('SELECT 1 FROM messages x WHERE x.id=$1 AND x.created_at<$2', [id, c.joined_at])) throw new AppError(404, 'not_found');
   if (c.kind === 'channel' && c.role !== 'owner') throw new AppError(403, 'read_only');
   if (!on) return void (await q('UPDATE messages SET pinned_at=NULL,pinned_by=NULL WHERE id=$1', [id]));
   await tx(async (t) => {

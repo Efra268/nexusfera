@@ -1,6 +1,6 @@
 'use client';
 import dynamic from 'next/dynamic';
-import { ArrowLeft, ClipboardList, ArrowUp, Hash, ImagePlus, LogOut, Pin, ShieldCheck, Sparkles, TriangleAlert, UsersRound, X } from 'lucide-react';
+import { ArrowLeft, ClipboardList, ArrowUp, Hash, ImagePlus, LogOut, Pin, ShieldCheck, Sparkles, TriangleAlert, UserPlus, UsersRound, X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Seal } from '@/components/Seal';
@@ -47,7 +47,7 @@ function Talk({ id, onChange }: { id: string; onChange(): void }) {
   usePolling(pull, 3000);
   const peerKey = c?.kind === 'direct' ? c.members[0]?.public_key : null;
   const active = !!c?.e2e && !!peerKey;
-  const [verify, setVerify] = useState<string | null>(null), [keyWarn, setKeyWarn] = useState(false), [works, setWorks] = useState(false);
+  const [verify, setVerify] = useState<string | null>(null), [keyWarn, setKeyWarn] = useState(false), [works, setWorks] = useState(false), [adding, setAdding] = useState(false);
   // Watches the other person's key: if it ever changes, warn, because a swapped key could mean someone is listening.
   useEffect(() => { if (!active || !peerKey) return; const k = `nx-pk-${id}`, seen = localStorage.getItem(k); if (seen && seen !== peerKey) setKeyWarn(true); localStorage.setItem(k, peerKey); }, [active, peerKey, id]);
   // Publish this device's public key once, so the other adult can turn on encryption.
@@ -63,8 +63,9 @@ function Talk({ id, onChange }: { id: string; onChange(): void }) {
   const pins = new Set(c.pinned.map((m: any) => m.id));
   const pin = async (m: string, on: boolean) => { try { await api('PUT', `/messages/${m}/pin`, { on }); await pull(); } catch (e) { fail(e); } };
   const read = other?.read_at && mineLast && other.read_at >= mineLast.created_at;
-  return <div className="talk"><header><button className="icon only-small" aria-label={t('back')} onClick={() => router.push('/messages')}><ArrowLeft /></button><Face c={{ ...c, other }} size={38} />{c.kind === 'group' && <button className="icon" aria-label={t('tw_title')} title={t('tw_title')} onClick={() => setWorks(true)}><ClipboardList size={20} /></button>}<div className="grow clip"><strong>{other?.name ?? c.title}<Seal v={other?.verified} /></strong><br /><span className="small mute">{other ? (other.online ? t('online') : `@${other.handle}`) : c.kind === 'group' ? [me.name, ...c.members.map((m: any) => m.name)].join(', ') : t('channel')}</span></div>{active && <button className="icon" aria-label={t('verify_e2e')} title={t('verify_e2e')} onClick={async () => setVerify(await safetyNumber(c.my_key, peerKey!))}><ShieldCheck size={19} /></button>}<button className="icon" aria-label={t('leave')} title={t('leave')} onClick={() => setLeave(true)}><LogOut size={19} /></button></header>
+  return <div className="talk"><header><button className="icon only-small" aria-label={t('back')} onClick={() => router.push('/messages')}><ArrowLeft /></button><Face c={{ ...c, other }} size={38} />{c.kind === 'group' && c.role === 'owner' && <button className="icon" aria-label={t('add_members')} title={t('add_members')} onClick={() => setAdding(true)}><UserPlus size={20} /></button>}{c.kind === 'group' && <button className="icon" aria-label={t('tw_title')} title={t('tw_title')} onClick={() => setWorks(true)}><ClipboardList size={20} /></button>}<div className="grow clip"><strong>{other?.name ?? c.title}<Seal v={other?.verified} /></strong><br /><span className="small mute">{other ? (other.online ? t('online') : `@${other.handle}`) : c.kind === 'group' ? [me.name, ...c.members.map((m: any) => m.name)].join(', ') : t('channel')}</span></div>{active && <button className="icon" aria-label={t('verify_e2e')} title={t('verify_e2e')} onClick={async () => setVerify(await safetyNumber(c.my_key, peerKey!))}><ShieldCheck size={19} /></button>}<button className="icon" aria-label={t('leave')} title={t('leave')} onClick={() => setLeave(true)}><LogOut size={19} /></button></header>
     {works && <Dialog title={t('tw_title')} onClose={() => setWorks(false)}><Teamwork scope={{ conversation: id }} /></Dialog>}
+    {adding && <AddMembers id={id} inside={c.members} onClose={() => setAdding(false)} onDone={() => { setAdding(false); pull(); }} />}
     <div className="chatlog">{keyWarn && <div className="note" style={{ margin: 'var(--s3) var(--s4)', display: 'flex', gap: '.6rem', alignItems: 'flex-start' }}><TriangleAlert size={18} className="bad" style={{ flex: 'none', marginTop: '.15rem' }} /><div className="small grow">{t('key_changed')}</div><button className="btn slim" onClick={() => setKeyWarn(false)}>{t('key_dismiss')}</button></div>}{!!c.pinned.length && <ul className="pins" aria-label={t('pinned')}>{c.pinned.map((m: any) => <li key={m.id}><Pin size={15} aria-hidden /><button className="grow clip" onClick={() => document.getElementById(`m-${m.id}`)?.scrollIntoView({ block: 'center' })}><strong>{m.name}</strong> {m.encrypted ? (dec[m.id] && dec[m.id] !== '\u0000' ? dec[m.id] : '🔒') : m.body || t('attachment')}</button>{(c.kind !== 'channel' || c.can_write) && <button aria-label={`${t('unpin')}: ${m.body.slice(0, 40)}`} title={t('unpin')} onClick={() => pin(m.id, false)}><X size={15} /></button>}</li>)}</ul>}<div className="log" ref={log}><p className="small mute" style={{ textAlign: 'center', marginBottom: '1rem' }}>{active ? `${t('e2e_on')} ${t('e2e_device')}` : t('not_e2e')}</p>{c.messages.map((m: any) => <div key={m.id} id={`m-${m.id}`} className={`msg${m.mine ? ' me' : ''}`}><div>{m.media_id && (m.media_kind === 'audio' ? <AudioNote id={m.media_id} transcript={m.media_transcript} /> : <Attachment id={m.media_id} />)}{m.sticker && <Sticker refr={m.sticker} size={128} />}{m.encrypted ? (dec[m.id] === '\u0000' ? <span className="mute" style={{ fontStyle: 'italic' }}>{t('cant_read')}</span> : dec[m.id] !== undefined ? <RichText text={dec[m.id]} /> : <span className="mute">{t('loading')}…</span>) : (m.body && <RichText text={m.body} />)}</div><footer>{!m.mine && c.kind !== 'direct' && <span>{m.ai && <Sparkles size={11} aria-hidden style={{ verticalAlign: '-1px' }} />}{m.name}<Seal v={m.verified} /></span>}<time dateTime={m.created_at}>{new Date(m.created_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>{m.id === mineLast?.id && read && <span>{t('read')}</span>}{(c.kind !== 'channel' || c.can_write) && <button onClick={() => pin(m.id, !pins.has(m.id))}>{t(pins.has(m.id) ? 'unpin' : 'pin')}</button>}{!m.mine && <button onClick={() => setReport(m.id)}>{t('report')}</button>}</footer></div>)}</div></div>
     {c.can_write ? <form className="ask" style={{ display: 'flex', alignItems: 'flex-end' }} onSubmit={(e) => { e.preventDefault(); send(); }}>
       {active && <button type="button" className="icon" aria-label={t('ask_nexus')} title={t('consult_e2e')} onClick={() => setConsult(true)}><Sparkles size={21} /></button>}
@@ -76,6 +77,18 @@ function Talk({ id, onChange }: { id: string; onChange(): void }) {
     {report && <ReportDialog kind="message" id={report} onClose={() => setReport(null)} />}
     {leave && <Dialog title={t('leave_q')} onClose={() => setLeave(false)}><div className="row end"><button className="btn" onClick={() => setLeave(false)}>{t('cancel')}</button><button className="btn risk" onClick={async () => { try { await api('DELETE', `/conversations/${id}`); onChange(); router.push('/messages'); } catch (e) { fail(e); } }}>{t('leave')}</button></div></Dialog>}
   </div>;
+}
+/** The group's owner looks people up and adds them; they see the chat from then on. */
+function AddMembers({ id, inside, onClose, onDone }: { id: string; inside: { id: string }[]; onClose(): void; onDone(): void }) {
+  const { t, me, fail } = useApp();
+  const [text, setText] = useState(''), [busy, setBusy] = useState(false);
+  const found = useApi<any[]>(text.trim().length > 1 ? `/people?q=${encodeURIComponent(text.trim())}` : null);
+  const add = async (person: string) => { if (busy) return; setBusy(true); try { await api('POST', `/conversations/${id}/members`, { members: [person] }); onDone(); } catch (e) { fail(e); } finally { setBusy(false); } };
+  return <Dialog title={t('add_members')} onClose={onClose}><div className="stack">
+    <p className="mute small">{t('add_members_help')}</p>
+    <label className="field">{t('people').replace(/^./, (s) => s.toUpperCase())}<input type="search" value={text} placeholder={t('find_person')} onChange={(e) => setText(e.target.value)} /></label>
+    {text.trim().length > 1 && <Load q={found}>{(d) => <ul className="items">{d.filter((p) => p.id !== me.id && !inside.some((x) => x.id === p.id)).map((p) => <li key={p.id}><button disabled={busy} onClick={() => add(p.id)}><Avatar p={p} size={32} link={false} /><span>{p.name} <span className="mute small">@{p.handle}</span></span></button></li>)}</ul>}</Load>}
+  </div></Dialog>;
 }
 /**
  * Local NexusIA consult for E2EE chats: the person pastes or selects some text and only that text is

@@ -1,5 +1,7 @@
 import { one, q, toVector } from '@nexusfera/database/client';
-import { AppError, rateLimit } from '@nexusfera/security/guard';
+import { AppError, rateLimit, sniffMedia } from '@nexusfera/security/guard';
+import { scanUpload } from '@nexusfera/security/scan';
+import { readImageText } from './ocr';
 import { emit, on } from '@nexusfera/core/event-system/bus';
 import { embed } from '@nexusfera/integrations/embeddings';
 import type { Me } from '../auth/auth';
@@ -12,6 +14,7 @@ on('material.saved', async ({ id, text }) => {
 
 export const MAX_MATERIAL = (Number(process.env.AI_MAX_UPLOAD_MB) || 50) * 1024 * 1024; // max per study file; cap bills via AI_MAX_UPLOAD_MB
 const MAX_UNPACKED = 30 * 1024 * 1024;
+const MAX_ENTRIES = 5_000, MAX_PAGES = 600; // an office file or PDF beyond these is not study notes
 const MAX_CHARS = 60_000; // how much extracted text we keep per material
 const isPdf = (b: Uint8Array) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46; // "%PDF"
 const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04; // "PK\x03\x04": pptx, docx, odp…
@@ -30,8 +33,9 @@ function xmlText(xml: string, paraTags: string[]): string {
 async function fromOffice(bytes: Uint8Array): Promise<string> {
   const { unzipSync, strFromU8 } = await import('fflate');
   // Only the parts that hold text, and never more than MAX_UNPACKED in total (zip bombs).
-  let unpacked = 0;
+  let unpacked = 0, entries = 0;
   const files = unzipSync(bytes, { filter: (f) => {
+    if (++entries > MAX_ENTRIES) throw new AppError(413, 'file_too_big');
     if (!/^(ppt\/slides\/slide\d+\.xml|word\/document\.xml|content\.xml)$/.test(f.name)) return false;
     if ((unpacked += f.originalSize) > MAX_UNPACKED) throw new AppError(413, 'file_too_big');
     return true;
@@ -48,7 +52,8 @@ async function fromOffice(bytes: Uint8Array): Promise<string> {
 async function extract(bytes: Uint8Array): Promise<string> {
   if (isPdf(bytes)) {
     const { extractText, getDocumentProxy } = await import('unpdf');
-    const doc = await getDocumentProxy(bytes);
+    const doc = await getDocumentProxy(bytes.slice()); // pdf.js takes ownership of the buffer it is given
+    if (doc.numPages > MAX_PAGES) throw new AppError(413, 'file_too_big');
     const { text } = await extractText(doc, { mergePages: true });
     return text;
   }
@@ -61,10 +66,18 @@ async function extract(bytes: Uint8Array): Promise<string> {
 export async function saveMaterial(me: Me, bytes: Uint8Array, subject: string, title: string) {
   await rateLimit(`material:${me.id}`, 30, 3600);
   if (bytes.length > MAX_MATERIAL) throw new AppError(413, 'file_too_big');
+  const image = sniffMedia(bytes);
+  if (image && (image.kind !== 'image' || image.mime === 'image/gif')) throw new AppError(415, 'bad_file_type');
+  await scanUpload(bytes, image?.mime ?? (isPdf(bytes) ? 'application/pdf' : 'application/octet-stream'), me.id);
+  const tidy = (t: string) => t.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   let text: string;
-  try { text = (await extract(bytes)).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); }
-  catch (e) { if (e instanceof AppError) throw e; throw new AppError(422, 'bad_material'); }
-  if (text.length < 20) throw new AppError(422, 'empty_material'); // scanned images carry no text
+  if (image) text = tidy(await readImageText(me, bytes, image.mime));
+  else {
+    try { text = tidy(await extract(bytes)); }
+    catch (e) { if (e instanceof AppError) throw e; throw new AppError(422, 'bad_material'); }
+    if (text.length < 20 && isPdf(bytes)) text = tidy(await readImageText(me, bytes, 'application/pdf')); // a scan
+  }
+  if (text.length < 20) throw new AppError(422, 'empty_material'); // nothing readable
   text = text.slice(0, MAX_CHARS);
   const m = await one(
     'INSERT INTO materials(user_id,subject,title,text,chars) VALUES ($1,$2,$3,$4,$5) RETURNING id,subject,title,chars,created_at',

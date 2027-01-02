@@ -52,7 +52,7 @@ export async function report(me: Me, i: { kind: 'post' | 'comment' | 'message' |
     post: 'SELECT author_id AS uid, body FROM posts WHERE id=$1',
     comment: 'SELECT author_id AS uid, body FROM comments WHERE id=$1',
     user: `SELECT user_id AS uid, name||' @'||handle||' '||bio AS body FROM profiles WHERE user_id=$1`,
-    message: 'SELECT m.sender_id AS uid, m.body FROM messages m JOIN conversation_members cm ON cm.conversation_id=m.conversation_id AND cm.user_id=$2 WHERE m.id=$1',
+    message: 'SELECT m.sender_id AS uid, m.body FROM messages m JOIN conversation_members cm ON cm.conversation_id=m.conversation_id AND cm.user_id=$2 AND m.created_at>=cm.joined_at WHERE m.id=$1',
   }[i.kind];
   const t = await one(sql, i.kind === 'message' ? [i.id, me.id] : [i.id]);
   if (!t) throw new AppError(404, 'not_found');

@@ -1,5 +1,6 @@
 """Uses nexusfera.py as a person would, on Windows, macOS or Linux:  python tests/launcher.py
 Installs, creates the icon, runs as a website, restarts, and opens the app window. Standard library only."""
+import secrets
 import json, os, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
@@ -7,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RUN = [sys.executable, str(ROOT / "nexusfera.py")]
 STATE = ROOT / ".data" / "servidor.json"
 web = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-person = {"email": f"launcher{int(time.time())}@example.test", "password": "correct horse battery", "name": "Prueba", "handle": f"l{int(time.time())}", "birthdate": "1990-05-05", "country": "SV", "locale": "es", "interests": [], "terms": True}
+person = {"email": f"launcher{int(time.time())}@example.test", "password": secrets.token_urlsafe(18), "name": "Prueba", "handle": f"l{int(time.time())}", "birthdate": "1990-05-05", "country": "SV", "locale": "es", "interests": [], "terms": True}
 
 def ok(name): print("ok  ", name, flush=True)
 def wait(condition, what, seconds=90):

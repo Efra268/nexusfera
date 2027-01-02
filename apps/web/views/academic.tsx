@@ -29,7 +29,7 @@ function useAttach() {
     return ids;
   };
   const input = <label className="field">{t('ac_files')}<small className="mute">{t('ac_files_hint')}</small>
-    <input type="file" multiple accept=".pdf,.docx,.pptx,.odt,.odp,.txt,.md" onChange={(e) => setFiles([...(e.target.files ?? [])].slice(0, 5))} /></label>;
+    <input type="file" multiple accept=".pdf,.docx,.pptx,.odt,.odp,.txt,.md,image/jpeg,image/png,image/webp" onChange={(e) => setFiles([...(e.target.files ?? [])].slice(0, 5))} /></label>;
   return { input, upload };
 }
 

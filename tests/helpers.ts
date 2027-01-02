@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { q } from '@nexusfera/database/client';
@@ -24,7 +25,7 @@ export class Client {
     return r.data;
   }
 }
-export const PASSWORD = 'correct horse battery';
+export const PASSWORD = `Pw-${randomUUID()}`; // new on every run: no password is ever written in the repository
 export async function person(o: { birthdate?: string; interests?: string[]; role?: string; name?: string } = {}) {
   const c = new Client();
   c.handle = `t${run}${++n}`;
