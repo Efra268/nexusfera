@@ -225,5 +225,5 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | GET | `/teamwork/:id/draft` | user | Assemble the parts into one document with each reference once |  |
 | POST | `/teamwork/:id/unify` | user | Unify the tone with the assistant (coordinator) |  |
 | GET | `/billing/status` | user | Whether the user has Plus and whether buying is available |  |
-| POST | `/billing/checkout` | user | Start a Stripe Checkout for the Plus subscription; returns { url } |  |
-| POST | `/billing/portal` | user | Open the Stripe billing portal to manage the subscription; returns { url } |  |
+| POST | `/billing/checkout` | user | Start paying for Plus (Wompi or Stripe Checkout); returns { url } |  |
+| POST | `/billing/portal` | user | Where to manage Plus (Stripe portal, or the Plus page with Wompi); returns { url } |  |
