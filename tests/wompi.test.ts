@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeDb, one, q } from '@nexusfera/database/client';
 import { POST as webhook } from '../apps/web/app/api/billing/wompi/route';
-import { minorBirthdate, person } from './helpers';
+import { minorBirthdate, PASSWORD, person } from './helpers';
 
 const SECRET = 'secreto-de-prueba';
 let links: any[] = [], remote: any = {}, linkStatus = 200;
@@ -87,7 +87,7 @@ describe('Plus with Wompi', () => {
   });
   it('keeps the record of the sale when the account is deleted', async () => {
     const { u, order } = await buy();
-    await u.ok('POST', '/me/delete', { password: 'correct horse battery' });
+    await u.ok('POST', '/me/delete', { password: PASSWORD });
     expect(await send(notice(order))).toBe(200);
     expect(await one('SELECT user_id, paid_at IS NOT NULL AS paid FROM wompi_payments WHERE id=$1', [order])).toEqual({ user_id: null, paid: true });
   });
