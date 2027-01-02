@@ -383,8 +383,8 @@ route('POST /teamwork/:id/unify', 'user', 'Unify the tone with the assistant (co
 // Nexusfera Plus — paid subscription (Stripe). The webhook is a separate Next.js route
 // (apps/web/app/api/billing/webhook/route.ts) so it can read the raw body and skip the Origin check.
 route('GET /billing/status', 'user', 'Whether the user has Plus and whether buying is available', null, async (c) => billing.status(c.me));
-route('POST /billing/checkout', 'user', 'Start a Stripe Checkout for the Plus subscription; returns { url }', null, async (c) => billing.checkout(c.me));
-route('POST /billing/portal', 'user', 'Open the Stripe billing portal to manage the subscription; returns { url }', null, async (c) => billing.portal(c.me));
+route('POST /billing/checkout', 'user', 'Start paying for Plus (Wompi or Stripe Checkout); returns { url }', null, async (c) => billing.checkout(c.me));
+route('POST /billing/portal', 'user', 'Where to manage Plus (Stripe portal, or the Plus page with Wompi); returns { url }', null, async (c) => billing.portal(c.me));
 
 const compiled = ROUTES.map((r) => ({ ...r, parts: r.path.slice(1).split('/') }));
 // Routes that call an AI model: on top of the 6h quota pool, a tighter per-minute cap curbs bursts

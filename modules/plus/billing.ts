@@ -2,6 +2,7 @@
 // plus.ts / users.plus_until; here we let a user buy it and keep plus_until in sync with
 // their Stripe subscription through the webhook.
 //
+// Wompi (wompi.ts) takes over new purchases when it is configured.
 // Secrets never live in the repo. Billing is OFF until these env vars are set on the host:
 //   STRIPE_SECRET_KEY       sk_live_... (or sk_test_...)
 //   STRIPE_PRICE_PREMIUM    price_...   the recurring Price for the Plus plan
@@ -13,6 +14,7 @@ import Stripe from 'stripe';
 import { one, q } from '@nexusfera/database/client';
 import { AppError, audit } from '@nexusfera/security/guard';
 import type { Me } from '../auth/auth';
+import { wompiCheckout, wompiEnabled, wompiPriceText } from './wompi';
 
 export const billingEnabled = () => !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_PREMIUM);
 const appUrl = () => (process.env.APP_URL || 'https://nexusfera.onrender.com').replace(/\/$/, '');
@@ -26,7 +28,9 @@ function stripe(): Stripe {
 
 /** What the upgrade page needs: current entitlement and whether buying is available. */
 export function status(me: Me) {
-  return { plus: me.plus, plus_until: me.plus_until, canBuy: billingEnabled(), priceText: process.env.STRIPE_PLUS_PRICE_TEXT || '' };
+  const wompi = wompiEnabled();
+  // `manual`: each payment buys a fixed number of days, with no automatic renewal.
+  return { plus: me.plus, plus_until: me.plus_until, canBuy: wompi || billingEnabled(), manual: wompi, priceText: wompi ? wompiPriceText() : process.env.STRIPE_PLUS_PRICE_TEXT || '' };
 }
 
 /** Find (or lazily create) the Stripe customer for this user and remember its id. */
@@ -40,8 +44,10 @@ async function customerId(me: Me): Promise<string> {
 
 /** Start a Checkout Session for the Plus subscription; returns the URL to send the user to. */
 export async function checkout(me: Me): Promise<{ url: string }> {
-  if (!billingEnabled()) throw new AppError(503, 'billing_off');
+  const wompi = wompiEnabled();
+  if (!wompi && !billingEnabled()) throw new AppError(503, 'billing_off');
   if (me.age < 18) throw new AppError(403, 'adults_only'); // minors cannot enter a paid contract on their own
+  if (wompi) return wompiCheckout(me, appUrl());
   // Already subscribed: manage it instead of starting a second charge.
   if ((await one('SELECT 1 FROM users WHERE id=$1 AND stripe_subscription_id IS NOT NULL', [me.id]))) return portal(me);
   const customer = await customerId(me);
@@ -60,6 +66,7 @@ export async function checkout(me: Me): Promise<{ url: string }> {
 
 /** Open the Stripe billing portal so the user can update or cancel their subscription. */
 export async function portal(me: Me): Promise<{ url: string }> {
+  if (wompiEnabled()) return { url: `${appUrl()}/premium` }; // nothing to cancel: the page offers another 30 days
   if (!billingEnabled()) throw new AppError(503, 'billing_off');
   const row = await one<{ stripe_customer_id: string | null }>('SELECT stripe_customer_id FROM users WHERE id=$1', [me.id]);
   if (!row?.stripe_customer_id) throw new AppError(400, 'no_subscription');
