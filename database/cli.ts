@@ -1,10 +1,12 @@
+import { randomBytes } from 'node:crypto';
 import { closeDb, engine, one, q } from './client';
 import { signup, userByToken, type Me } from '@nexusfera/modules/auth/auth';
 import { audit } from '@nexusfera/security/guard';
 
 /** Commands: migrate | make-admin <email> | demo. With the embedded database, stop the app first: only one process may open it. */
 const [cmd, arg] = process.argv.slice(2);
-const DEMO_PASSWORD = 'demo-nexusfera';
+// Set DEMO_PASSWORD to choose it; otherwise a new one is generated and printed once.
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD || randomBytes(12).toString('base64url');
 
 async function demo() {
   if (process.env.NODE_ENV === 'production') throw new Error('Demo content is not allowed in production.');

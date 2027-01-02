@@ -6,7 +6,7 @@ Usa la base de datos, el almacén de archivos y la IA del propio Netlify: no hac
 
 | Variable | Valor |
 |---|---|
-| `APP_URL` (solo producción) | `https://nexusfera.netlify.app` |
+| `APP_URL` (solo producción) | la dirección pública de tu sitio |
 | `MEDIA_STORAGE` | `netlify` |
 | `TRUST_PROXY` | `x-nf-client-connection-ip` |
 | `AI_ECONOMY` | `1`: solo modelos baratos |

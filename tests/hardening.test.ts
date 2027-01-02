@@ -4,7 +4,7 @@ import { closeDb, q } from '@nexusfera/database/client';
 import { clientIp } from '@nexusfera/modules/api/routes';
 import { DEFAULT_ROUTES } from '@nexusfera/core/model-router/config';
 import { providers } from '@nexusfera/integrations/registry';
-import { minorBirthdate, person } from './helpers';
+import { minorBirthdate, person, PASSWORD } from './helpers';
 
 afterAll(closeDb);
 const req = (h: Record<string, string>) => new Request('http://nx.test', { headers: h });
@@ -33,7 +33,7 @@ describe('uploads and payments', () => {
     process.env.STRIPE_SECRET_KEY = 'sk_test_fake'; process.env.STRIPE_PRICE_PREMIUM = 'price_fake';
     const child = await person({ birthdate: minorBirthdate() });
     expect(await child.call('POST', '/billing/checkout')).toMatchObject({ status: 403, data: { error: 'adults_only' } });
-    await child.ok('POST', '/me/delete', { password: 'correct horse battery' });
+    await child.ok('POST', '/me/delete', { password: PASSWORD });
     expect(await q('SELECT 1 FROM users WHERE id=$1', [child.id])).toHaveLength(0);
     delete process.env.STRIPE_SECRET_KEY; delete process.env.STRIPE_PRICE_PREMIUM;
   });

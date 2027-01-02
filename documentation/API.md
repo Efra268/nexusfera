@@ -90,6 +90,7 @@ Generado con `npm run docs:api` a partir de las rutas reales. Todo cuelga de `/a
 | POST | `/reports` | user | Report content or a person | `kind`: "post" \| "comment" \| "message" \| "user"<br>`id`: uuid<br>`reason`: "child_safety" \| "violence" \| "harassment" \| "sexual_content" \| "self_harm" \| "spam" \| "impersonation" \| "other"<br>`details`?: string |
 | GET | `/conversations` | user | My conversations |  |
 | POST | `/conversations` | user | Start a direct chat, group or public channel | `kind`: "direct" \| "group" \| "channel"<br>`title`?: string<br>`members`?: (uuid)[] |
+| POST | `/conversations/:id/members` | user | Add people to a group (its owner; adults and minors are never mixed) | `members`: (uuid)[] |
 | GET | `/channels` | user | Public channels |  |
 | POST | `/channels/:id/join` | user | Join a public channel |  |
 | GET | `/conversations/:id` | user | Messages; after=ISO date returns only newer ones |  |

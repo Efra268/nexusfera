@@ -203,6 +203,7 @@ route('POST /reports', 'user', 'Report content or a person', z.object({ kind: z.
 // Messaging
 route('GET /conversations', 'user', 'My conversations', null, (c) => msg.listConversations(c.me));
 route('POST /conversations', 'user', 'Start a direct chat, group or public channel', z.object({ kind: z.enum(['direct', 'group', 'channel']), title: line(80).default(''), members: z.array(id).max(100).default([]) }), async (c) => ({ id: await msg.startConversation(c.me, c.body) }));
+route('POST /conversations/:id/members', 'user', 'Add people to a group (its owner; adults and minors are never mixed)', z.object({ members: z.array(id).min(1).max(100) }), (c) => msg.addMembers(c.me, c.p.id, c.body.members));
 route('GET /channels', 'user', 'Public channels', null, (c) => msg.listChannels(c.me));
 route('POST /channels/:id/join', 'user', 'Join a public channel', null, (c) => msg.joinChannel(c.me, c.p.id));
 route('GET /conversations/:id', 'user', 'Messages; after=ISO date returns only newer ones', null, (c) => msg.openConversation(c.me, c.p.id, z.iso.datetime().optional().catch(undefined).parse(c.query.get('after') ?? undefined)));

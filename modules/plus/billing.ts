@@ -101,14 +101,14 @@ async function applySubscription(sub: Stripe.Subscription) {
  * bypasses the API's Origin/CSRF check because Stripe authenticates with the signature instead.
  */
 export async function handleWebhook(rawBody: string, signature: string | null): Promise<{ ok: true }> {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!secret || !signature) throw new AppError(503, 'billing_off');
-  let event: Stripe.Event;
-  try {
-    event = await stripe().webhooks.constructEventAsync(rawBody, signature, secret);
-  } catch {
-    throw new AppError(400, 'bad_signature');
+  // While a signing secret is being rotated, events signed with the previous one are still accepted.
+  const secrets = [process.env.STRIPE_WEBHOOK_SECRET, process.env.STRIPE_WEBHOOK_SECRET_PREVIOUS].filter(Boolean) as string[];
+  if (!secrets.length || !signature) throw new AppError(503, 'billing_off');
+  let event: Stripe.Event | undefined;
+  for (const secret of secrets) {
+    try { event = await stripe().webhooks.constructEventAsync(rawBody, signature, secret); break; } catch { /* try the next one */ }
   }
+  if (!event) throw new AppError(400, 'bad_signature');
   try {
     switch (event.type) {
       case 'checkout.session.completed': {

@@ -31,11 +31,15 @@ Los chats privados entre dos adultos se cifran de extremo a extremo: el navegado
 
 Límites honestos, avisados en la app: funciona **en un solo dispositivo** (en otro no se ven esos mensajes, no hay historial compartido); borrar el navegador los pierde; aún no hay verificación de clave (confianza en la primera vista) ni secreto hacia adelante. No sustituye a una auditoría criptográfica externa.
 
+## Archivos subidos
+
+El tipo se decide por los bytes. Hay límite de tamaño por clase, de descompresión, de entradas y de páginas. `UPLOAD_SCAN_URL` (opcional) envía cada archivo a un antivirus o filtro de contenido que responde `{"ok": true|false}`; `UPLOAD_SCAN_REQUIRED=1` rechaza las subidas si no responde. **Sin esa variable no hay análisis.** Las fotos y escaneos de estudio se envían a Gemini para transcribirlos.
+
 ## Lo que falta
 
 1. Verificar el correo y recuperar la contraseña.
 2. Doble factor, sobre todo para administración.
-3. Análisis de virus y de imágenes ilegales.
+3. Contratar o montar el servicio de análisis de virus e imágenes ilegales (el gancho ya existe).
 4. Cifrado de extremo a extremo en grupos y canales (los chats privados entre adultos ya lo tienen).
 5. Recomprimir en el servidor las fotos enviadas sin pasar por la interfaz.
 6. Fallando a propósito se puede bloquear 15 minutos el acceso a un correo ajeno.
